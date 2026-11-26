@@ -2263,8 +2263,11 @@
     item.style.boxSizing = "border-box";
     item.tabIndex = 0;
     const statusClass = result.status >= 200 && result.status < 300 ? "success" : result.status >= 300 && result.status < 400 ? "redirect" : "error";
-    const suiteReq = (state.requests || []).find((r) => r.requestId === result.requestId);
-    const slug = suiteReq?.slug || "";
+    let suiteReq = (state.requests || []).find((r) => r.requestId === result.requestId);
+    if (!suiteReq && result.name) {
+      suiteReq = (state.requests || []).find((r) => r.name === result.name);
+    }
+    const slug = suiteReq?.slug || suiteReq?.requestId || result.requestId || "";
     item.innerHTML = `
         <span class="result-icon ${result.passed ? "passed" : "failed"}">
             ${result.passed ? "\u2713" : "\u2717"}

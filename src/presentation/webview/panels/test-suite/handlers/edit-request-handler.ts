@@ -57,7 +57,46 @@ export class EditRequestHandler implements IMessageHandler {
         if (!sr) return;
 
         const entry = this.suiteStore.getRequestBySlug(message.slug);
-        if (!entry) return;
+        if (!entry) {
+            // Fallback: try to find by requestId in suite nodes
+            const node = suite.nodes?.find((n: any) => n?.type === 'request' && (n?.request?.slug === message.slug || n?.request?.requestId === message.slug)) as any;
+            if (!node?.request) return;
+            const sr = node.request;
+
+            // Try to hydrate the full request from the collection
+            let fullRequest = sr;
+            try {
+                const collection = getServiceContainer().collection.getCollection(sr.collectionId)
+                    || getServiceContainer().collection.getCollectionById(sr.collectionId);
+                if (collection) {
+                    const found = this.findInItems(collection.items || [], sr.requestId)
+                        || this.findInItemsByName(collection.items || [], sr.name);
+                    if (found) {
+                        fullRequest = { ...sr, ...found };
+                    }
+                }
+            } catch { /* fall through to sr */ }
+
+            const context: RequestContext = {
+                title: `[${suite.name}] ${sr.name}`,
+                collectionId: sr.collectionId,
+                requestId: sr.requestId,
+                collectionName: sr.collectionName,
+                request: ensureRequestDefaults(fullRequest),
+                allowSave: true,
+                suiteId: suite.id,
+                suiteRequestKey: sr.slug || sr.requestId,
+                disableSchemas: true,
+                disableHistory: true
+            };
+            registerSuiteContext(suite.id, {
+                suiteStore: this.suiteStore,
+                testSuiteService: this.testSuiteService
+            });
+            const panelManager = RequestTesterPanelManager.getInstance();
+            await panelManager.show(context, true);
+            return;
+        }
 
         const context: RequestContext = {
             title: `[${suite.name}] ${entry.request.name}`,
@@ -118,10 +157,15 @@ export class EditRequestHandler implements IMessageHandler {
         const sr = node?.request;
         if (!sr) return;
 
-        const collection = getServiceContainer().collection.getCollection(sr.collectionId);
+        const collection = getServiceContainer().collection.getCollection(sr.collectionId)
+            || getServiceContainer().collection.getCollectionById(sr.collectionId);
         if (!collection) return;
 
-        const request = this.findInItems(collection.items || [], sr.requestId);
+        let request = this.findInItems(collection.items || [], sr.requestId);
+        if (!request) {
+            // Fallback: search by name
+            request = this.findInItemsByName(collection.items || [], sr.name);
+        }
         if (!request) return;
 
         const context: RequestContext = {
@@ -133,6 +177,17 @@ export class EditRequestHandler implements IMessageHandler {
         };
 
         await vscode.commands.executeCommand(COMMAND_IDS.openRequest, context);
+    }
+
+    private findInItemsByName(items: any[], name: string): any | undefined {
+        for (const item of items) {
+            if (item.name === name) return item;
+            if (item.type === 'folder' && item.items) {
+                const found = this.findInItemsByName(item.items, name);
+                if (found) return found;
+            }
+        }
+        return undefined;
     }
 
     private findInItems(items: any[], id: string): any | undefined {
