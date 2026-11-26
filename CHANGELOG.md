@@ -5,6 +5,22 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.0 - 2026-11-25
+
+### Added
+
+- **AI Features**: BYOK (Bring Your Own Key) for AI providers, inline autocomplete in script editors (Monaco + VS Code), AI debugging with env/auth diagnosis, AI mock server, AI test coverage report with heatmap, AI collection enhancement (structural suggestions + auto-apply).
+- **Agent Skills**: Default skills (generate-tests, create-collection, diagnose-failure, ci-setup, create-test-suite) shipped with templates. Skills directory convention (`.http-forge/skills/`).
+- **Test Suite folder management**: Create, rename, delete folders; drag-and-drop for suites and folders; multi-select run; run all in folder; composite suites; empty folder persistence.
+- **MCP tools**: `list_skills`, `get_skill`, `suggest_structural_improvements`, `apply_structural_improvements`.
+- **VS Code commands**: `configureAiProvider`, `testAiProvider`, `showCoverageReport`, `newTestSuiteFolder`, `renameTestSuiteFolder`, `deleteTestSuiteFolder`.
+
+### Changed
+
+- Upgraded `@http-forge/core` to `^1.1.0`.
+- Monaco IntelliSense enhanced with AI completion (Ctrl+Shift+Space).
+- Test Suites tree view supports `canSelectMany` for multi-select.
+
 ## 1.0.9 - 2026-11-25
 
 ### Added

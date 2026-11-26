@@ -873,6 +873,21 @@ Write AI-generated request bodies and `pm.test()` scripts back to the collection
 
 ---
 
+### Suite management (extended)
+
+- `list_suites` (now includes `folderPath`)
+- `list_skills`
+- `get_skill`
+
+### Collection enhancement (extended)
+
+- `get_requests_for_enhancement`
+- `apply_request_enhancements`
+- `ai_suggest_env_vars`
+- `ai_enhance_collection`
+- `suggest_structural_improvements`
+- `apply_structural_improvements`
+
 ### Gap-closure tools — coverage, scenarios, healing, and intent
 
 These tools close the gaps between AI-assisted testing and a fully autonomous test platform. All follow the same agentic pattern: they return data and explicit `instructions` the calling AI must act on immediately.
@@ -1308,6 +1323,21 @@ Add an `mcp` section to control what gets exposed and how:
 - `apply_request_enhancements`
 - `ai_suggest_env_vars`
 - `ai_enhance_collection`
+
+### Suite management (extended)
+
+- `list_suites` (now includes `folderPath`)
+- `list_skills`
+- `get_skill`
+
+### Collection enhancement (extended)
+
+- `get_requests_for_enhancement`
+- `apply_request_enhancements`
+- `ai_suggest_env_vars`
+- `ai_enhance_collection`
+- `suggest_structural_improvements`
+- `apply_structural_improvements`
 
 ### Gap-closure tools
 

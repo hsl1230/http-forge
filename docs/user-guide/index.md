@@ -23,7 +23,7 @@ This guide is split by how you use HTTP Forge. Start with the guide that matches
 - [History & Shared History](history-shared.md)
 - [Test Suites](test-suites.md)
 - [MCP Server](mcp-server.md) — expose your collections to AI agents (Claude, Copilot, etc.)
-- [AI Features](extension.md#11-ai-features) — enhance collections, scan for env vars (requires GitHub Copilot)
+- [AI Features](extension.md#11-ai-features) — enhance collections, BYOK, inline autocomplete, AI debugging, coverage reports, agent skills (Copilot or BYOK)
 - [Flows](flows.md)
 - [Security & Sensitive Data](security.md) — automatic redaction of tokens, passwords, credentials in persisted files
 - [Import/Export & Postman Compatibility](import-export.md)
@@ -38,4 +38,4 @@ This guide is split by how you use HTTP Forge. Start with the guide that matches
 - Import/export and compatibility
 - CLI/standalone execution and results — including `generate-collection` and `suggest-env`
 - Codegen clients and Playwright integration
-- AI features: collection enhancement, env var scanning, and MCP agentic tools (GitHub Copilot)
+- AI features: collection enhancement, env var scanning, BYOK providers, inline autocomplete, AI debugging, mock server, coverage reports, agent skills, and MCP agentic tools (GitHub Copilot or BYOK)

@@ -181,7 +181,7 @@ See: import-export.md
 
 ## 11) AI Features
 
-HTTP Forge integrates directly with your active **GitHub Copilot** subscription — no API keys, no external LLM configuration required.
+HTTP Forge integrates with **GitHub Copilot** by default. You can also use your own API keys (BYOK) via **HTTP Forge: Configure AI Provider (BYOK)** — supports OpenAI, Anthropic, and custom OpenAI-compatible endpoints.
 
 ### Generate Collection from curl (AI)
 
@@ -253,6 +253,39 @@ This means you can ask questions like *"Why did this return a 401?"* or *"Write 
 #### ✨ Enhance with AI — assertion suggestions
 
 After a response, HTTP Forge automatically suggests `pm.test()` snippets when no assertions exist. The suggestion banner has an **✨ Enhance with AI** button — clicking it sends the snippets to Copilot to generate smarter, context-aware assertions.
+
+### BYOK (Bring Your Own Key)
+
+Use your own AI provider instead of (or in addition to) Copilot:
+
+1. Command Palette → `HTTP Forge: Configure AI Provider (BYOK)`
+2. Select provider: **openai**, **anthropic**, or **custom**
+3. Enter your API key (stored securely in VS Code SecretStorage)
+4. For custom endpoints, enter the base URL
+
+All AI features (suggest assertions, explain, fix test, generate script, etc.) will use your configured provider.
+
+### Inline Autocomplete (Ctrl+Shift+Space)
+
+In the **Scripts** tab, press `Ctrl+Shift+Space` in any script editor to trigger AI-powered code completion. The AI generates context-aware completions based on your script content and HTTP Forge's API.
+
+### AI Test Coverage Report
+
+Command Palette → `HTTP Forge: Show Test Coverage Report` — opens a visual dashboard showing:
+- Total endpoints, tested count, untested count, coverage percentage
+- Coverage heatmap (green = tested, red = untested)
+- Per-endpoint details table
+
+### Agent Skills
+
+Reusable AI workflow templates stored in `.http-forge/skills/`. Default skills include:
+- **generate-tests**: Generate test assertions from response
+- **create-collection**: Create well-structured collection
+- **diagnose-failure**: Diagnose and fix failing tests
+- **ci-setup**: CI/CD pipeline setup
+- **create-test-suite**: Sanity/regression/smoke/E2E test suites
+
+AI agents can list and load skills via MCP (`list_skills`, `get_skill`) or CLI (`http-forge skills list/run`).
 
 ### AI via MCP (agent mode)
 

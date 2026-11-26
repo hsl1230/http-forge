@@ -109,6 +109,10 @@ export class CoverageReportPanel {
         tr.untested { background: rgba(220, 53, 69, 0.1); }
         .progress { width: 100%; height: 20px; background: #333; border-radius: 10px; overflow: hidden; margin: 10px 0; }
         .progress-bar { height: 100%; background: linear-gradient(90deg, #5cb85c, #28a745); transition: width 0.3s; }
+        .heatmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); gap: 2px; margin: 10px 0; max-width: 600px; }
+        .heatmap-cell { width: 24px; height: 24px; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #fff; }
+        .heatmap-cell.tested { background: #28a745; }
+        .heatmap-cell.untested { background: #dc3545; }
     </style>
 </head>
 <body>
@@ -120,6 +124,11 @@ export class CoverageReportPanel {
         <div class="card"><h2>${percent}%</h2><p>Coverage</p></div>
     </div>
     <div class="progress"><div class="progress-bar" style="width: ${percent}%"></div></div>
+    <h2>Coverage Heatmap</h2>
+    <div class="heatmap">
+        ${data.map((d: any) => `<div class="heatmap-cell ${d.tested ? 'tested' : 'untested'}" title="${d.method} ${d.endpoint}">${d.method.charAt(0)}</div>`).join('')}
+    </div>
+    <h2>Endpoint Details</h2>
     <table>
         <thead><tr><th>Method</th><th>Collection</th><th>Endpoint</th><th>Status</th></tr></thead>
         <tbody>${rows}</tbody>

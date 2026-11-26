@@ -186,6 +186,8 @@ HTTP Forge supports universal JSON secret bundling:
 | **analyze_coverage** | AI analyzes test coverage gaps |
 | **ai_enhance_collection** | AI improves collection quality (naming, descriptions) |
 | **ai_suggest_env_vars** | AI suggests environment variables from request patterns |
+| **suggest_structural_improvements** | AI suggests structural improvements (duplicates, naming, empty folders) |
+| **apply_structural_improvements** | AI applies structural improvements automatically |
 
 ---
 
@@ -245,6 +247,15 @@ http-forge architect "A shopping cart API" --apply
 
 # Check for drift
 http-forge drift --path /path/to/project
+
+# Start a mock server
+http-forge mock --collection "Payments API" --port 3001 --ai
+
+# Initialize a new workspace
+http-forge init --examples
+
+# List AI skills
+http-forge skills list
 ```
 
 ---
@@ -379,11 +390,12 @@ graph TB
 | **Enhance collections** | AI improves naming, descriptions, organization | Agent Mode (edits collections) | AI generates docs/scripts/tests | None | None | None |
 | **Suggest env vars** | AI detects repeated values and suggests environment variables | None | None | None | None | None |
 | **Coverage analysis** | AI identifies untested endpoints and gaps | None | None | None | None | None |
+| **Discover endpoints from source** | Scans 6 frameworks with provenance & confidence | None | None | None | None | None |
 | **MCP tools** | 60+ tools for full CRUD, execution, diagnosis, maintenance | 100+ tools (Minimal/Code/Full/Learn/Context Graph) | Agent Skills (MCP-compatible) | MCP Client (test MCP servers) | 12 MCP tools (create, run, fix) | 53 MCP tools (collection/request/env CRUD, execution, code/docs gen) |
 | **Copilot Chat participant** | `@http-forge` guided workflows in VS Code | Postman CLI skills for Claude Code/Cursor/Codex | Agent Skills for Cursor/Copilot/Claude | None | MCP for Copilot/Cursor/Claude | None |
-| **AI Chat Sidebar** | Via Copilot / MCP | Agent Mode (in-app) | Native AI chat sidebar (BYOK) | None | None | AI Assistant (Enterprise) |
-| **Inline autocomplete** | Monaco IntelliSense for script globals | None | Ghost-text in scripts/tests | None | None | None |
-| **AI mock generation** | None | None | None | AI Mock Server from natural language | None | None |
+| **AI Chat Sidebar** | Via Copilot / MCP / BYOK | Agent Mode (in-app) | Native AI chat sidebar (BYOK) | None | None | AI Assistant (Enterprise) |
+| **Inline autocomplete** | AI ghost-text in scripts (Ctrl+Shift+Space) + VS Code InlineCompletionItemProvider | None | Ghost-text in scripts/tests | None | None | None |
+| **AI mock generation** | `http-forge mock --ai` generates realistic mock responses | None | None | AI Mock Server from natural language | None | None |
 | **Agent Skills** | None | Postman CLI skills | Bruno Skills (reusable workflows) | None | None | AI Skills (/ menu) |
 
 > **Note:** Postman has the most mature AI integration (Agent Mode, AI Test Generation with 100+ MCP tools, CLI skills for Claude Code/Cursor/Codex). Bruno has native AI (BYOK chat sidebar, inline autocomplete, generate scripts/tests/docs, Agent Skills for coding agents). Insomnia has AI mock generation, AI commit suggestions, MCP Client, and Koh CLI (agent-friendly). Thunder Client has an MCP Server (12 tools) for AI agents. Hoppscotch has an AI Assistant (Enterprise) and an MCP Server (53 tools). HTTP Forge's AI capabilities are local-first, MCP-driven, and cover the entire testing lifecycle — design, discovery, generation, execution, diagnosis, healing, drift detection, and maintenance.
@@ -420,13 +432,15 @@ graph LR
 | Feature | HTTP Forge | Postman | Bruno | Insomnia | Thunder Client | Hoppscotch |
 |---|---|---|---|---|---|---|
 | **Local-first** | All data in Git, no cloud | Cloud-dependent | Local | Cloud-dependent | Local | Cloud-dependent |
-| **AI-native** | 60+ MCP tools, Copilot, local-first | Agent Mode, MCP Server, CLI skills | Native AI (BYOK chat, autocomplete) | AI mock gen, MCP Client, Koh CLI | MCP Server (12 tools) | AI Assistant (Enterprise), MCP Server |
+| **AI-native** | 60+ MCP tools, Copilot + BYOK, local-first | Agent Mode, MCP Server (100+ tools), CLI skills | Native AI (BYOK chat, autocomplete, Agent Skills) | AI mock gen, MCP Client, Koh CLI | MCP Server (12 tools) | AI Assistant (Enterprise), MCP Server (53 tools) |
 | **API discovery** | Scan source code (6 frameworks) | None | None | None | None | None |
 | **Drift detection** | Git-hash + mtime freshness | None | None | None | None | None |
 | **Secret management** | GCP/AWS/Azure/1Password/Vault | Cloud vault | None | Cloud vault | None | None |
 | **Flow control** | if/switch/for/while/block nodes | Limited | None | None | None | None |
 | **WebSocket/Socket.IO** | Full support in suites | Limited | None | Limited | None | Limited |
 | **CI/CD** | Native CLI with JUnit/HTML reports | Newman (separate) | CLI | Inso (separate) | None | None |
+| **Project scaffolding** | `http-forge init` with templates | None | None | None | None | None |
+| **AI skills** | 5 default skills + custom | Postman CLI skills | Bruno Skills (reusable workflows) | None | None | AI Skills (/ menu) |
 
 ---
 
