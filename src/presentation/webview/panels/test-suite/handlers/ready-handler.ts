@@ -7,6 +7,7 @@
 
 import { IEnvironmentConfigService, ITestSuiteStore, TestSuite, TestSuiteService } from '@http-forge/core';
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
+import type { ExternalRefs } from '../external-refs';
 
 /**
  * Handler for webview ready message
@@ -19,7 +20,9 @@ export class ReadyHandler implements IMessageHandler {
     constructor(
         private readonly environmentConfigService: IEnvironmentConfigService | undefined,
         private readonly suiteStore: ITestSuiteStore,
-        private readonly testSuiteService: TestSuiteService
+        private readonly testSuiteService: TestSuiteService,
+        private readonly getGlobalsTypes?: () => string,
+        private readonly getExternalRefs?: (suite: TestSuite) => ExternalRefs
     ) {}
 
     getSupportedCommands(): string[] {
@@ -62,10 +65,14 @@ export class ReadyHandler implements IMessageHandler {
             // Resolve requests with full data
             const requests = this.suiteStore.getResolvedRequests();
             
+            const externalRefs = this.getExternalRefs?.(suite);
             messenger.postMessage({
                 type: 'setSuite',
                 suite,
-                requests
+                requests,
+                globalsTypes: this.getGlobalsTypes?.() ?? '',
+                scripts: externalRefs?.scripts ?? [],
+                blocks: externalRefs?.blocks ?? []
             });
         }
         

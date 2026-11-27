@@ -5,6 +5,7 @@
  */
 
 import { type IConfigService, type ITestSuiteStore, TestSuiteService } from '@http-forge/core';
+import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
@@ -98,7 +99,22 @@ export class SaveHandler implements IMessageHandler {
 
         try {
             let savedSuite;
-            
+
+            if (suite.externalBlockPath) {
+                // Editing an external block in place: write the block file rather
+                // than creating a new suite on disk.
+                fs.mkdirSync(path.dirname(suite.externalBlockPath), { recursive: true });
+                fs.writeFileSync(suite.externalBlockPath, JSON.stringify({
+                    id: suite.id,
+                    name: suite.name,
+                    nodes: Array.isArray(suite.nodes) ? suite.nodes : [],
+                }, null, 2), 'utf-8');
+                this.suiteStore.setSuite(suite);
+                messenger.postMessage({ type: 'suiteSaved', suite });
+                messenger.postMessage({ type: 'saveSuiteResult', success: true, suiteId: suite.id });
+                return;
+            }
+
             if (suite.isTemporary) {
                 // Temporary suite - need a name
                 const name = message.name || suite.name || await vscode.window.showInputBox({
@@ -252,8 +268,18 @@ export class SaveHandler implements IMessageHandler {
     }
 
     private updateSuiteDir(suiteId: string): void {
-        if (this.configService) {
-            this.suiteStore.setSuiteDir(path.join(this.configService.getSuitesPath(), suiteId));
+        if (!this.configService) return;
+        const suitesDir = this.configService.getSuitesPath();
+        const suite = this.suiteStore.getSuite();
+        if (suite?.suiteDirOverride) {
+            this.suiteStore.setSuiteDir(suite.suiteDirOverride);
+            return;
         }
+        const folderPath = suite?.folderPath?.replace(/^\/+|\/+$/g, '');
+        this.suiteStore.setSuiteDir(
+            folderPath
+                ? path.join(suitesDir, ...folderPath.split('/'), suiteId)
+                : path.join(suitesDir, suiteId)
+        );
     }
 }

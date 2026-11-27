@@ -5,7 +5,7 @@
  * (create, open, run, rename, duplicate, delete, refresh).
  */
 
-import type { TestSuite } from '@http-forge/core';
+import { materializeExternalContent, resolveSuiteDirectory, type TestSuite } from '@http-forge/core';
 import * as vscode from 'vscode';
 import { TestSuitePanel } from '../presentation/webview/panels/test-suite';
 import { TestSuiteFolderTreeItem, TestSuiteTreeItem } from '../presentation/components/tree-providers/test-suites-tree-provider';
@@ -18,14 +18,20 @@ import type { CommandContext } from './command-context';
  * Each suite's nodes are wrapped in a block node named after the suite.
  * This reuses the existing TestSuitePanel rendering and run logic.
  */
-function buildCompositeSuite(suites: TestSuite[], name: string): TestSuite {
+function buildCompositeSuite(suites: TestSuite[], name: string, suitesDir?: string): TestSuite {
     return {
         id: `composite-${Date.now()}`,
         name,
         nodes: suites.map(suite => ({
             type: 'block' as any,
             name: suite.name,
-            nodes: (suite.nodes ?? []) as any[],
+            // Composite runs flatten suites into one graph, so resolve each
+            // suite's external scripts/blocks before building the graph.
+            nodes: materializeExternalContent(
+                (suite.nodes ?? []) as any[],
+                resolveSuiteDirectory(suitesDir, suite),
+                suite.scripts
+            ),
             enabled: true,
         })),
         config: {
@@ -100,7 +106,7 @@ export function registerTestSuiteCommands(ctx: CommandContext): void {
       // Build composite suite
       const suites = await Promise.all(suiteIds.map(id => testSuiteService.getSuite(id)));
       const validSuites = suites.filter(Boolean) as TestSuite[];
-      const composite = buildCompositeSuite(validSuites, `Folder: ${item.folderName}`);
+      const composite = buildCompositeSuite(validSuites, `Folder: ${item.folderName}`, testSuiteService.suitesDir);
       TestSuitePanel.createOrShow(context.extensionUri, composite, testSuiteService);
     })
   );
@@ -146,7 +152,7 @@ export function registerTestSuiteCommands(ctx: CommandContext): void {
         .map((i: any) => (i?.suite ? i.suite : i))
         .filter(Boolean) as TestSuite[];
       if (suites.length === 0) return;
-      const composite = buildCompositeSuite(suites, `Selected Suites (${suites.length})`);
+      const composite = buildCompositeSuite(suites, `Selected Suites (${suites.length})`, testSuiteService.suitesDir);
       TestSuitePanel.createOrShow(context.extensionUri, composite, testSuiteService);
     })
   );
@@ -172,7 +178,7 @@ export function registerTestSuiteCommands(ctx: CommandContext): void {
         title: 'Run Test Suites'
       });
       if (!selected || selected.length === 0) return;
-      const composite = buildCompositeSuite(selected.map(s => s.suite), `Selected Suites (${selected.length})`);
+      const composite = buildCompositeSuite(selected.map(s => s.suite), `Selected Suites (${selected.length})`, testSuiteService.suitesDir);
       TestSuitePanel.createOrShow(context.extensionUri, composite, testSuiteService);
     })
   );
@@ -188,7 +194,7 @@ export function registerTestSuiteCommands(ctx: CommandContext): void {
       }
       const suites = await Promise.all(suiteIds.map(id => testSuiteService.getSuite(id)));
       const validSuites = suites.filter(Boolean) as TestSuite[];
-      const composite = buildCompositeSuite(validSuites, 'All Test Suites');
+      const composite = buildCompositeSuite(validSuites, 'All Test Suites', testSuiteService.suitesDir);
       TestSuitePanel.createOrShow(context.extensionUri, composite, testSuiteService);
     })
   );

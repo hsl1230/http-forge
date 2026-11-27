@@ -42,8 +42,23 @@ let _pendingAddCtx   = null; // { pathKey, branch } for child adds
 let _editingPathKey  = null; // path of node open in editor
 let _editingCaseCtx  = null; // { pathKey, caseIndex } for switch-case editor
 let _editingElseIfCtx = null; // { pathKey, branchIndex } for else-if editor
+let _scriptEditorNodePath = null; // path of the node the Monaco editor belongs to
 const _collapsedNodeKeys = new Set();
 const _collapsedBranchKeys = new Set();
+
+function _normalizeScriptRef(ref) {
+    if (!ref) return '';
+    const name = String(ref).trim().replace(/\\/g, '/').replace(/^\.\//, '')
+        .replace(/^scripts\//, '').replace(/\.js$/, '');
+    return name ? `scripts/${name}.js` : '';
+}
+
+function _normalizeBlockRef(ref) {
+    if (!ref) return '';
+    const raw = String(ref).trim().replace(/\\/g, '/').replace(/^\.\//, '');
+    const name = raw.startsWith('blocks/') ? raw.slice('blocks/'.length) : raw;
+    return `blocks/${name.replace(/\.block\.json$/, '')}.block.json`;
+}
 
 // ─── Render ─────────────────────────────────────────────────────────────────
 
@@ -140,7 +155,9 @@ function _nodeSummary(node) {
         case 'for':     return `cond: ${node.loopCondition ?? node.condition ?? 'true'}${node.maxIterations ? `, max ${node.maxIterations}` : ''}`;
         case 'while':   return `${node.while || node.condition || 'false'}${node.maxIterations ? `, max ${node.maxIterations}` : ''}`;
         case 'switch':  return `switch(${node.expression || '?'})`;
-        case 'block':   return `${(node.nodes || []).length} node(s)`;
+        case 'block':   return node.storage === 'external'
+            ? `external: ${node.blockRef || 'block'}`
+            : `${(node.nodes || []).length} node(s)`;
         case 'request': {
             const req = node.request || {};
             const parts = [_decodePathSegment(req.collectionName), _decodePathSegment(req.folderPath)].filter(Boolean);
@@ -263,8 +280,20 @@ function _bindEvents(container) {
             e.stopPropagation();
             const key = btn.dataset.path;
             if (!key) return;
-            if (_collapsedNodeKeys.has(key)) _collapsedNodeKeys.delete(key);
+            const isExpanding = _collapsedNodeKeys.has(key);
+            if (isExpanding) _collapsedNodeKeys.delete(key);
             else _collapsedNodeKeys.add(key);
+
+            // External block: read children on expand so external edits are
+            // reflected (no persistent content cache).
+            if (isExpanding) {
+                const node = _get(key);
+                if (node?.type === 'block'
+                    && node.storage === 'external'
+                    && node.blockRef) {
+                    vscode.postMessage({ command: 'loadSuiteBlock', blockRef: node.blockRef, pathKey: key });
+                }
+            }
             renderFlowNodes();
         })
     );
@@ -910,6 +939,100 @@ function _defaultNode(type) {
 
 
 
+function _disposeScriptEditor() {
+    if (window.__nefScriptEditor) {
+        try {
+            window.__nefScriptEditor.dispose();
+        } catch {
+            // ignore
+        }
+        window.__nefScriptEditor = null;
+    }
+    _scriptEditorNodePath = null;
+}
+
+function _ensureScriptEditor(node) {
+    if (_scriptEditorNodePath === _editingPathKey && window.__nefScriptEditor) return;
+    _disposeScriptEditor();
+
+    const container = document.getElementById('nef-script-editor');
+    if (!container || !window.MonacoViewer) return;
+
+    const nodePath = _editingPathKey;
+    window.MonacoViewer.whenMonacoReady().then(() => {
+        if (_editingPathKey !== nodePath) return; // modal moved on before Monaco was ready
+        const current = _get(nodePath) || node;
+        const src = typeof current.script === 'string' ? current.script : (current.script || []).join('\n');
+        container.style.height = '200px';
+        const editor = window.MonacoViewer.createEditor(container, {
+            value: src,
+            language: 'javascript',
+            readOnly: false,
+            theme: 'vs-dark',
+            lineNumbers: 'on',
+            minimap: { enabled: false },
+            scrollBeyondLastLine: false,
+            automaticLayout: true,
+            wordWrap: 'on',
+            fontSize: 13
+        });
+        window.__nefScriptEditor = editor;
+        _scriptEditorNodePath = nodePath;
+
+        // Force layout
+        setTimeout(() => editor.layout(), 100);
+
+        // Sync Monaco content to node in real-time
+        editor.onDidChangeModelContent(() => {
+            if (_editingPathKey) {
+                const current = _get(_editingPathKey);
+                if (current && current.type === 'script') {
+                    current.script = editor.getValue();
+                }
+            }
+        });
+
+        // Register globals types for IntelliSense
+        if (state.globalsTypes && monaco?.languages?.typescript?.javascriptDefaults) {
+            try {
+                monaco.languages.typescript.javascriptDefaults.addExtraLib(
+                    state.globalsTypes,
+                    'http-forge-globals.d.ts'
+                );
+            } catch (e) {
+                console.warn('[FlowEditor] Could not register globals types:', e && e.message);
+            }
+        }
+
+        // Register script completion providers
+        try {
+            registerScriptCompletionProviders(monaco, editor);
+        } catch (e) {
+            console.warn('[FlowEditor] Could not register script completions:', e && e.message);
+        }
+
+        // Register template completion providers
+        try {
+            registerTemplateCompletionProviders(monaco, editor);
+        } catch (e) {
+            console.warn('[FlowEditor] Could not register template completions:', e && e.message);
+        }
+
+        // AI completion action (Ctrl+Shift+Space)
+        editor.addAction({
+            id: 'httpforge.aiComplete',
+            label: 'AI Complete Script',
+            keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Space],
+            run: (ed) => {
+                const scriptContent = ed.getValue();
+                const position = ed.getPosition();
+                const line = position ? position.lineNumber : 1;
+                vscode.postMessage({ command: 'aiCompleteScript', scriptType: 'preRequest', content: scriptContent, cursorLine: line });
+            }
+        });
+    });
+}
+
 export function openNodeEditor(pathKey) {
     _editingCaseCtx = null;
     _editingElseIfCtx = null;
@@ -942,8 +1065,8 @@ export function openNodeEditor(pathKey) {
     if (blockRefActionBtn) {
         const refInput = document.getElementById('nef-block-ref');
         const refValue = refInput?.value?.trim() || '';
-        // Determine if file exists (check via state)
-        const existingBlock = (state.externalBlocks || []).includes(refValue);
+        // Determine if the file already exists from the host-provided list.
+        const existingBlock = (state.externalBlocks || []).includes(_normalizeBlockRef(refValue));
         blockRefActionBtn.textContent = existingBlock ? 'Open' : 'New';
         blockRefActionBtn.onclick = () => {
             const ref = document.getElementById('nef-block-ref')?.value?.trim();
@@ -953,9 +1076,10 @@ export function openNodeEditor(pathKey) {
                 vscode.postMessage({ command: 'createSuiteBlock', blockRef: ref });
                 blockRefActionBtn.textContent = 'Open';
                 if (!state.externalBlocks) state.externalBlocks = [];
-                state.externalBlocks.push(ref);
+                const canonical = _normalizeBlockRef(ref);
+                if (!state.externalBlocks.includes(canonical)) state.externalBlocks.push(canonical);
             } else {
-                // Open existing block in a new Test Suite panel
+                // Open existing block in a separate Test Suite panel
                 vscode.postMessage({ command: 'openSuiteBlock', blockRef: ref });
             }
         };
@@ -971,24 +1095,20 @@ export function openNodeEditor(pathKey) {
             if (inlineField) inlineField.style.display = scriptStorageSel.value === 'external' ? 'none' : '';
 
             if (scriptStorageSel.value === 'external') {
-                // Update button text
                 const btn = document.getElementById('nef-script-ref-action');
                 if (btn) {
                     const ref = document.getElementById('nef-script-ref')?.value?.trim() || '';
-                    btn.textContent = (state.scripts || {})[ref] ? 'Open' : 'New';
+                    const exists = (state.externalScripts || []).includes(_normalizeScriptRef(ref));
+                    btn.textContent = exists ? 'Open' : 'New';
                 }
             } else {
-                // Switching to inline: load script from external file if scriptRef exists
-                const refInput = document.getElementById('nef-script-ref');
-                const ref = refInput?.value?.trim();
-                if (ref && (state.scripts || {})[ref]) {
-                    // Content already in state.scripts
-                    if (window.__nefScriptEditor) {
-                        window.__nefScriptEditor.setValue(state.scripts[ref]);
-                    }
-                } else if (ref) {
-                    // Load from file
-                    vscode.postMessage({ command: 'openSuiteScript', scriptRef: ref });
+                // Switching to inline: create the editor if needed and load the
+                // external file content on demand.
+                const node = _get(_editingPathKey);
+                if (node) _ensureScriptEditor(node);
+                const ref = document.getElementById('nef-script-ref')?.value?.trim();
+                if (ref) {
+                    vscode.postMessage({ command: 'loadSuiteScript', scriptRef: ref, pathKey: _editingPathKey });
                 }
             }
         });
@@ -999,7 +1119,7 @@ export function openNodeEditor(pathKey) {
     if (scriptRefActionBtn) {
         const refInput = document.getElementById('nef-script-ref');
         const refValue = refInput?.value?.trim() || '';
-        const existingScript = Object.keys(state.scripts || {}).includes(refValue);
+        const existingScript = (state.externalScripts || []).includes(_normalizeScriptRef(refValue));
         scriptRefActionBtn.textContent = existingScript ? 'Open' : 'New';
         scriptRefActionBtn.onclick = () => {
             const ref = document.getElementById('nef-script-ref')?.value?.trim();
@@ -1007,9 +1127,11 @@ export function openNodeEditor(pathKey) {
             if (scriptRefActionBtn.textContent === 'New') {
                 vscode.postMessage({ command: 'createSuiteScript', scriptRef: ref });
                 scriptRefActionBtn.textContent = 'Open';
-                if (!state.scripts) state.scripts = {};
-                state.scripts[ref] = '';
+                if (!state.externalScripts) state.externalScripts = [];
+                const canonical = _normalizeScriptRef(ref);
+                if (!state.externalScripts.includes(canonical)) state.externalScripts.push(canonical);
             } else {
+                // Open the external .js file in VS Code for independent editing.
                 vscode.postMessage({ command: 'openSuiteScript', scriptRef: ref });
             }
         };
@@ -1027,91 +1149,26 @@ export function openNodeEditor(pathKey) {
             const btn = document.getElementById('nef-block-ref-action');
             if (btn && storageSel.value === 'external') {
                 const ref = document.getElementById('nef-block-ref')?.value?.trim() || '';
-                const exists = (state.externalBlocks || []).includes(ref);
+                const exists = (state.externalBlocks || []).includes(_normalizeBlockRef(ref));
                 btn.textContent = exists ? 'Open' : 'New';
+            }
+            // Switching to inline: read the file content so the move-back uses
+            // the current external file rather than stale in-memory nodes.
+            if (storageSel.value !== 'external' && _editingPathKey) {
+                const node = _get(_editingPathKey);
+                if (node?.type === 'block' && node.blockRef) {
+                    vscode.postMessage({ command: 'loadSuiteBlock', blockRef: node.blockRef, pathKey: _editingPathKey });
+                }
             }
         });
     }
 
     // Initialize Monaco editor for script nodes (only in inline mode)
     const scriptStorage = document.getElementById('nef-script-storage')?.value || node.storage || 'inline';
-    if (node.type === 'script' && scriptStorage === 'inline') {
-        const container = document.getElementById('nef-script-editor');
-        if (container && window.MonacoViewer) {
-            // Dispose previous editor if exists
-            if (window.__nefScriptEditor) {
-                window.__nefScriptEditor.dispose();
-                window.__nefScriptEditor = null;
-            }
-            window.MonacoViewer.whenMonacoReady().then(() => {
-                const src = typeof node.script === 'string' ? node.script : (node.script || []).join('\n');
-                container.style.height = '200px';
-                const editor = window.MonacoViewer.createEditor(container, {
-                    value: src,
-                    language: 'javascript',
-                    readOnly: false,
-                    theme: 'vs-dark',
-                    lineNumbers: 'on',
-                    minimap: { enabled: false },
-                    scrollBeyondLastLine: false,
-                    automaticLayout: true,
-                    wordWrap: 'on',
-                    fontSize: 13
-                });
-                window.__nefScriptEditor = editor;
-
-                // Force layout
-                setTimeout(() => editor.layout(), 100);
-
-                // Sync Monaco content to node in real-time
-                editor.onDidChangeModelContent(() => {
-                    if (_editingPathKey) {
-                        const node = _get(_editingPathKey);
-                        if (node && node.type === 'script') {
-                            node.script = editor.getValue();
-                        }
-                    }
-                });
-
-                // Register globals types for IntelliSense
-                if (state.globalsTypes && monaco?.languages?.typescript?.javascriptDefaults) {
-                    try {
-                        monaco.languages.typescript.javascriptDefaults.addExtraLib(
-                            state.globalsTypes,
-                            'http-forge-globals.d.ts'
-                        );
-                    } catch (e) {
-                        console.warn('[FlowEditor] Could not register globals types:', e && e.message);
-                    }
-                }
-
-                // Register script completion providers
-                try {
-                    registerScriptCompletionProviders(monaco, editor);
-                } catch (e) {
-                    console.warn('[FlowEditor] Could not register script completions:', e && e.message);
-                }
-
-                // Register template completion providers
-                try {
-                    registerTemplateCompletionProviders(monaco, editor);
-                } catch (e) {
-                    console.warn('[FlowEditor] Could not register template completions:', e && e.message);
-                }
-
-                // AI completion action (Ctrl+Shift+Space)
-                editor.addAction({
-                    id: 'httpforge.aiComplete',
-                    label: 'AI Complete Script',
-                    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Space],
-                    run: (ed) => {
-                        const scriptContent = ed.getValue();
-                        const position = ed.getPosition();
-                        const line = position ? position.lineNumber : 1;
-                        vscode.postMessage({ command: 'aiCompleteScript', scriptType: 'preRequest', content: scriptContent, cursorLine: line });
-                    }
-                });
-            });
+    if (node.type === 'script') {
+        _disposeScriptEditor();
+        if (scriptStorage === 'inline') {
+            _ensureScriptEditor(node);
         }
     }
 }
@@ -1179,29 +1236,26 @@ export function saveNodeEditor() {
 
     switch (_normalizeType(node.type)) {
         case 'script': {
-            const monacoEditor = (window.__nefScriptEditor || null);
+            // Only read the editor when it belongs to the node being saved.
+            const monacoEditor = (_scriptEditorNodePath === _editingPathKey)
+                ? (window.__nefScriptEditor || null)
+                : null;
             const storageSel = g('nef-script-storage');
+            const refValue = g('nef-script-ref')?.value.trim();
             if (storageSel) {
                 node.storage = storageSel.value;
                 if (storageSel.value === 'external') {
-                    const refInput = g('nef-script-ref');
-                    node.scriptRef = refInput?.value.trim() || (node.name || 'script').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                    // Save Monaco content to node.script temporarily (will be written to file on save)
-                    node.script = monacoEditor ? monacoEditor.getValue() : undefined;
+                    node.scriptRef = refValue || (node.name || 'script').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                    // Move inline editor content into the file on save (if any).
+                    if (monacoEditor) node.script = monacoEditor.getValue();
                 } else {
-                    // Inline: load from file if previously external
-                    if (node.scriptRef && (node.scriptRef.includes('/') || node.scriptRef.endsWith('.js'))) {
-                        // Content should already be in node.script from Monaco or from file
-                        if (!node.script && monacoEditor) {
-                            node.script = monacoEditor.getValue();
-                        }
-                    }
-                    delete node.scriptRef;
-                    node.script = monacoEditor ? monacoEditor.getValue() : (g('nef-script')?.value || undefined);
+                    // Inline: keep scriptRef so the core can move file content back
+                    // on save; it removes the ref once the file is gone.
+                    if (monacoEditor) node.script = monacoEditor.getValue();
                 }
             } else {
-                node.script = monacoEditor ? monacoEditor.getValue() : (g('nef-script')?.value || undefined);
-                node.scriptRef = g('nef-script-ref')?.value.trim() || undefined;
+                if (monacoEditor) node.script = monacoEditor.getValue();
+                node.scriptRef = refValue || undefined;
             }
             node.phase = g('nef-phase')?.value || 'pre';
             break;
@@ -1209,22 +1263,14 @@ export function saveNodeEditor() {
         case 'block': {
             const storageSel = g('nef-block-storage');
             if (storageSel) {
-                const wasExternal = node.storage === 'external';
                 node.storage = storageSel.value;
                 if (storageSel.value === 'external') {
-                    const refInput = g('nef-block-ref');
-                    node.blockRef = refInput?.value.trim() || (node.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                } else {
-                    // Switching to inline: ensure nodes are loaded from file
-                    if (wasExternal && (!node.nodes || node.nodes.length === 0) && node.blockRef) {
-                        // Try to get loaded nodes from the last loadSuiteBlock response
-                        if (window.__nefBlockNodes && window.__nefBlockNodes.length > 0) {
-                            node.nodes = window.__nefBlockNodes;
-                            window.__nefBlockNodes = null;
-                        }
-                    }
-                    delete node.blockRef;
+                    const refValue = g('nef-block-ref')?.value.trim();
+                    node.blockRef = refValue || (node.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                    // node.nodes keeps inline children when switching inline → external.
                 }
+                // Switching external → inline: keep blockRef so the core can move
+                // file content back on save; it removes the ref afterwards.
             }
             break;
         }
@@ -1280,6 +1326,10 @@ function _buildForm(node) {
             const src = typeof node.script === 'string' ? node.script : (node.script || []).join('\n');
             const storage = node.storage || 'inline';
             const isExternal = storage === 'external';
+            const scriptRefOptions = Array.from(new Set([
+                ...Object.keys(state.scripts || {}),
+                ...(state.externalScripts || []).map(r => r.replace(/^scripts\//, '').replace(/\.js$/, ''))
+            ])).sort();
             extra = `
                 <div class="nef-field">
                     <label>Storage <span class="nef-hint-text">(inline or external file)</span></label>
@@ -1293,7 +1343,7 @@ function _buildForm(node) {
                     <div style="display: flex; gap: 4px;">
                         <input type="text" id="nef-script-ref" list="nef-script-ref-list" value="${v(node.scriptRef)}" placeholder="e.g. setup" class="nef-input" style="flex: 1;">
                         <datalist id="nef-script-ref-list">
-                            ${Object.keys(state.scripts || {}).map(k => `<option value="${v(k)}">`).join('')}
+                            ${scriptRefOptions.map(k => `<option value="${v(k)}">`).join('')}
                         </datalist>
                         <button type="button" id="nef-script-ref-action" class="btn small">New</button>
                     </div>
@@ -1371,6 +1421,7 @@ function _buildForm(node) {
             const storage = node.storage || 'inline';
             const blockRef = node.blockRef || '';
             const isExternal = storage === 'external';
+            const blockRefOptions = Array.from(new Set(state.externalBlocks || [])).sort();
             extra = `
                 <div class="nef-field">
                     <label>Storage <span class="nef-hint-text">(inline or external file)</span></label>
@@ -1382,7 +1433,10 @@ function _buildForm(node) {
                 <div class="nef-field nef-block-ref-field" ${!isExternal ? 'style="display:none"' : ''}>
                     <label>Block Ref <span class="nef-hint-text">(file path, e.g. blocks/auth-flow.block.json)</span></label>
                     <div style="display: flex; gap: 4px;">
-                        <input type="text" id="nef-block-ref" value="${v(blockRef)}" placeholder="blocks/my-block.block.json (or just my-block)" class="nef-input" style="flex: 1;">
+                        <input type="text" id="nef-block-ref" list="nef-block-ref-list" value="${v(blockRef)}" placeholder="blocks/my-block.block.json (or just my-block)" class="nef-input" style="flex: 1;">
+                        <datalist id="nef-block-ref-list">
+                            ${blockRefOptions.map(r => `<option value="${v(r)}">`).join('')}
+                        </datalist>
                         <button type="button" id="nef-block-ref-action" class="btn small">Open</button>
                     </div>
                 </div>
@@ -1486,6 +1540,55 @@ function _hydrateNodeSlugsFromRequests() {
     visit(state.suite.nodes);
 }
 
+// External blocks start collapsed so their content is only read on expand.
+function _collapseExternalBlocks(nodes, prefix = '') {
+    (nodes || []).forEach((node, i) => {
+        const key = prefix ? `${prefix}-${i}` : `${i}`;
+        const type = _normalizeType(node?.type);
+        if (type === 'block' && node.storage === 'external') {
+            _collapsedNodeKeys.add(key);
+        }
+        if (type === 'if') {
+            _collapseExternalBlocks(node.then || [], `${key}-then`);
+            (node.elseif || []).forEach((b, idx) =>
+                _collapseExternalBlocks(b?.nodes || [], `${key}-elseif-${idx}-nodes`));
+            if (Array.isArray(node.else)) _collapseExternalBlocks(node.else, `${key}-else`);
+        } else if (type === 'switch') {
+            (node.cases || []).forEach((c, ci) =>
+                _collapseExternalBlocks(c?.nodes || [], `${key}-cases-${ci}-nodes`));
+            if (Array.isArray(node.default)) _collapseExternalBlocks(node.default, `${key}-default`);
+        } else if (['for', 'while', 'block'].includes(type)) {
+            _collapseExternalBlocks(node.nodes || [], `${key}-nodes`);
+        }
+    });
+}
+
+/**
+ * Apply lazily loaded child nodes to an external block and re-render.
+ * Called from main.js after a `suiteBlockLoaded` response.
+ */
+/**
+ * Apply lazily loaded external script content to a node (and the editor if open).
+ */
+export function applyLoadedScriptContent(pathKey, content) {
+    const node = _get(pathKey);
+    if (node && node.type === 'script') {
+        node.script = typeof content === 'string' ? content : '';
+    }
+    if (window.__nefScriptEditor) {
+        window.__nefScriptEditor.setValue(typeof content === 'string' ? content : '');
+    }
+}
+
+export function applyLoadedBlockNodes(pathKey, nodes) {
+    const node = _get(pathKey);
+    if (!node || node.type !== 'block') return;
+    node.nodes = Array.isArray(nodes) ? nodes : [];
+    // Nested external blocks also start collapsed.
+    _collapseExternalBlocks(node.nodes, `${pathKey}-nodes`);
+    renderFlowNodes();
+}
+
 export function applyIncomingFlowNodes(nodes) {
     if (!state.suite) return;
     
@@ -1497,6 +1600,7 @@ export function applyIncomingFlowNodes(nodes) {
     }
 
     _hydrateNodeSlugsFromRequests();
+    _collapseExternalBlocks(state.suite.nodes || []);
 
     // Flow view is the only mode now; always render after applying nodes.
     renderFlowNodes();

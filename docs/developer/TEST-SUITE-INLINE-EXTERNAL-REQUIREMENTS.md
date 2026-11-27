@@ -1,7 +1,7 @@
 # HTTP Forge — Test Suite Inline/External Storage Requirements
 
 > **Purpose:** Complete requirements for inline/external storage of scripts and blocks in test suites.
-> **Status:** Design specification — no code changes yet.
+> **Status:** Implemented (core, extension host, and webview).
 
 ---
 
@@ -190,16 +190,16 @@ export interface SuiteBlockNode extends SuiteFlowNodeBase {
 6. Button shows "New" (file doesn't exist yet)
 
 **External → Inline:**
-1. Read child nodes from external file
+1. Read child nodes from the external file (on toggle, or on save if not already loaded)
 2. Set `node.nodes` to the loaded nodes
 3. Set `storage: 'inline'`
-4. Delete `blockRef`
+4. The core removes `blockRef` after the file content is moved back on save
 5. Show inline nodes editor, hide Block Ref input
-6. External file will be deleted on save
+6. External file is deleted on save
 
 #### New/Open Button Behavior
 - **"New"**: File doesn't exist. Clicking creates an empty `.block.json` file. Button changes to "Open".
-- **"Open"**: File exists. Clicking loads the block's nodes from the file into the editor.
+- **"Open"**: File exists. Clicking opens the block file in a new Test Suite panel for independent editing; saving that panel writes back to the same `.block.json` file.
 
 #### Save Behavior (Block Node)
 - **Inline mode:** `node.nodes` saved in JSON as-is. External file deleted if it exists.
@@ -210,7 +210,7 @@ export interface SuiteBlockNode extends SuiteFlowNodeBase {
 | Mode | On Load | On Expand | Memory |
 |---|---|---|---|
 | Inline | `node.nodes` from JSON | N/A | Always in memory |
-| External | `storage` + `blockRef` stored, `nodes` empty | Read from disk on expand | Cached after first load |
+| External | `storage` + `blockRef` stored, `nodes` empty | Read from disk on expand | Retained in memory after load |
 
 ### 2.5 Save Flow (Block)
 
@@ -262,25 +262,30 @@ Save Suite clicked
 
 ## 4. Lazy Loading
 
+External scripts and blocks are **not loaded on startup**. They are loaded on demand:
+- **Scripts**: Read from disk only when the node executes, the user opens the node for editing, or switches it to inline
+- **Blocks**: Read from disk only when expanded in the flow tree, edited, or executed
+- **Cache**: No persistent content cache — files are read fresh on demand, so edits are always reflected. The suite file itself is reloaded when its directory changes (`fs.watch`).
+
 ### Scripts
-- **On load**: `scriptRef` stored as file path — no file reads
-- **On execution**: Read from disk on first access (with cache)
-- **On edit**: Load from disk on demand via message
-- **Cache**: Read-once, invalidated by `fs.watch`
+- **On load**: `scriptRef` stored as a file reference — no file reads
+- **On execution**: Read from disk on each access
+- **On edit**: Load from disk on demand via `loadSuiteScript`
+- **On inline switch**: Load from disk, keep the ref until save moves the content back and deletes the file
 
 ### Blocks
 - **On load**: `storage` + `blockRef` stored, `nodes` empty — no file reads
-- **On expand**: Read from disk on first expand (with cache)
-- **On collapse**: Keep in memory (no re-read)
-- **On file change**: Cache invalidated, re-loads on next expand
+- **On expand**: Read from disk via `loadSuiteBlock` (each expand reads fresh)
+- **On collapse**: Keep loaded nodes in memory (no re-read)
+- **On save**: If the block was never expanded, the existing file is preserved rather than truncated
 
-### Tree View Behavior
+### Flow Tree Behavior
 
 ```
 Collapsed (external) → no disk read → shows name + [external] badge
-Expanded (external)  → disk read (once) → shows child nodes
+Expanded (external)  → disk read → shows child nodes
 Collapsed again      → no disk read → nodes retained in memory
-File changed         → cache invalidated → re-loads on next expand
+File changed         → re-read on next expand / execution
 ```
 
 ---
@@ -326,7 +331,19 @@ assets/suites/
 
 ---
 
-## 6. Webview ↔ Extension Host Communication
+## 6. New/Open Button Behavior
+
+### Script Ref Field
+- **"New" button**: Creates an empty `.js` file in `scripts/` directory. Button changes to "Open".
+- **"Open" button**: Opens the `.js` file in VS Code's editor for independent editing with full IntelliSense.
+
+### Block Ref Field
+- **"New" button**: Creates an empty `.block.json` file in `blocks/` directory. Button changes to "Open".
+- **"Open" button**: Opens the block in a new Test Suite panel for independent editing. Saving that panel writes `{ id, name, nodes }` back to the same `.block.json` file.
+
+Button state is derived from the actual files in the suite's `scripts/` and `blocks/` directories, not from the inline script library.
+
+## 7. Webview ↔ Extension Host Communication
 
 | Message | Direction | Purpose |
 |---|---|---|
@@ -340,10 +357,12 @@ assets/suites/
 | `suiteScriptCreated` | Host → Webview | Confirm file created |
 | `loadSuiteScript` | Webview → Host | Load script content from file |
 | `suiteScriptLoaded` | Host → Webview | Return loaded script content |
+| `openSuiteScript` | Webview → Host | Open script file in VS Code editor |
+| `openSuiteBlock` | Webview → Host | Open block file in new Test Suite panel |
 
 ---
 
-## 7. Backward Compatibility
+## 8. Backward Compatibility
 
 - `storage` defaults to `'inline'` — existing suites work as-is
 - `blockRef` only set when `storage === 'external'`
@@ -354,13 +373,13 @@ assets/suites/
 
 ---
 
-## 8. Key Design Principles
+## 9. Key Design Principles
 
 1. **One file per logical unit** (consistent with collections)
 2. **Scripts as real files** (syntax highlighting, linting, debugging)
 3. **Git-friendly** (surgical diffs, minimal merge conflicts)
 4. **Backward compatible** (existing suites keep working)
 5. **Progressive enhancement** (opt-in to external files)
-6. **Runtime never sees the difference** (always inline on load)
+6. **Runtime never sees the difference** (external content is materialized inline at execution time)
 7. **Load metadata eagerly, load content lazily** (same as collections)
 8. **Simple file paths** — just `setup` or `setup.js`, system resolves to `scripts/setup.js`

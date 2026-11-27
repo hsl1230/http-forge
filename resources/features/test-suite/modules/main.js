@@ -7,6 +7,8 @@
 
 import {
     applyIncomingFlowNodes,
+    applyLoadedBlockNodes,
+    applyLoadedScriptContent,
     closeNodeEditor,
     closeTypePicker,
     onTypePicked,
@@ -359,6 +361,8 @@ function handleMessage(event) {
             setSuite(message.suite, message.requests);
             state.globalsTypes = message.globalsTypes || '';
             state.scripts = message.suite?.scripts || {};
+            state.externalScripts = message.scripts || [];
+            state.externalBlocks = message.blocks || [];
             applyIncomingFlowNodes(message.suite?.nodes || []);
             break;
         case 'setEnvironments':
@@ -426,24 +430,29 @@ function handleMessage(event) {
             break;
         case 'suiteScriptCreated':
             if (!msg.error) {
-                if (!state.scripts) state.scripts = {};
-                state.scripts[msg.scriptRef] = '';
+                if (!state.externalScripts) state.externalScripts = [];
+                const canonical = `scripts/${String(msg.scriptRef || '').replace(/^scripts\//, '')}`;
+                if (!state.externalScripts.includes(canonical)) {
+                    state.externalScripts.push(canonical);
+                }
                 // Update button text
                 const btn = document.getElementById('nef-script-ref-action');
                 if (btn) btn.textContent = 'Open';
                 // Update datalist
                 const datalist = document.getElementById('nef-script-ref-list');
-                if (datalist && !datalist.querySelector(`option[value="${msg.scriptRef}"]`)) {
+                const datalistValue = canonical.replace(/^scripts\//, '').replace(/\.js$/, '');
+                if (datalist && !datalist.querySelector(`option[value="${datalistValue}"]`)) {
                     const opt = document.createElement('option');
-                    opt.value = msg.scriptRef;
+                    opt.value = datalistValue;
                     datalist.appendChild(opt);
                 }
             }
             break;
         case 'suiteScriptLoaded':
             if (!msg.error && msg.content !== undefined) {
-                // If Monaco editor exists, set its value
-                if (window.__nefScriptEditor) {
+                if (msg.pathKey) {
+                    applyLoadedScriptContent(msg.pathKey, msg.content);
+                } else if (window.__nefScriptEditor) {
                     window.__nefScriptEditor.setValue(msg.content);
                 }
                 // Store in state
@@ -464,8 +473,12 @@ function handleMessage(event) {
             break;
         case 'suiteBlockLoaded':
             if (!msg.error && msg.nodes) {
-                // Store loaded nodes for the current block editor
-                window.__nefBlockNodes = msg.nodes;
+                if (msg.pathKey) {
+                    applyLoadedBlockNodes(msg.pathKey, msg.nodes);
+                } else {
+                    // Store loaded nodes for the current block editor
+                    window.__nefBlockNodes = msg.nodes;
+                }
             }
             break;
     }

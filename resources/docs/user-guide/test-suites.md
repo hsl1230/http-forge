@@ -425,16 +425,28 @@ Test suites can be organized into nested folders for better management.
 ### Folder structure
 Folders are derived from the directory structure under `storage.root/suites/`. Each subdirectory becomes a folder in the Test Suites tree view.
 
+Each suite is a directory containing `suite.json`, plus optional `scripts/` and
+`blocks/` directories for external content:
+
 ```
 suites/
-├── sanity-all.suite.json          (root level)
+├── sanity-all/
+│   └── suite.json                           (root level)
 ├── initialization/
-│   └── sanity-initialization-and-auth.suite.json
+│   └── sanity-initialization-and-auth/
+│       ├── suite.json
+│       └── scripts/setup.js
 ├── content/
-│   └── sanity-content-and-entitlements.suite.json
+│   └── sanity-content-and-entitlements/
+│       └── suite.json
 └── tray/
-    └── sanity-tray-and-search.suite.json
+    └── sanity-tray-and-search/
+        ├── suite.json
+        └── blocks/auth-flow.block.json
 ```
+
+Legacy flat `{suite-id}.suite.json` files still load and are converted to the
+directory format the next time the suite is saved.
 
 ### Create a folder
 1. Click the **New Folder** button in the Test Suites view title bar, or right-click any item and select **New Folder**.
@@ -470,7 +482,8 @@ Right-click a folder and select **Run All Suites in Folder**. All suites under t
 
 ### External file system changes
 The Test Suites tree view watches the file system recursively. Changes made via terminal, VS Code Explorer, or external editors are reflected automatically:
-- New `.suite.json` files appear as suites
+- New `{suite-id}/suite.json` directories (and legacy `*.suite.json` files) appear as suites
+- Changes under a suite's `scripts/` or `blocks/` directories are picked up
 - Deleted files are removed from the tree
 - Renamed files update the suite name
 - Moved files update the folder hierarchy
@@ -481,10 +494,13 @@ The Test Suites tree view watches the file system recursively. Changes made via 
 Suite-level scripts (setup, teardown, validation) can be stored as external `.js` files instead of inline JSON strings, making them readable and editable with full syntax highlighting.
 
 ### How it works
-- Add a `script` node with `scriptRef` pointing to a file path: `"scriptRef": "scripts/setup.js"`
-- The script file is stored at `assets/suites/{suite-id}/scripts/setup.js`
-- On load, the script is read from disk (lazy — only when executed)
-- On save, the script content is written to the file
+- Add a script node, set **Storage** to **External**, and enter a **Script Ref**
+  such as `setup`, `setup.js`, or `scripts/setup.js` — all resolve to
+  `assets/suites/{suite-id}/scripts/setup.js`
+- **New** creates the empty `.js` file; **Open** opens it in VS Code's editor
+- On load, the script is read from disk lazily (only when executed or edited)
+- Switching back to **Inline** moves the file content into `suite.json` and
+  deletes the external file on save
 
 ### Benefits
 - Full syntax highlighting and linting in VS Code
@@ -502,10 +518,16 @@ Suite-level scripts (setup, teardown, validation) can be stored as external `.js
 Large block nodes can be stored as separate `.block.json` files for better organization.
 
 ### How it works
-- Set `storage: "external"` on a block node with `blockRef` pointing to a file path
-- The block file is stored at `assets/suites/{suite-id}/blocks/{name}.block.json`
-- On load, the block is read from disk lazily (only when expanded)
-- On save, the block's nodes are written to the external file
+- Open a block node, set **Storage** to **External**, and enter a **Block Ref**
+  such as `auth-flow` — it resolves to
+  `assets/suites/{suite-id}/blocks/auth-flow.block.json`
+- **New** creates the empty block file; **Open** opens it in a new Test Suite
+  panel for independent editing, and saving that panel writes back to the same
+  `.block.json`
+- External blocks start collapsed; their child nodes load when you expand them
+  (or when the suite runs)
+- Switching back to **Inline** moves the child nodes into `suite.json` and
+  deletes the external file on save
 
 ### Benefits
 - Smaller suite JSON files

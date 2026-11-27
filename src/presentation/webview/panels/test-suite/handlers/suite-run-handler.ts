@@ -12,6 +12,7 @@ import type { CollectionRequest, ExecutionRequest, ICookieJar, PathParamEntry, R
 
 import type { ITestSuiteStore, SuiteRequestEntry } from '@http-forge/core';
 import { CollectionRequestExecutor, type ConsoleOutputSource, IConfigService, type IDataFileParser, IEnvironmentConfigService, type IHttpRequestService, InMemoryCookieJar, IRequestPreparer, IResultStorageService, type IScriptExecutor, resolveResultGrouping, ResultStorageService, StatisticsService } from '@http-forge/core';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { getServiceContainer } from '../../../../../infrastructure/services/service-container';
 import { ExecutionResult } from '../../../../../shared/types';
@@ -51,6 +52,18 @@ export class SuiteRunHandler implements IMessageHandler, FlowRunRuntime {
 
     getSupportedCommands(): string[] {
         return SuiteRunHandler.SUPPORTED_COMMANDS;
+    }
+
+    /** Flow run runtime contract: directory used to resolve external script/block files. */
+    getSuiteDir(): string | undefined {
+        const suite = this.suiteStore.getSuite();
+        if (!suite) return undefined;
+        if (suite.suiteDirOverride) return suite.suiteDirOverride;
+        if (!this.configService) return undefined;
+        const suitesDir = this.configService.getSuitesPath();
+        return suite.folderPath
+            ? path.join(suitesDir, ...suite.folderPath.split('/'), suite.id)
+            : path.join(suitesDir, suite.id);
     }
 
     /** Flow run runtime contract: whether the current run has been aborted. */

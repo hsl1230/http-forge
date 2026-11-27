@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Test Suite folder management**: Create, rename, delete folders; drag-and-drop for suites and folders; multi-select run; run all in folder; composite suites; empty folder persistence.
 - **MCP tools**: `list_skills`, `get_skill`, `suggest_structural_improvements`, `apply_structural_improvements`.
 - **VS Code commands**: `configureAiProvider`, `testAiProvider`, `showCoverageReport`, `newTestSuiteFolder`, `renameTestSuiteFolder`, `deleteTestSuiteFolder`.
+- **Test Suite storage modes**: script and block nodes can be inline or external (`scripts/*.js`, `blocks/*.block.json`). External refs resolve from `setup`, `setup.js`, or `scripts/setup.js`; external blocks load lazily on expand and open in a dedicated Test Suite panel that saves back in place. Inline script nodes use Monaco with IntelliSense.
 
 ### Changed
 
