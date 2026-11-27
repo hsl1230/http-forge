@@ -955,8 +955,8 @@ export function openNodeEditor(pathKey) {
                 if (!state.externalBlocks) state.externalBlocks = [];
                 state.externalBlocks.push(ref);
             } else {
-                // Open existing block
-                vscode.postMessage({ command: 'loadSuiteBlock', blockRef: ref });
+                // Open existing block in a new Test Suite panel
+                vscode.postMessage({ command: 'openSuiteBlock', blockRef: ref });
             }
         };
     }

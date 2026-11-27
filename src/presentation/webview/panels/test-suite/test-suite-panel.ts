@@ -350,6 +350,48 @@ export class TestSuitePanel {
                     return;
                 }
 
+                // Open external block file in a new Test Suite panel
+                if (message.command === 'openSuiteBlock') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suitesDir = this._configService.getSuitesPath();
+                        const suiteDir = suite.folderPath
+                            ? path.join(suitesDir, ...suite.folderPath.split('/'), suite.id)
+                            : path.join(suitesDir, suite.id);
+                        let blockRef = (message.blockRef || '').replace(/^\.\//, '');
+                        if (!blockRef.includes('/') && !blockRef.endsWith('.block.json')) {
+                            blockRef = `blocks/${blockRef}.block.json`;
+                        } else if (!blockRef.endsWith('.block.json')) {
+                            blockRef = blockRef + '.block.json';
+                        }
+                        if (!blockRef.startsWith('blocks/')) {
+                            blockRef = 'blocks/' + blockRef;
+                        }
+                        const blockPath = path.join(suiteDir, blockRef);
+                        if (fs.existsSync(blockPath)) {
+                            const blockData = JSON.parse(fs.readFileSync(blockPath, 'utf-8'));
+                            const blockSuite: any = {
+                                id: blockData.id || message.blockRef,
+                                name: blockData.name || message.blockRef,
+                                nodes: blockData.nodes || [],
+                                config: this._suiteStore.getSuite()?.config || { iterations: 1, delayBetweenRequests: 0, stopOnError: false },
+                                isTemporary: true,
+                                createdAt: Date.now(),
+                                updatedAt: Date.now(),
+                            };
+                            // Use TestSuitePanel instead
+                            const container = getServiceContainer();
+                            const collectionService = container.collection;
+                            const testSuiteService = new TestSuiteService(collectionService, this._configService);
+                            TestSuitePanel.createOrShow(this._extensionUri, blockSuite, testSuiteService);
+                        }
+                    } catch (err: any) {
+                        console.error('[TestSuitePanel] Failed to open block:', err);
+                    }
+                    return;
+                }
+
                 // AI inline completion for script editors
                 if (message.command === 'aiCompleteScript') {
                     try {

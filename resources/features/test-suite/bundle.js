@@ -2079,7 +2079,7 @@ ${f.description}` },
           if (!state.externalBlocks) state.externalBlocks = [];
           state.externalBlocks.push(ref);
         } else {
-          vscode.postMessage({ command: "loadSuiteBlock", blockRef: ref });
+          vscode.postMessage({ command: "openSuiteBlock", blockRef: ref });
         }
       };
     }
