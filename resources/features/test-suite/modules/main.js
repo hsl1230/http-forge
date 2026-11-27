@@ -357,6 +357,7 @@ function handleMessage(event) {
     switch (message.type) {
         case 'setSuite':
             setSuite(message.suite, message.requests);
+            state.globalsTypes = message.globalsTypes || '';
             applyIncomingFlowNodes(message.suite?.nodes || []);
             break;
         case 'setEnvironments':
@@ -409,6 +410,18 @@ function handleMessage(event) {
             break;
         case 'error':
             console.error('[TestSuite] Error:', message.error || message.message);
+            break;
+        case 'aiScriptCompletion':
+            if (msg.completion && window.__nefScriptEditor) {
+                const editor = window.__nefScriptEditor;
+                const position = editor.getPosition();
+                if (position) {
+                    editor.executeEdits('ai-complete', [{
+                        range: new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column),
+                        text: msg.completion,
+                    }]);
+                }
+            }
             break;
     }
 }

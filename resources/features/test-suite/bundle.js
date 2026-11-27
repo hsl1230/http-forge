@@ -623,6 +623,667 @@
     }
   });
 
+  // resources/features/request-tester/modules/script-completion-provider.js
+  function parseApiPath(textUntilPosition) {
+    const regex = /\b(hf|pm|ctx)((?:\.[a-zA-Z_]\w*)*)\.\s*(\w*)$/;
+    const match = textUntilPosition.match(regex);
+    if (match) {
+      const root = match[1];
+      const middle = match[2];
+      const partial = match[3] || "";
+      const segments = middle ? middle.split(".").filter(Boolean) : [];
+      return { root, segments, partial };
+    }
+    const dotOnly = textUntilPosition.match(/\b(hf|pm|ctx)\.$/);
+    if (dotOnly) {
+      return { root: dotOnly[1], segments: [], partial: "" };
+    }
+    return null;
+  }
+  function resolveMemberList(segments) {
+    if (segments.length === 0) {
+      return ROOT_MEMBERS;
+    }
+    const first = segments[0];
+    if (["globals", "collectionVariables", "session"].includes(first)) {
+      return VARIABLE_SCOPE_MEMBERS;
+    }
+    if (first === "variables") {
+      return [...VARIABLE_SCOPE_MEMBERS, ...MERGED_SCOPE_EXTRAS];
+    }
+    if (first === "environment") {
+      return [...VARIABLE_SCOPE_MEMBERS, ...ENVIRONMENT_EXTRAS];
+    }
+    if (first === "request") {
+      if (segments.length === 1) return REQUEST_MEMBERS;
+      if (segments[1] === "headers") return REQUEST_HEADERS_MEMBERS;
+      if (segments[1] === "body") return REQUEST_BODY_MEMBERS;
+      return [];
+    }
+    if (first === "response") {
+      if (segments.length === 1) return RESPONSE_MEMBERS;
+      if (segments[1] === "to") {
+        if (segments.length === 2) return RESPONSE_TO_MEMBERS;
+        if (segments[2] === "have") return RESPONSE_TO_HAVE_MEMBERS;
+        if (segments[2] === "be") return RESPONSE_TO_BE_MEMBERS;
+        return [];
+      }
+      return [];
+    }
+    if (first === "cookies") {
+      return COOKIES_MEMBERS;
+    }
+    if (first === "info") {
+      return INFO_MEMBERS;
+    }
+    if (first === "test") {
+      return TEST_MEMBERS;
+    }
+    if (first === "execution") {
+      return EXECUTION_MEMBERS;
+    }
+    if (first === "vault") {
+      return VAULT_MEMBERS;
+    }
+    return [];
+  }
+  function parseExpectChain(textUntilPosition) {
+    const regex = /\b(?:hf|pm|ctx)?\.?expect\([^)]*\)((?:\.[a-zA-Z_]\w*)*)\.\s*(\w*)$/;
+    const match = textUntilPosition.match(regex);
+    if (match) {
+      return { partial: match[2] || "" };
+    }
+    return null;
+  }
+  function buildCompletionItems(members, partial, range) {
+    return members.map((m, i) => {
+      const isSnippet = !!m.snippet;
+      const kindMap = {
+        "Module": monaco.languages.CompletionItemKind.Module,
+        "Property": monaco.languages.CompletionItemKind.Property,
+        "Function": monaco.languages.CompletionItemKind.Function,
+        "Snippet": monaco.languages.CompletionItemKind.Snippet,
+        "Variable": monaco.languages.CompletionItemKind.Variable,
+        "Method": monaco.languages.CompletionItemKind.Method
+      };
+      const kind = kindMap[m.kind] || monaco.languages.CompletionItemKind.Method;
+      return {
+        label: m.label,
+        kind,
+        insertText: m.insertText || m.label,
+        insertTextRules: isSnippet ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : void 0,
+        detail: m.detail || "",
+        documentation: m.doc ? { value: m.doc } : void 0,
+        range,
+        sortText: String(i).padStart(3, "0")
+      };
+    });
+  }
+  function createScriptCompletionProvider() {
+    return {
+      triggerCharacters: ["."],
+      provideCompletionItems(model, position) {
+        const textUntilPosition = model.getValueInRange({
+          startLineNumber: position.lineNumber,
+          startColumn: 1,
+          endLineNumber: position.lineNumber,
+          endColumn: position.column
+        });
+        const expectPath = parseExpectChain(textUntilPosition);
+        if (expectPath) {
+          const range2 = {
+            startLineNumber: position.lineNumber,
+            endLineNumber: position.lineNumber,
+            startColumn: position.column - expectPath.partial.length,
+            endColumn: position.column
+          };
+          return { suggestions: buildCompletionItems(EXPECT_CHAIN_MEMBERS, expectPath.partial, range2) };
+        }
+        const apiPath = parseApiPath(textUntilPosition);
+        if (!apiPath) {
+          return { suggestions: [] };
+        }
+        const members = resolveMemberList(apiPath.segments);
+        if (members.length === 0) {
+          return { suggestions: [] };
+        }
+        const range = {
+          startLineNumber: position.lineNumber,
+          endLineNumber: position.lineNumber,
+          startColumn: position.column - apiPath.partial.length,
+          endColumn: position.column
+        };
+        return { suggestions: buildCompletionItems(members, apiPath.partial, range) };
+      }
+    };
+  }
+  function registerScriptCompletionProviders() {
+    const provider = createScriptCompletionProvider();
+    const disposables = [];
+    try {
+      disposables.push(
+        monaco.languages.registerCompletionItemProvider("javascript", provider)
+      );
+    } catch (e) {
+      console.warn('[ScriptCompletion] Could not register for "javascript":', e.message);
+    }
+    return disposables;
+  }
+  var ROOT_MEMBERS, VARIABLE_SCOPE_MEMBERS, MERGED_SCOPE_EXTRAS, ENVIRONMENT_EXTRAS, REQUEST_MEMBERS, TEST_MEMBERS, REQUEST_HEADERS_MEMBERS, REQUEST_BODY_MEMBERS, RESPONSE_MEMBERS, RESPONSE_TO_MEMBERS, RESPONSE_TO_HAVE_MEMBERS, RESPONSE_TO_BE_MEMBERS, COOKIES_MEMBERS, EXPECT_CHAIN_MEMBERS, EXECUTION_MEMBERS, VAULT_MEMBERS, INFO_MEMBERS;
+  var init_script_completion_provider = __esm({
+    "resources/features/request-tester/modules/script-completion-provider.js"() {
+      "use strict";
+      ROOT_MEMBERS = [
+        // Variable scopes
+        { label: "variables", detail: "Merged variable scope (cascading lookup)", kind: "Module", doc: "Cascading variable access: environment \u2192 collection \u2192 global \u2192 session.\nMethods: `get(key)`, `set(key, value)`, `has(key)`, `unset(key)`, `clear()`, `toObject()`, `replaceIn(str)`" },
+        { label: "environment", detail: "Environment variables", kind: "Module", doc: "Current environment variables.\nMethods: `get(key)`, `set(key, value)`, `has(key)`, `unset(key)`, `clear()`, `toObject()`\nProperty: `name`" },
+        { label: "session", detail: "Session variables (persisted across requests)", kind: "Module", doc: "Session variables persisted in workspace state.\nMethods: `get(key)`, `set(key, value)`, `has(key)`, `unset(key)`, `clear()`, `toObject()`" },
+        { label: "globals", detail: "Global variables", kind: "Module", doc: "Global variables from environments.json.\nMethods: `get(key)`, `set(key, value)`, `has(key)`, `unset(key)`, `clear()`, `toObject()`" },
+        { label: "collectionVariables", detail: "Collection-scoped variables", kind: "Module", doc: "Variables scoped to the current collection.\nMethods: `get(key)`, `set(key, value)`, `has(key)`, `unset(key)`, `clear()`, `toObject()`" },
+        { label: "request", detail: "Request object (modifiable in pre-request)", kind: "Module", doc: "The HTTP request being sent.\nProperties: `url`, `method`, `headers`, `body`\nModifiable in pre-request scripts." },
+        { label: "response", detail: "Response object (available in post-response)", kind: "Module", doc: "The HTTP response received.\nProperties: `status`, `code`, `statusText`, `headers`, `body`, `cookies`, `responseTime`, `responseSize`\nMethods: `json()`, `text()`, `reason()`, `getHeader(name)`, `getCookie(name)`" },
+        { label: "cookies", detail: "Cookie management", kind: "Module", doc: "Domain-aware cookie operations.\nMethods: `get(name)`, `set(name, value)`, `has(name)`, `list()`, `jar()`, `remove(name)`, `clear()`" },
+        { label: "test", detail: "Define a test assertion", kind: "Function", insertText: "test('${1:Test name}', () => {\n    ${2:// assertions}\n});", snippet: true, doc: "Define a named test:\n```js\nhf.test('Status is 200', () => {\n    hf.expect(hf.response.status).to.equal(200);\n});\n```" },
+        { label: "expect", detail: "Chai-style expect assertion", kind: "Function", insertText: "expect(${1:value})", snippet: true, doc: "Chai-style assertion chain:\n```js\nhf.expect(value).to.equal(expected);\nhf.expect(arr).to.include(item);\nhf.expect(obj).to.have.property('key');\n```" },
+        { label: "sendRequest", detail: "Send an HTTP request from script", kind: "Function", insertText: "sendRequest(${1:urlOrOptions})", snippet: true, doc: "Send an HTTP request:\n```js\nhf.sendRequest('https://api.example.com/data', (err, res) => {\n    console.log(res.json());\n});\n// or with options:\nhf.sendRequest({ url, method: 'POST', headers: {}, body: {} });\n```" },
+        { label: "info", detail: "Request execution info", kind: "Module", doc: "Execution metadata.\nProperties: `eventName`, `requestName`, `requestId`, `iteration`, `iterationCount`" },
+        { label: "execution", detail: "Suite flow control", kind: "Module", doc: "Flow control for suite runs.\nMethods: `setNextRequest(name|null)`, `skipRequest()`\nOnly affects suite execution; ignored in the Request Tester." },
+        { label: "vault", detail: "Secret provider access", kind: "Module", doc: "Read-only access to configured secret providers.\nMethod: `get(key)` returns a Promise<string | undefined>." }
+      ];
+      VARIABLE_SCOPE_MEMBERS = [
+        { label: "get", detail: "Get variable value", insertText: "get('${1:key}')", snippet: true, doc: "Get a variable by key. Returns `undefined` if not found." },
+        { label: "set", detail: "Set variable value", insertText: "set('${1:key}', ${2:value})", snippet: true, doc: "Set a variable key-value pair." },
+        { label: "has", detail: "Check if variable exists", insertText: "has('${1:key}')", snippet: true, doc: "Returns `true` if the key exists in this scope." },
+        { label: "unset", detail: "Remove a variable", insertText: "unset('${1:key}')", snippet: true, doc: "Remove a variable by key." },
+        { label: "clear", detail: "Remove all variables", insertText: "clear()", doc: "Clear all variables in this scope." },
+        { label: "toObject", detail: "Get all variables as object", insertText: "toObject()", doc: "Returns a plain object `{ key: value, ... }` of all variables." }
+      ];
+      MERGED_SCOPE_EXTRAS = [
+        { label: "replaceIn", detail: "Resolve {{}} templates in a string", insertText: "replaceIn('${1:string with {{vars}}}')", snippet: true, doc: "Replace `{{variable}}` placeholders in a string using the cascading variable lookup.\nSupports filters, dynamic vars, and JS expressions." }
+      ];
+      ENVIRONMENT_EXTRAS = [
+        { label: "name", detail: "Current environment name", kind: "Property", doc: "The name of the currently selected environment." }
+      ];
+      REQUEST_MEMBERS = [
+        { label: "url", detail: "Request URL", kind: "Property", doc: "The full request URL. Modifiable in pre-request scripts." },
+        { label: "method", detail: "HTTP method (GET, POST, \u2026)", kind: "Property", doc: "The HTTP method. Modifiable in pre-request scripts." },
+        { label: "headers", detail: "Request headers", kind: "Module", doc: "Request headers object.\nMethods: `add({key, value})`, `get(name)`, `has(name)`, `remove(name)`, `update({key, value})`, `upsert({key, value})`" },
+        { label: "body", detail: "Request body", kind: "Module", doc: "Request body object.\nProperties: `mode` (raw/formdata/urlencoded/file/graphql/none), `raw`, `formdata`, `urlencoded`, `graphql`" },
+        { label: "params", detail: "Path parameters", kind: "Property", doc: "Path parameters object `{ paramName: value }`." },
+        { label: "query", detail: "Query parameters", kind: "Property", doc: "Query parameters object `{ key: value }`." },
+        { label: "auth", detail: "Request auth", kind: "Property", doc: "Request authentication configuration." },
+        { label: "settings", detail: "Request settings", kind: "Property", doc: "Request settings such as timeout, redirects, and SSL." },
+        { label: "setHeader", detail: "Set a request header", insertText: "setHeader('${1:name}', '${2:value}')", snippet: true, doc: "Set a request header (convenience alias for `headers.upsert`)." },
+        { label: "removeHeader", detail: "Remove a request header", insertText: "removeHeader('${1:name}')", snippet: true, doc: "Remove a request header (convenience alias for `headers.remove`)." }
+      ];
+      TEST_MEMBERS = [
+        { label: "skip", detail: "Record a skipped test", insertText: "skip('${1:Test name}', () => { ${2} })", snippet: true, doc: "Record a skipped test. The callback is not executed." },
+        { label: "fail", detail: "Record an immediate failure", insertText: "fail('${1:Test name}')", snippet: true, doc: "Record an immediate test failure." },
+        { label: "index", detail: "Next test index", insertText: "index()", doc: "Zero-based index of the next test in execution order." }
+      ];
+      REQUEST_HEADERS_MEMBERS = [
+        { label: "add", detail: "Add a header", insertText: "add({ key: '${1:name}', value: '${2:value}' })", snippet: true, doc: "Add a new header to the request." },
+        { label: "get", detail: "Get header value", insertText: "get('${1:name}')", snippet: true, doc: "Get header value (case-insensitive lookup)." },
+        { label: "has", detail: "Check if header exists", insertText: "has('${1:name}')", snippet: true, doc: "Check if a header exists (case-insensitive)." },
+        { label: "remove", detail: "Remove a header", insertText: "remove('${1:name}')", snippet: true, doc: "Remove a header (case-insensitive)." },
+        { label: "update", detail: "Update existing header", insertText: "update({ key: '${1:name}', value: '${2:value}' })", snippet: true, doc: "Update an existing header (no-op if not found)." },
+        { label: "upsert", detail: "Update or insert header", insertText: "upsert({ key: '${1:name}', value: '${2:value}' })", snippet: true, doc: "Update header if exists, otherwise insert it." }
+      ];
+      REQUEST_BODY_MEMBERS = [
+        { label: "mode", detail: "Body type (raw, formdata, urlencoded, \u2026)", kind: "Property", doc: "Body mode: `raw`, `formdata`, `urlencoded`, `file`, `graphql`, `none`." },
+        { label: "raw", detail: "Raw body content", kind: "Property", doc: 'The raw body string (when mode is "raw").' },
+        { label: "formdata", detail: "Form data entries", kind: "Property", doc: "Array of `{ key, value, type, enabled }` for multipart form data." },
+        { label: "urlencoded", detail: "URL-encoded form data", kind: "Property", doc: "Array of `{ key, value, enabled }` for URL-encoded form data." },
+        { label: "graphql", detail: "GraphQL query and variables", kind: "Property", doc: "Object with `query` and `variables` strings." }
+      ];
+      RESPONSE_MEMBERS = [
+        { label: "status", detail: "HTTP status code", kind: "Property", doc: "The HTTP status code (e.g. 200, 404)." },
+        { label: "code", detail: "HTTP status code (alias)", kind: "Property", doc: "Alias for `status`." },
+        { label: "statusText", detail: "HTTP status text", kind: "Property", doc: 'The status text (e.g. "OK", "Not Found").' },
+        { label: "headers", detail: "Response headers", kind: "Property", doc: "Response headers as `{ name: value }` object." },
+        { label: "body", detail: "Response body", kind: "Property", doc: "The response body (string or parsed object)." },
+        { label: "cookies", detail: "Response cookies", kind: "Property", doc: "Cookies from the response as `{ name: value }` object." },
+        { label: "responseTime", detail: "Response time in ms", kind: "Property", doc: "How long the request took in milliseconds." },
+        { label: "responseSize", detail: "Response size in bytes", kind: "Property", doc: "Size of the response body in bytes." },
+        { label: "json", detail: "Parse body as JSON", insertText: "json()", doc: "Parse the response body as JSON. Returns the parsed object." },
+        { label: "text", detail: "Get body as text", insertText: "text()", doc: "Get the response body as a string." },
+        { label: "reason", detail: "Get status text", insertText: "reason()", doc: "Returns the status text (alias for `statusText`)." },
+        { label: "getHeader", detail: "Get response header", insertText: "getHeader('${1:name}')", snippet: true, doc: "Get a response header value (case-insensitive)." },
+        { label: "getCookie", detail: "Get response cookie", insertText: "getCookie('${1:name}')", snippet: true, doc: "Get a cookie value by name." },
+        { label: "cookie", detail: "Get response cookie (alias)", insertText: "cookie('${1:name}')", snippet: true, doc: "Alias for `getCookie(name)`." },
+        { label: "hasCookie", detail: "Check if cookie exists", insertText: "hasCookie('${1:name}')", snippet: true, doc: "Returns `true` if the named cookie exists." },
+        { label: "to", detail: "Response assertions", kind: "Module", doc: 'Response assertion chain.\n`to.have.status(200)`, `to.have.header("Content-Type")`, `to.be.ok()`' }
+      ];
+      RESPONSE_TO_MEMBERS = [
+        { label: "have", detail: "Assertion: have", kind: "Module", doc: "Chain to `have.status()`, `have.header()`, `have.body()`, `have.jsonBody()`." },
+        { label: "be", detail: "Assertion: be", kind: "Module", doc: "Chain to `be.ok()`, `be.error()`, `be.clientError()`, `be.serverError()`." }
+      ];
+      RESPONSE_TO_HAVE_MEMBERS = [
+        { label: "status", detail: "Assert status code", insertText: "status(${1:200})", snippet: true, doc: "Assert the response has a specific status code." },
+        { label: "header", detail: "Assert header exists", insertText: "header('${1:name}')", snippet: true, doc: "Assert a response header exists (optionally with a specific value)." },
+        { label: "body", detail: "Assert body content", insertText: "body(${1})", snippet: true, doc: "Assert the response body matches." },
+        { label: "jsonBody", detail: "Assert JSON body", insertText: "jsonBody(${1})", snippet: true, doc: "Assert the response JSON body matches." }
+      ];
+      RESPONSE_TO_BE_MEMBERS = [
+        { label: "ok", detail: "Assert 2xx status", insertText: "ok()", doc: "Assert the response is OK (status 200-299)." },
+        { label: "error", detail: "Assert 4xx/5xx status", insertText: "error()", doc: "Assert the response is an error (status 400+)." },
+        { label: "clientError", detail: "Assert 4xx status", insertText: "clientError()", doc: "Assert the response is a client error (status 400-499)." },
+        { label: "serverError", detail: "Assert 5xx status", insertText: "serverError()", doc: "Assert the response is a server error (status 500-599)." }
+      ];
+      COOKIES_MEMBERS = [
+        { label: "get", detail: "Get cookie value", insertText: "get('${1:name}')", snippet: true, doc: "Get a cookie value by name." },
+        { label: "set", detail: "Set a cookie", insertText: "set('${1:name}', '${2:value}')", snippet: true, doc: "Set a cookie for the current domain." },
+        { label: "has", detail: "Check if cookie exists", insertText: "has('${1:name}')", snippet: true, doc: "Returns `true` if the named cookie exists." },
+        { label: "list", detail: "List all cookies", insertText: "list()", doc: "Returns array of `{ name, value }` for all cookies." },
+        { label: "jar", detail: "Get all cookies as object", insertText: "jar()", doc: "Returns a plain object `{ name: value, ... }` of all cookies." },
+        { label: "remove", detail: "Remove a cookie", insertText: "remove('${1:name}')", snippet: true, doc: "Remove a cookie by name." },
+        { label: "clear", detail: "Clear all cookies", insertText: "clear()", doc: "Clear all cookies." }
+      ];
+      EXPECT_CHAIN_MEMBERS = [
+        { label: "to", detail: "Chain: to", kind: "Property", doc: "Chain for readability: `expect(x).to.equal(y)`" },
+        { label: "be", detail: "Chain: be", kind: "Property", doc: "Chain for readability: `expect(x).to.be.ok`" },
+        { label: "have", detail: "Chain: have", kind: "Property", doc: 'Chain for readability: `expect(x).to.have.property("key")`' },
+        { label: "not", detail: "Negate assertion", kind: "Property", doc: "Negate the assertion: `expect(x).to.not.equal(y)`" },
+        { label: "equal", detail: "Assert strict equality", insertText: "equal(${1:expected})", snippet: true, doc: "Assert strict equality (`===`)." },
+        { label: "eql", detail: "Assert deep equality", insertText: "eql(${1:expected})", snippet: true, doc: "Assert deep equality." },
+        { label: "property", detail: "Assert property exists", insertText: "property('${1:name}')", snippet: true, doc: "Assert the value has a property with the given name." },
+        { label: "include", detail: "Assert inclusion", insertText: "include(${1:value})", snippet: true, doc: "Assert the value includes the given value (string/array)." },
+        { label: "oneOf", detail: "Assert is one of values", insertText: "oneOf([${1}])", snippet: true, doc: "Assert the value is one of the given values." },
+        { label: "match", detail: "Assert regex match", insertText: "match(/${1}/)", snippet: true, doc: "Assert the value matches the given regex." },
+        { label: "above", detail: "Assert greater than", insertText: "above(${1:number})", snippet: true, doc: "Assert the value is above (>) the given number." },
+        { label: "below", detail: "Assert less than", insertText: "below(${1:number})", snippet: true, doc: "Assert the value is below (<) the given number." },
+        { label: "greaterThan", detail: "Assert greater than (alias)", insertText: "greaterThan(${1:number})", snippet: true, doc: "Alias for `above()`." },
+        { label: "lessThan", detail: "Assert less than (alias)", insertText: "lessThan(${1:number})", snippet: true, doc: "Alias for `below()`." },
+        { label: "within", detail: "Assert within range", insertText: "within(${1:start}, ${2:end})", snippet: true, doc: "Assert the value is within the given range [start, end]." },
+        { label: "length", detail: "Assert length", insertText: "length(${1:len})", snippet: true, doc: "Assert the length of the value." },
+        { label: "ok", detail: "Assert truthy", kind: "Property", doc: "Assert the value is truthy." },
+        { label: "true", detail: "Assert true", kind: "Property", doc: "Assert the value is strictly `true`." },
+        { label: "false", detail: "Assert false", kind: "Property", doc: "Assert the value is strictly `false`." },
+        { label: "null", detail: "Assert null", kind: "Property", doc: "Assert the value is `null`." },
+        { label: "undefined", detail: "Assert undefined", kind: "Property", doc: "Assert the value is `undefined`." },
+        { label: "empty", detail: "Assert empty", kind: "Property", doc: "Assert the value is empty (empty string, array, or object)." }
+      ];
+      EXECUTION_MEMBERS = [
+        { label: "setNextRequest", detail: "Jump to a named request", insertText: "setNextRequest('${1:request name}')", snippet: true, doc: "Jump to a named request in the suite. Pass `null` to stop after the current request." },
+        { label: "skipRequest", detail: "Skip the HTTP call", insertText: "skipRequest()", doc: "Skip the HTTP call. Only valid in pre-request scripts." }
+      ];
+      VAULT_MEMBERS = [
+        { label: "get", detail: "Get a secret value", insertText: "get('${1:provider/path}')", snippet: true, doc: "Read a secret from a configured provider. Returns a Promise<string | undefined>." },
+        { label: "set", detail: "Not supported", kind: "Property", doc: "Read-only in HTTP Forge. Use environment variables or `{{secret:provider/path}}` tokens instead." },
+        { label: "unset", detail: "Not supported", kind: "Property", doc: "Read-only in HTTP Forge. Use environment variables or `{{secret:provider/path}}` tokens instead." }
+      ];
+      INFO_MEMBERS = [
+        { label: "eventName", detail: "Current event (prerequest/test)", kind: "Property", doc: 'The script event: `"prerequest"` or `"test"`.' },
+        { label: "requestName", detail: "Name of the request", kind: "Property", doc: "The name of the current request." },
+        { label: "requestId", detail: "Request ID", kind: "Property", doc: "The unique ID of the current request." },
+        { label: "iteration", detail: "Current iteration index", kind: "Property", doc: "The current iteration index (0-based)." },
+        { label: "iterationCount", detail: "Total iteration count", kind: "Property", doc: "Total number of iterations." }
+      ];
+      if (typeof window !== "undefined") {
+        window.registerHttpForgeScriptCompletions = registerScriptCompletionProviders;
+      }
+    }
+  });
+
+  // resources/features/request-tester/modules/template-completion-provider.js
+  function createTemplateCompletionProvider(state2) {
+    return {
+      triggerCharacters: ["{", "$", "|", " "],
+      provideCompletionItems(model, position) {
+        const textUntilPosition = model.getValueInRange({
+          startLineNumber: position.lineNumber,
+          startColumn: 1,
+          endLineNumber: position.lineNumber,
+          endColumn: position.column
+        });
+        const result = getTemplateSuggestions(state2, textUntilPosition);
+        if (!result.suggestions.length) {
+          return { suggestions: [] };
+        }
+        const range = {
+          startLineNumber: position.lineNumber,
+          endLineNumber: position.lineNumber,
+          startColumn: position.column - result.replaceLength,
+          endColumn: position.column
+        };
+        const monacoKind = (kind) => {
+          const kindMap = {
+            variable: monaco.languages.CompletionItemKind.Variable,
+            constant: monaco.languages.CompletionItemKind.Constant,
+            function: monaco.languages.CompletionItemKind.Function,
+            snippet: monaco.languages.CompletionItemKind.Snippet
+          };
+          return kindMap[kind] || monaco.languages.CompletionItemKind.Text;
+        };
+        return {
+          suggestions: result.suggestions.map((suggestion, i) => ({
+            label: suggestion.label,
+            kind: monacoKind(suggestion.kind),
+            insertText: suggestion.monacoInsertText || suggestion.insertText,
+            insertTextRules: suggestion.snippet ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : void 0,
+            detail: suggestion.detail || "",
+            documentation: suggestion.documentation,
+            sortText: suggestion.sortText || String(i).padStart(3, "0")
+          }))
+        };
+      }
+    };
+  }
+  function displayVariableValue(value) {
+    if (typeof value === "string" && value.charCodeAt(0) === 30) {
+      const json = value.slice(1);
+      return json === "undefined" ? "" : json;
+    }
+    return value;
+  }
+  function buildVariableSuggestions(state2) {
+    const suggestions = [];
+    const seen = /* @__PURE__ */ new Set();
+    const addScope = (vars, scopeLabel, sortPrefix) => {
+      if (!vars || typeof vars !== "object") return;
+      for (const [key, value] of Object.entries(vars)) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const displayValue = String(displayVariableValue(value) ?? "");
+        suggestions.push({
+          label: key,
+          kind: "variable",
+          insertText: key,
+          monacoInsertText: key,
+          snippet: false,
+          env: scopeLabel,
+          value: displayValue,
+          detail: `(${scopeLabel}) ${truncate(displayValue, 80)}`,
+          documentation: {
+            value: `**${key}**  
+Scope: *${scopeLabel}*  
+Value: \`${displayValue}\``
+          },
+          sortText: sortPrefix + key.toLowerCase()
+        });
+      }
+    };
+    const envName = state2.resolvedEnvironment?.name || "environment";
+    addScope(state2.resolvedEnvironment?.variables, envName, "a");
+    addScope(state2.collectionVariables, "collection", "b");
+    addScope(state2.globalVariables, "global", "c");
+    addScope(state2.sessionVariables, "session", "d");
+    return suggestions;
+  }
+  function buildDynamicVarSuggestions() {
+    return DYNAMIC_VARIABLE_COMPLETIONS.map((dv, i) => {
+      const hasSnippet = !!dv.snippet;
+      return {
+        label: dv.name,
+        kind: "constant",
+        insertText: dv.name,
+        monacoInsertText: hasSnippet ? dv.snippet : dv.name,
+        snippet: hasSnippet,
+        detail: dv.description,
+        documentation: { value: `**${dv.name}**  
+${dv.description}` },
+        sortText: "e" + String(i).padStart(2, "0")
+      };
+    });
+  }
+  function buildFilterSuggestions() {
+    return FILTER_COMPLETIONS.map((f, i) => {
+      const hasSnippet = !!f.snippet;
+      return {
+        label: f.name,
+        kind: "function",
+        insertText: f.name,
+        monacoInsertText: hasSnippet ? f.snippet : f.name,
+        snippet: hasSnippet,
+        detail: `[${f.category}] ${f.description}`,
+        documentation: { value: `**${f.name}**  
+Category: *${f.category}*  
+${f.description}` },
+        sortText: String(i).padStart(2, "0")
+      };
+    });
+  }
+  function buildAtSnippet() {
+    return {
+      label: "@ | filter",
+      kind: "snippet",
+      insertText: "@ | filterName",
+      monacoInsertText: "@ | ${1:filterName}",
+      snippet: true,
+      detail: "No-input filter expression",
+      documentation: { value: "Insert a no-input filter expression: `{{@ | filterName}}`" },
+      sortText: "zz"
+    };
+  }
+  function truncate(str, maxLen) {
+    return str.length <= maxLen ? str : str.substring(0, maxLen - 1) + "\u2026";
+  }
+  function registerTemplateCompletionProviders(state2) {
+    const provider = createTemplateCompletionProvider(state2);
+    const languages = ["json", "plaintext", "xml", "html", "javascript"];
+    const disposables = [];
+    for (const lang of languages) {
+      try {
+        disposables.push(
+          monaco.languages.registerCompletionItemProvider(lang, provider)
+        );
+      } catch (e) {
+        console.warn(`[TemplateCompletion] Could not register for "${lang}":`, e.message);
+      }
+    }
+    return disposables;
+  }
+  function getTemplateSuggestions(state2, textUntilPosition) {
+    const lastOpen = textUntilPosition.lastIndexOf("{{");
+    const lastClose = textUntilPosition.lastIndexOf("}}");
+    const insideTemplate = lastOpen !== -1 && lastOpen > lastClose;
+    if (textUntilPosition.endsWith("{{")) {
+      return {
+        replaceLength: 0,
+        suggestions: [
+          ...buildVariableSuggestions(state2),
+          ...buildDynamicVarSuggestions(),
+          buildAtSnippet()
+        ]
+      };
+    }
+    if (!insideTemplate) {
+      return { replaceLength: 0, suggestions: [] };
+    }
+    const templateContent = textUntilPosition.substring(lastOpen + 2);
+    const pipeMatch = templateContent.match(/\|\s*(\w*)$/);
+    if (pipeMatch) {
+      return {
+        replaceLength: pipeMatch[1].length,
+        suggestions: buildFilterSuggestions()
+      };
+    }
+    const dollarMatch = templateContent.match(/\$(\w*)$/);
+    if (dollarMatch) {
+      return {
+        replaceLength: dollarMatch[1].length + 1,
+        suggestions: buildDynamicVarSuggestions()
+      };
+    }
+    const wordMatch = templateContent.match(/(\w*)$/);
+    const partial = wordMatch ? wordMatch[1] : "";
+    return {
+      replaceLength: partial.length,
+      suggestions: [
+        ...buildVariableSuggestions(state2),
+        ...buildDynamicVarSuggestions()
+      ]
+    };
+  }
+  function registerTemplateHoverProviders(state2) {
+    const languages = ["json", "plaintext", "xml", "html", "javascript"];
+    const disposables = [];
+    const getVariableEntries = (name) => {
+      const entries = [];
+      const resolved = state2?.resolvedEnvironment?.variables?.[name];
+      if (resolved !== void 0) entries.push(["env", resolved]);
+      const collection = state2?.collectionVariables?.[name];
+      if (collection !== void 0) entries.push(["collection", collection]);
+      const global = state2?.globalVariables?.[name];
+      if (global !== void 0) entries.push(["global", global]);
+      const session = state2?.sessionVariables?.[name];
+      if (session !== void 0) entries.push(["session", session]);
+      return entries;
+    };
+    const findCatalogEntry = (catalog, name) => catalog.find((entry) => entry.name === name);
+    for (const lang of languages) {
+      try {
+        disposables.push(monaco.languages.registerHoverProvider(lang, {
+          provideHover(model, position) {
+            const text = model.getValue();
+            const offset = model.getOffsetAt(position);
+            const regex = /\\{\\{([\\s\\S]*?)\\}\\}/g;
+            let match;
+            while ((match = regex.exec(text)) !== null) {
+              const contentStart = match.index + 2;
+              const contentEnd = match.index + match[0].length - 2;
+              if (offset < contentStart || offset > contentEnd) {
+                continue;
+              }
+              const content = match[1];
+              const relativeOffset = offset - contentStart;
+              const tokenRegex = /\$?\w+/g;
+              let tokenMatch;
+              let token = null;
+              let tokenStart = -1;
+              let tokenEnd = -1;
+              while ((tokenMatch = tokenRegex.exec(content)) !== null) {
+                const start = tokenMatch.index;
+                const end = start + tokenMatch[0].length;
+                if (relativeOffset >= start && relativeOffset <= end) {
+                  token = tokenMatch[0];
+                  tokenStart = start;
+                  tokenEnd = end;
+                  break;
+                }
+              }
+              if (!token) {
+                return null;
+              }
+              const lastPipe = content.lastIndexOf("|");
+              const isFilter = lastPipe !== -1 && tokenStart > lastPipe;
+              const isDynamic = token.startsWith("$");
+              const lines = [];
+              if (isFilter) {
+                const entry = findCatalogEntry(FILTER_COMPLETIONS, token);
+                lines.push(`**${token}** \u2014 ${entry ? entry.description : "Template filter"}`);
+                if (entry?.category) {
+                  lines.push(`Category: *${entry.category}*`);
+                }
+              } else if (isDynamic) {
+                const entry = findCatalogEntry(DYNAMIC_VARIABLE_COMPLETIONS, token);
+                lines.push(`**${token}** \u2014 ${entry ? entry.description : "Dynamic variable"}`);
+              } else {
+                const entries = getVariableEntries(token);
+                if (entries.length === 0) {
+                  lines.push(`**${token}** \u2014 _(not defined)_`);
+                } else if (entries.length === 1) {
+                  lines.push(`**${token}** = \`${String(displayVariableValue(entries[0][1]))}\``);
+                  lines.push(`Scope: *${entries[0][0]}*`);
+                } else {
+                  lines.push(`**${token}**`);
+                  for (const [scope, value] of entries) {
+                    lines.push(`- *${scope}*: \`${String(displayVariableValue(value))}\``);
+                  }
+                }
+              }
+              const startPos = model.getPositionAt(contentStart + tokenStart);
+              const endPos = model.getPositionAt(contentStart + tokenEnd);
+              return {
+                range: new monaco.Range(startPos.lineNumber, startPos.column, endPos.lineNumber, endPos.column),
+                contents: [{ value: lines.join("\\n") }]
+              };
+            }
+            return null;
+          }
+        }));
+      } catch (e) {
+        console.warn(`[TemplateHover] Could not register for "${lang}":`, e.message);
+      }
+    }
+    return disposables;
+  }
+  var DYNAMIC_VARIABLE_COMPLETIONS, FILTER_COMPLETIONS;
+  var init_template_completion_provider = __esm({
+    "resources/features/request-tester/modules/template-completion-provider.js"() {
+      "use strict";
+      DYNAMIC_VARIABLE_COMPLETIONS = [
+        { name: "$guid", description: "Generate a UUID v4" },
+        { name: "$uuid", description: "Generate a UUID v4" },
+        { name: "$randomUUID", description: "Generate a UUID v4" },
+        { name: "$randomInt", description: "Random integer (0-999), or $randomInt(min, max)", snippet: "\\$randomInt($1, $2)" },
+        { name: "$timestamp", description: "Current Unix timestamp in milliseconds" },
+        { name: "$timestamp_s", description: "Current Unix timestamp in seconds" },
+        { name: "$isoTimestamp", description: "Current ISO 8601 timestamp" },
+        { name: "$datetime", description: "Current ISO 8601 datetime" },
+        { name: "$date", description: "Current date (YYYY-MM-DD)" },
+        { name: "$time", description: "Current time (HH:mm:ss)" },
+        { name: "$randomString", description: "Random alphanumeric string (default 10 chars)", snippet: "\\$randomString($1)" },
+        { name: "$randomHexadecimal", description: "Random hex string (default 10 chars)", snippet: "\\$randomHexadecimal($1)" },
+        { name: "$randomEmail", description: "Random email address" },
+        { name: "$randomBoolean", description: "Random true/false" },
+        { name: "$base64Encode", description: "Base64 encode text", snippet: "\\$base64Encode($1)" },
+        { name: "$base64Decode", description: "Base64 decode text", snippet: "\\$base64Decode($1)" },
+        { name: "$urlEncode", description: "URL encode text", snippet: "\\$urlEncode($1)" },
+        { name: "$urlDecode", description: "URL decode text", snippet: "\\$urlDecode($1)" }
+      ];
+      FILTER_COMPLETIONS = [
+        // String filters
+        { name: "upper", description: "Convert to UPPERCASE", category: "String" },
+        { name: "lower", description: "Convert to lowercase", category: "String" },
+        { name: "trim", description: "Remove leading/trailing whitespace", category: "String" },
+        { name: "length", description: "Get string or array length", category: "String" },
+        { name: "substring", description: "Extract substring(start, end)", snippet: "substring($1, $2)", category: "String" },
+        { name: "replace", description: 'Replace all occurrences: replace("search", "replacement")', snippet: 'replace("$1", "$2")', category: "String" },
+        { name: "split", description: 'Split into array: split(",")', snippet: 'split("$1")', category: "String" },
+        { name: "join", description: 'Join array to string: join(",")', snippet: 'join("$1")', category: "String" },
+        { name: "removeQuotes", description: "Remove all quote characters", category: "String" },
+        { name: "removeSpaces", description: "Remove all whitespace", category: "String" },
+        { name: "format", description: 'Format template: format("Hello {0}")', snippet: 'format("$1")', category: "String" },
+        // Math filters
+        { name: "add", description: "Add number: add(5)", snippet: "add($1)", category: "Math" },
+        { name: "subtract", description: "Subtract number: subtract(5)", snippet: "subtract($1)", category: "Math" },
+        { name: "multiply", description: "Multiply by number: multiply(2)", snippet: "multiply($1)", category: "Math" },
+        { name: "abs", description: "Absolute value", category: "Math" },
+        // Encoding filters
+        { name: "btoa", description: "Base64 encode", category: "Encoding" },
+        { name: "atob", description: "Base64 decode", category: "Encoding" },
+        { name: "urlEncode", description: "URL encode (percent-encoding)", category: "Encoding" },
+        { name: "urlDecode", description: "URL decode", category: "Encoding" },
+        // Hash filters
+        { name: "hash", description: 'Hash: hash("md5"|"sha256", "hex"|"base64")', snippet: 'hash("$1")', category: "Hash" },
+        { name: "hmac", description: 'HMAC: hmac("secret", "sha256", "base64")', snippet: 'hmac("$1")', category: "Hash" },
+        // Array filters
+        { name: "first", description: "First element of array", category: "Array" },
+        { name: "last", description: "Last element of array", category: "Array" },
+        { name: "at", description: "Element at index: at(0)", snippet: "at($1)", category: "Array" },
+        { name: "slice", description: "Slice array: slice(start, end)", snippet: "slice($1, $2)", category: "Array" },
+        { name: "unique", description: "Remove duplicate values", category: "Array" },
+        { name: "filter", description: "Filter array: filter(field>value)", snippet: "filter($1)", category: "Array" },
+        { name: "map", description: 'Extract fields: map("field")', snippet: 'map("$1")', category: "Array" },
+        // Object filters
+        { name: "prop", description: 'Get property: prop("key") or prop("a.b.c")', snippet: 'prop("$1")', category: "Object" },
+        { name: "parseJSON", description: "Parse JSON string to object", category: "Object" },
+        { name: "stringify", description: "Convert to JSON string", category: "Object" },
+        // Validation filters
+        { name: "isEmail", description: "Check if value is a valid email", category: "Validation" },
+        { name: "isUrl", description: "Check if value is a valid URL", category: "Validation" }
+      ];
+      if (typeof window !== "undefined") {
+        window.registerHttpForgeTemplateCompletionProviders = registerTemplateCompletionProviders;
+        window.getHttpForgeTemplateSuggestions = getTemplateSuggestions;
+        window.registerHttpForgeTemplateHoverProviders = registerTemplateHoverProviders;
+        window.DYNAMIC_VARIABLE_COMPLETIONS = DYNAMIC_VARIABLE_COMPLETIONS;
+        window.FILTER_COMPLETIONS = FILTER_COMPLETIONS;
+      }
+    }
+  });
+
   // resources/features/test-suite/modules/flow-editor.js
   var flow_editor_exports = {};
   __export(flow_editor_exports, {
@@ -1403,8 +2064,68 @@
       });
     }
     modal.classList.remove("hidden");
+    if (node.type === "script") {
+      const container = document.getElementById("nef-script-editor");
+      if (container && window.MonacoViewer) {
+        if (window.__nefScriptEditor) {
+          window.__nefScriptEditor.dispose();
+          window.__nefScriptEditor = null;
+        }
+        window.MonacoViewer.whenMonacoReady().then(() => {
+          const src = typeof node.script === "string" ? node.script : (node.script || []).join("\n");
+          const editor = window.MonacoViewer.createEditor(container, {
+            value: src,
+            language: "javascript",
+            readOnly: false,
+            theme: "vs-dark",
+            lineNumbers: "on",
+            minimap: { enabled: false },
+            scrollBeyondLastLine: false,
+            automaticLayout: true,
+            wordWrap: "on",
+            fontSize: 13
+          });
+          window.__nefScriptEditor = editor;
+          if (state.globalsTypes && monaco?.languages?.typescript?.javascriptDefaults) {
+            try {
+              monaco.languages.typescript.javascriptDefaults.addExtraLib(
+                state.globalsTypes,
+                "http-forge-globals.d.ts"
+              );
+            } catch (e) {
+              console.warn("[FlowEditor] Could not register globals types:", e && e.message);
+            }
+          }
+          try {
+            registerScriptCompletionProviders(monaco, editor);
+          } catch (e) {
+            console.warn("[FlowEditor] Could not register script completions:", e && e.message);
+          }
+          editor.addAction({
+            id: "httpforge.aiComplete",
+            label: "AI Complete Script",
+            keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Space],
+            run: (ed) => {
+              const scriptContent = ed.getValue();
+              const position = ed.getPosition();
+              const line = position ? position.lineNumber : 1;
+              vscode.postMessage({ command: "aiCompleteScript", scriptType: "preRequest", content: scriptContent, cursorLine: line });
+            }
+          });
+          try {
+            registerTemplateCompletionProviders(monaco, editor);
+          } catch (e) {
+            console.warn("[FlowEditor] Could not register template completions:", e && e.message);
+          }
+        });
+      }
+    }
   }
   function closeNodeEditor() {
+    if (window.__nefScriptEditor) {
+      window.__nefScriptEditor.dispose();
+      window.__nefScriptEditor = null;
+    }
     document.getElementById("node-editor-modal")?.classList.add("hidden");
     _editingPathKey = null;
     _editingCaseCtx = null;
@@ -1452,7 +2173,8 @@
     node.condition = g("nef-condition")?.value.trim() || void 0;
     switch (_normalizeType(node.type)) {
       case "script": {
-        node.script = g("nef-script")?.value || void 0;
+        const monacoEditor = window.__nefScriptEditor || null;
+        node.script = monacoEditor ? monacoEditor.getValue() : g("nef-script")?.value || void 0;
         node.scriptRef = g("nef-script-ref")?.value.trim() || void 0;
         node.phase = g("nef-phase")?.value || "pre";
         break;
@@ -1506,7 +2228,7 @@
                 </div>
                 <div class="nef-field">
                     <label>Inline Script</label>
-                    ${ta("nef-script", src, 8, "pm.variables.set('key', 'value');")}
+                    <div id="nef-script-editor" class="monaco-editor-wrapper" style="height: 200px; border: 1px solid #333; border-radius: 4px;"></div>
                 </div>
                 <div class="nef-field">
                     <label>Phase</label>
@@ -1672,6 +2394,8 @@
       init_state();
       init_suite_editor();
       init_utils();
+      init_script_completion_provider();
+      init_template_completion_provider();
       NODE_TYPES = [
         { type: "request", label: "Request", icon: "\u{1F310}", color: "#4caf50", description: "Run a request from a collection" },
         { type: "script", label: "Script", icon: "\u26A1", color: "#9c27b0", description: "Run a script (pm.variables, pm.environment \u2026)" },
@@ -2976,6 +3700,7 @@
     switch (message.type) {
       case "setSuite":
         setSuite(message.suite, message.requests);
+        state.globalsTypes = message.globalsTypes || "";
         applyIncomingFlowNodes(message.suite?.nodes || []);
         break;
       case "setEnvironments":
@@ -3028,6 +3753,18 @@
         break;
       case "error":
         console.error("[TestSuite] Error:", message.error || message.message);
+        break;
+      case "aiScriptCompletion":
+        if (msg.completion && window.__nefScriptEditor) {
+          const editor = window.__nefScriptEditor;
+          const position = editor.getPosition();
+          if (position) {
+            editor.executeEdits("ai-complete", [{
+              range: new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column),
+              text: msg.completion
+            }]);
+          }
+        }
         break;
     }
   }

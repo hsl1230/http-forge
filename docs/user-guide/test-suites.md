@@ -475,3 +475,58 @@ The Test Suites tree view watches the file system recursively. Changes made via 
 - Renamed files update the suite name
 - Moved files update the folder hierarchy
 - Modified file contents update the suite metadata
+
+## External scripts for test suites
+
+Suite-level scripts (setup, teardown, validation) can be stored as external `.js` files instead of inline JSON strings, making them readable and editable with full syntax highlighting.
+
+### How it works
+- Add a `script` node with `scriptRef` pointing to a file path: `"scriptRef": "scripts/setup.js"`
+- The script file is stored at `assets/suites/{suite-id}/scripts/setup.js`
+- On load, the script is read from disk (lazy — only when executed)
+- On save, the script content is written to the file
+
+### Benefits
+- Full syntax highlighting and linting in VS Code
+- Surgical Git diffs (only changed scripts show up)
+- No escaping issues (no `\n` or quotes in JSON)
+- Edit scripts directly in VS Code's editor
+
+### Backward compatibility
+- Inline scripts (`"script": "pm.test(...)"`) still work
+- `scriptRef` can reference either an inline key or a file path
+- Mixed formats coexist in the same suite
+
+## External blocks for test suites
+
+Large block nodes can be stored as separate `.block.json` files for better organization.
+
+### How it works
+- Set `storage: "external"` on a block node with `blockRef` pointing to a file path
+- The block file is stored at `assets/suites/{suite-id}/blocks/{name}.block.json`
+- On load, the block is read from disk lazily (only when expanded)
+- On save, the block's nodes are written to the external file
+
+### Benefits
+- Smaller suite JSON files
+- Independent version control for large blocks
+- Lazy loading — blocks are only loaded when expanded
+- Mix inline and external blocks in the same suite
+
+## Test coverage report
+
+Command Palette → `HTTP Forge: Show Test Coverage Report` — opens a visual dashboard showing:
+- Total endpoints, tested count, untested count, coverage percentage
+- Coverage heatmap (green = tested, red = untested)
+- Per-endpoint details table
+
+## Agent skills
+
+Reusable AI workflow templates stored in `.http-forge/skills/`. Default skills include:
+- **generate-tests**: Generate test assertions from response
+- **create-collection**: Create well-structured collection
+- **diagnose-failure**: Diagnose and fix failing tests
+- **ci-setup**: CI/CD pipeline setup
+- **create-test-suite**: Sanity/regression/smoke/E2E test suites
+
+AI agents can list and load skills via MCP (`list_skills`, `get_skill`) or CLI (`http-forge skills list/run`).

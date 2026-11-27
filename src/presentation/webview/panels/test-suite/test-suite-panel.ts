@@ -200,6 +200,38 @@ export class TestSuitePanel {
                     }
                     return;
                 }
+
+                // AI inline completion for script editors
+                if (message.command === 'aiCompleteScript') {
+                    try {
+                        const { CopilotAiProvider } = await import('../../../../infrastructure/copilot-ai-provider');
+                        const provider = new CopilotAiProvider();
+                        const prompt = `You are an HTTP Forge script assistant. Complete the following JavaScript code for a ${message.scriptType === 'preRequest' ? 'pre-request' : 'post-response'} script. The code uses the pm/ctx/hf API (Postman-compatible). Available globals: pm, ctx, hf, request, response, responseBody, tests, postman, CryptoJS, moment, _, querystring, require, console, Buffer, URL, atob/btoa.
+
+Return ONLY the completion text (no markdown, no explanation). Complete from the cursor position.
+
+Current script:
+${message.content}
+
+Cursor is at line ${message.cursorLine}. Complete the next part:`;
+                        const completion = await provider.complete(prompt);
+                        const trimmed = completion.trim().replace(/^```[\w]*\n?/, '').replace(/\n?```$/, '');
+                        this._messenger.postMessage({
+                            command: 'aiScriptCompletion',
+                            scriptType: message.scriptType,
+                            completion: trimmed,
+                        });
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            command: 'aiScriptCompletion',
+                            scriptType: message.scriptType,
+                            completion: '',
+                            error: err?.message ?? 'AI completion failed.',
+                        });
+                    }
+                    return;
+                }
+
                 await this._router.route(message, this._messenger);
             },
             null,
@@ -223,8 +255,41 @@ export class TestSuitePanel {
         this._messenger.postMessage({
             type: 'setSuite',
             suite,
-            requests
+            requests,
+            globalsTypes: this.loadGlobalsTypes()
         });
+    }
+
+    /**
+     * Load the HTTP Forge script globals type definitions (.d.ts) for Monaco.
+     */
+    private loadGlobalsTypes(): string {
+        // 1. Try workspace copy
+        try {
+            const container = getServiceContainer();
+            const collectionsPath = container.config?.getCollectionsPath?.();
+            if (collectionsPath) {
+                const forgeRoot = path.basename(path.dirname(collectionsPath)) === 'assets'
+                    ? path.dirname(path.dirname(collectionsPath))
+                    : path.dirname(collectionsPath);
+                const wsPath = path.join(forgeRoot, 'assets', 'http-forge-globals.d.ts');
+                if (fs.existsSync(wsPath)) {
+                    return fs.readFileSync(wsPath, 'utf-8');
+                }
+            }
+        } catch { /* fall through */ }
+
+        // 2. Fall back to bundled core template
+        try {
+            const coreMain = require.resolve('@http-forge/core');
+            const coreDir = path.dirname(path.dirname(coreMain));
+            const templatePath = path.join(coreDir, 'dist', 'templates', 'http-forge-globals.d.ts');
+            if (fs.existsSync(templatePath)) {
+                return fs.readFileSync(templatePath, 'utf-8');
+            }
+        } catch { /* fall through */ }
+
+        return '';
     }
 
     /**

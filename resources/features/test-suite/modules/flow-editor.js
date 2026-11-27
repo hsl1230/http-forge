@@ -10,6 +10,8 @@
 import { state, vscode } from './state.js';
 import { closeAllMenus, setDirty } from './suite-editor.js';
 import { escapeHtml } from './utils.js';
+import { registerScriptCompletionProviders } from '../../request-tester/modules/script-completion-provider.js';
+import { registerTemplateCompletionProviders } from '../../request-tester/modules/template-completion-provider.js';
 
 // ─── Node type catalogue ────────────────────────────────────────────────────
 
@@ -934,9 +936,79 @@ export function openNodeEditor(pathKey) {
     }
 
     modal.classList.remove('hidden');
+
+    // Initialize Monaco editor for script nodes
+    if (node.type === 'script') {
+        const container = document.getElementById('nef-script-editor');
+        if (container && window.MonacoViewer) {
+            // Dispose previous editor if exists
+            if (window.__nefScriptEditor) {
+                window.__nefScriptEditor.dispose();
+                window.__nefScriptEditor = null;
+            }
+            window.MonacoViewer.whenMonacoReady().then(() => {
+                const src = typeof node.script === 'string' ? node.script : (node.script || []).join('\n');
+                const editor = window.MonacoViewer.createEditor(container, {
+                    value: src,
+                    language: 'javascript',
+                    readOnly: false,
+                    theme: 'vs-dark',
+                    lineNumbers: 'on',
+                    minimap: { enabled: false },
+                    scrollBeyondLastLine: false,
+                    automaticLayout: true,
+                    wordWrap: 'on',
+                    fontSize: 13
+                });
+                window.__nefScriptEditor = editor;
+
+                // Register globals types for IntelliSense
+                if (state.globalsTypes && monaco?.languages?.typescript?.javascriptDefaults) {
+                    try {
+                        monaco.languages.typescript.javascriptDefaults.addExtraLib(
+                            state.globalsTypes,
+                            'http-forge-globals.d.ts'
+                        );
+                    } catch (e) {
+                        console.warn('[FlowEditor] Could not register globals types:', e && e.message);
+                    }
+                }
+
+                // Register script completion providers
+                try {
+                    registerScriptCompletionProviders(monaco, editor);
+                } catch (e) {
+                    console.warn('[FlowEditor] Could not register script completions:', e && e.message);
+                }
+
+                // AI completion action (Ctrl+Shift+Space)
+                editor.addAction({
+                    id: 'httpforge.aiComplete',
+                    label: 'AI Complete Script',
+                    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Space],
+                    run: (ed) => {
+                        const scriptContent = ed.getValue();
+                        const position = ed.getPosition();
+                        const line = position ? position.lineNumber : 1;
+                        vscode.postMessage({ command: 'aiCompleteScript', scriptType: 'preRequest', content: scriptContent, cursorLine: line });
+                    }
+                });
+                // Register template completion providers
+                try {
+                    registerTemplateCompletionProviders(monaco, editor);
+                } catch (e) {
+                    console.warn('[FlowEditor] Could not register template completions:', e && e.message);
+                }
+            });
+        }
+    }
 }
 
 export function closeNodeEditor() {
+    if (window.__nefScriptEditor) {
+        window.__nefScriptEditor.dispose();
+        window.__nefScriptEditor = null;
+    }
     document.getElementById('node-editor-modal')?.classList.add('hidden');
     _editingPathKey = null;
     _editingCaseCtx = null;
@@ -995,7 +1067,8 @@ export function saveNodeEditor() {
 
     switch (_normalizeType(node.type)) {
         case 'script': {
-            node.script    = g('nef-script')?.value || undefined;
+            const monacoEditor = (window.__nefScriptEditor || null);
+            node.script    = monacoEditor ? monacoEditor.getValue() : (g('nef-script')?.value || undefined);
             node.scriptRef = g('nef-script-ref')?.value.trim() || undefined;
             node.phase     = g('nef-phase')?.value || 'pre';
             break;
@@ -1057,7 +1130,7 @@ function _buildForm(node) {
                 </div>
                 <div class="nef-field">
                     <label>Inline Script</label>
-                    ${ta('nef-script', src, 8, "pm.variables.set('key', 'value');")}
+                    <div id="nef-script-editor" class="monaco-editor-wrapper" style="height: 200px; border: 1px solid #333; border-radius: 4px;"></div>
                 </div>
                 <div class="nef-field">
                     <label>Phase</label>
