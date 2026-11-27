@@ -1185,7 +1185,7 @@ export function saveNodeEditor() {
                 node.storage = storageSel.value;
                 if (storageSel.value === 'external') {
                     const refInput = g('nef-script-ref');
-                    node.scriptRef = refInput?.value.trim() || `scripts/${(node.name || 'script').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.js`;
+                    node.scriptRef = refInput?.value.trim() || (node.name || 'script').toLowerCase().replace(/[^a-z0-9]+/g, '-');
                     // Save Monaco content to node.script temporarily (will be written to file on save)
                     node.script = monacoEditor ? monacoEditor.getValue() : undefined;
                 } else {
@@ -1213,7 +1213,7 @@ export function saveNodeEditor() {
                 node.storage = storageSel.value;
                 if (storageSel.value === 'external') {
                     const refInput = g('nef-block-ref');
-                    node.blockRef = refInput?.value.trim() || `blocks/${(node.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.block.json`;
+                    node.blockRef = refInput?.value.trim() || (node.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-');
                 } else {
                     // Switching to inline: ensure nodes are loaded from file
                     if (wasExternal && (!node.nodes || node.nodes.length === 0) && node.blockRef) {

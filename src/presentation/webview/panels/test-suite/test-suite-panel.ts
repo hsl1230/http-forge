@@ -133,7 +133,11 @@ export class TestSuitePanel {
         
         if (pendingSuite) {
             this._suiteStore.setSuite(pendingSuite);
-            this._suiteStore.setSuiteDir(path.join(configService.getSuitesPath(), pendingSuite.id));
+            const suitesDir = configService.getSuitesPath();
+            const suiteDir = pendingSuite.folderPath
+                ? path.join(suitesDir, ...pendingSuite.folderPath.split('/'), pendingSuite.id)
+                : path.join(suitesDir, pendingSuite.id);
+            this._suiteStore.setSuiteDir(suiteDir);
             this._readyHandler.setPendingSuite(pendingSuite);
         }
         
@@ -206,14 +210,27 @@ export class TestSuitePanel {
                     try {
                         const suite = this._suiteStore.getSuite();
                         if (!suite) return;
-                        const suiteDir = path.join(this._configService.getSuitesPath(), suite.id);
-                        const blockRef = message.blockRef || 'blocks/new-block.block.json';
+                        const suitesDir = this._configService.getSuitesPath();
+                        const suiteDir = suite.folderPath
+                            ? path.join(suitesDir, ...suite.folderPath.split('/'), suite.id)
+                            : path.join(suitesDir, suite.id);
+                        // Normalize blockRef
+                        let blockRef = (message.blockRef || 'new-block').replace(/^\.\//, '');
+                        if (!blockRef.includes('/') && !blockRef.endsWith('.block.json')) {
+                            blockRef = `blocks/${blockRef}.block.json`;
+                        } else if (!blockRef.endsWith('.block.json')) {
+                            blockRef = blockRef + '.block.json';
+                        }
+                        if (!blockRef.startsWith('blocks/')) {
+                            blockRef = 'blocks/' + blockRef;
+                        }
                         const blockPath = path.join(suiteDir, blockRef);
                         fs.mkdirSync(path.dirname(blockPath), { recursive: true });
                         if (!fs.existsSync(blockPath)) {
+                            const name = blockRef.replace(/^blocks\//, '').replace(/\.block\.json$/, '');
                             fs.writeFileSync(blockPath, JSON.stringify({
-                                id: blockRef.replace(/\.block\.json$/, '').split('/').pop(),
-                                name: blockRef.replace(/\.block\.json$/, '').split('/').pop(),
+                                id: name,
+                                name: name,
                                 nodes: []
                             }, null, 2), 'utf-8');
                         }
@@ -232,8 +249,20 @@ export class TestSuitePanel {
                     try {
                         const suite = this._suiteStore.getSuite();
                         if (!suite) return;
-                        const suiteDir = path.join(this._configService.getSuitesPath(), suite.id);
-                        const blockPath = path.join(suiteDir, message.blockRef || '');
+                        const suitesDir = this._configService.getSuitesPath();
+                        const suiteDir = suite.folderPath
+                            ? path.join(suitesDir, ...suite.folderPath.split('/'), suite.id)
+                            : path.join(suitesDir, suite.id);
+                        let blockRef = (message.blockRef || '').replace(/^\.\//, '');
+                        if (!blockRef.includes('/') && !blockRef.endsWith('.block.json')) {
+                            blockRef = `blocks/${blockRef}.block.json`;
+                        } else if (!blockRef.endsWith('.block.json')) {
+                            blockRef = blockRef + '.block.json';
+                        }
+                        if (!blockRef.startsWith('blocks/')) {
+                            blockRef = 'blocks/' + blockRef;
+                        }
+                        const blockPath = path.join(suiteDir, blockRef);
                         if (fs.existsSync(blockPath)) {
                             const blockData = JSON.parse(fs.readFileSync(blockPath, 'utf-8'));
                             this._messenger.postMessage({
@@ -265,7 +294,10 @@ export class TestSuitePanel {
                     try {
                         const suite = this._suiteStore.getSuite();
                         if (!suite) return;
-                        const suiteDir = path.join(this._configService.getSuitesPath(), suite.id);
+                        const suitesDir = this._configService.getSuitesPath();
+                        const suiteDir = suite.folderPath
+                            ? path.join(suitesDir, ...suite.folderPath.split('/'), suite.id)
+                            : path.join(suitesDir, suite.id);
                         const scriptRef = message.scriptRef || 'setup';
                         const scriptName = scriptRef.replace(/^scripts\//, '').replace(/\.js$/, '') + '.js';
                         const scriptPath = path.join(suiteDir, 'scripts', scriptName);
@@ -285,7 +317,10 @@ export class TestSuitePanel {
                     try {
                         const suite = this._suiteStore.getSuite();
                         if (!suite) return;
-                        const suiteDir = path.join(this._configService.getSuitesPath(), suite.id);
+                        const suitesDir = this._configService.getSuitesPath();
+                        const suiteDir = suite.folderPath
+                            ? path.join(suitesDir, ...suite.folderPath.split('/'), suite.id)
+                            : path.join(suitesDir, suite.id);
                         const scriptRef = message.scriptRef || '';
                         const scriptName = scriptRef.replace(/^scripts\//, '').replace(/\.js$/, '') + '.js';
                         const scriptPath = path.join(suiteDir, 'scripts', scriptName);
@@ -358,7 +393,11 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
      */
     public setSuite(suite: TestSuite): void {
         this._suiteStore.setSuite(suite);
-        this._suiteStore.setSuiteDir(path.join(this._configService.getSuitesPath(), suite.id));
+        const suitesDir = this._configService.getSuitesPath();
+        const suiteDir = suite.folderPath
+            ? path.join(suitesDir, ...suite.folderPath.split('/'), suite.id)
+            : path.join(suitesDir, suite.id);
+        this._suiteStore.setSuiteDir(suiteDir);
         this._readyHandler.setPendingSuite(suite);
         this._panel.title = `Test Suite: ${suite.name}`;
         

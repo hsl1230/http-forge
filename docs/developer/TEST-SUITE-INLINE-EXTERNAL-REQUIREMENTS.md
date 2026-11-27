@@ -287,10 +287,11 @@ File changed         → cache invalidated → re-loads on next expand
 
 ## 5. File System Layout
 
+### New Format (default for new suites)
 ```
 assets/suites/
-├── {suite-id}.suite.json              ← suite definition
 └── {suite-id}/                        ← suite directory
+    ├── suite.json                     ← suite definition
     ├── scripts/
     │   ├── setup.js                   ← external script
     │   └── validate.js
@@ -302,6 +303,26 @@ assets/suites/
             ├── pre-request.js
             └── post-response.js
 ```
+
+### Legacy Format (backward compatible, auto-migrated on save)
+```
+assets/suites/
+├── {suite-id}.suite.json              ← suite definition (flat)
+└── {suite-id}/                        ← suite directory
+    ├── scripts/
+    │   └── setup.js
+    ├── blocks/
+    │   └── auth-flow.block.json
+    └── {slug}/
+        ├── request.json
+        └── scripts/
+```
+
+### Migration
+- On load: both formats are supported (`suite.json` in directory, or flat `.suite.json`)
+- On save: always saves as new format (`{suite-id}/suite.json`)
+- Old flat `.suite.json` files are automatically deleted on save
+- Directories containing `suite.json` are NOT treated as folders in the treeview
 
 ---
 
