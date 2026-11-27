@@ -988,7 +988,7 @@ export function openNodeEditor(pathKey) {
                     }
                 } else if (ref) {
                     // Load from file
-                    vscode.postMessage({ command: 'loadSuiteScript', scriptRef: ref });
+                    vscode.postMessage({ command: 'openSuiteScript', scriptRef: ref });
                 }
             }
         });
@@ -1010,7 +1010,7 @@ export function openNodeEditor(pathKey) {
                 if (!state.scripts) state.scripts = {};
                 state.scripts[ref] = '';
             } else {
-                vscode.postMessage({ command: 'loadSuiteScript', scriptRef: ref });
+                vscode.postMessage({ command: 'openSuiteScript', scriptRef: ref });
             }
         };
     }

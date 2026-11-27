@@ -2104,7 +2104,7 @@ ${f.description}` },
               window.__nefScriptEditor.setValue(state.scripts[ref]);
             }
           } else if (ref) {
-            vscode.postMessage({ command: "loadSuiteScript", scriptRef: ref });
+            vscode.postMessage({ command: "openSuiteScript", scriptRef: ref });
           }
         }
       });
@@ -2124,7 +2124,7 @@ ${f.description}` },
           if (!state.scripts) state.scripts = {};
           state.scripts[ref] = "";
         } else {
-          vscode.postMessage({ command: "loadSuiteScript", scriptRef: ref });
+          vscode.postMessage({ command: "openSuiteScript", scriptRef: ref });
         }
       };
     }

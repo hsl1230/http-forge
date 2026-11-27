@@ -392,6 +392,34 @@ export class TestSuitePanel {
                     return;
                 }
 
+                // Open external script file in VS Code editor
+                if (message.command === 'openSuiteScript') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suitesDir = this._configService.getSuitesPath();
+                        const suiteDir = suite.folderPath
+                            ? path.join(suitesDir, ...suite.folderPath.split('/'), suite.id)
+                            : path.join(suitesDir, suite.id);
+                        const scriptRef = message.scriptRef || '';
+                        const scriptName = scriptRef.replace(/^scripts\//, '').replace(/\.js$/, '') + '.js';
+                        const scriptPath = path.join(suiteDir, 'scripts', scriptName);
+                        if (fs.existsSync(scriptPath)) {
+                            const uri = vscode.Uri.file(scriptPath);
+                            await vscode.window.showTextDocument(uri, { preview: false });
+                        } else {
+                            // Create the file first
+                            fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
+                            fs.writeFileSync(scriptPath, '', 'utf-8');
+                            const uri = vscode.Uri.file(scriptPath);
+                            await vscode.window.showTextDocument(uri, { preview: false });
+                        }
+                    } catch (err: any) {
+                        console.error('[TestSuitePanel] Failed to open script:', err);
+                    }
+                    return;
+                }
+
                 // AI inline completion for script editors
                 if (message.command === 'aiCompleteScript') {
                     try {
