@@ -265,7 +265,7 @@ Save Suite clicked
 External scripts and blocks are **not loaded on startup** (the Test Suites tree
 only reads suite metadata). They are loaded on demand:
 - **Scripts**: Read from disk when the node executes, the user opens the node for editing, or switches it to inline
-- **Blocks**: Read from disk when the suite panel opens (for display), when expanded in the flow tree, or when executed
+- **Blocks**: Read from disk when expanded in the flow tree, edited, or executed
 - **Cache**: No persistent content cache — files are read fresh on demand, so edits are always reflected. The suite file itself is reloaded when its directory changes (`fs.watch`).
 
 ### Scripts

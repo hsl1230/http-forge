@@ -13,7 +13,6 @@ import { ensureRequestDefaults, RequestContext } from '../../../../../shared/uti
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
 import { RequestTesterPanelManager } from '../../request-tester/request-tester-panel-manager';
 import { registerSuiteContext } from '../../request-tester/suite-context-registry';
-import { buildDisplaySuite } from '../external-refs';
 
 export class EditRequestHandler implements IMessageHandler {
     private static readonly SUPPORTED_COMMANDS = ['editSuiteRequest', 'resetSuiteRequest', 'openOriginalRequest'];
@@ -142,7 +141,7 @@ export class EditRequestHandler implements IMessageHandler {
         const requests = this.suiteStore.getResolvedRequests();
         messenger.postMessage({
             type: 'setSuite',
-            suite: buildDisplaySuite(suite, this.testSuiteService.suitesDir),
+            suite,
             requests
         });
     }

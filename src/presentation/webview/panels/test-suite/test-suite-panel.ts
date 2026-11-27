@@ -22,11 +22,14 @@ import {
     SuiteFileHandler,
     SuiteRunHandler,
 } from './handlers';
-import { buildDisplaySuite, getSuiteDir, listExternalRefs, normalizeBlockRef, normalizeScriptName } from './external-refs';
+import { getSuiteDir, listExternalRefs, normalizeBlockRef, normalizeScriptName } from './external-refs';
 
 export class TestSuitePanel {
     public static currentPanel: TestSuitePanel | undefined;
     public static readonly viewType = 'httpForge.testSuite';
+
+    /** All open suite/block panels, so a saved block can refresh its parents. */
+    private static readonly openPanels = new Set<TestSuitePanel>();
 
     private readonly _panel: vscode.WebviewPanel;
     private readonly _extensionUri: vscode.Uri;
@@ -39,6 +42,38 @@ export class TestSuitePanel {
     private _disposables: vscode.Disposable[] = [];
     private _isDirty: boolean = false;
     private _cachedSuiteState: any = null;
+    private _suiteDir: string | undefined;
+
+    /**
+     * Notify open panels that external block files changed. Each panel refreshes
+     * only the matching external block nodes (it does not reload the whole suite),
+     * so unrelated unsaved edits are preserved.
+     */
+    public static notifyExternalContentChanged(changedPaths: string[]): void {
+        if (changedPaths.length === 0) return;
+        for (const panel of TestSuitePanel.openPanels) {
+            panel.refreshExternalBlocks(changedPaths);
+        }
+    }
+
+    private refreshExternalBlocks(changedPaths: string[]): void {
+        if (!this._suiteDir) return;
+        const suiteDir = this._suiteDir.replace(/\\/g, '/').replace(/\/+$/, '');
+        const blockRefs = new Set<string>();
+        for (const changedPath of changedPaths) {
+            const normalized = String(changedPath).replace(/\\/g, '/');
+            if (!normalized.startsWith(`${suiteDir}/`)) continue;
+            const rel = normalized.slice(suiteDir.length + 1);
+            if (rel.startsWith('blocks/') && rel.endsWith('.block.json')) {
+                blockRefs.add(rel);
+            }
+        }
+        if (blockRefs.size === 0) return;
+        this._messenger.postMessage({
+            type: 'refreshExternalBlocks',
+            blockRefs: Array.from(blockRefs)
+        });
+    }
 
     /**
      * Create or show the Test Suite panel
@@ -149,9 +184,12 @@ export class TestSuitePanel {
             this._suiteStore.setSuite(pendingSuite);
             const suiteDir = pendingSuite.suiteDirOverride
                 || getSuiteDir(configService.getSuitesPath(), pendingSuite);
+            this._suiteDir = suiteDir;
             this._suiteStore.setSuiteDir(suiteDir);
             this._readyHandler.setPendingSuite(pendingSuite);
         }
+
+        TestSuitePanel.openPanels.add(this);
         
         const suiteRunHandler = new SuiteRunHandler(
             envConfigService,
@@ -166,7 +204,8 @@ export class TestSuitePanel {
         const saveHandler = new SaveHandler(
             testSuiteService,
             this._suiteStore,
-            configService
+            configService,
+            (blockPath) => TestSuitePanel.notifyExternalContentChanged([blockPath])
         );
         
         const browseDataHandler = new BrowseDataHandler();
@@ -463,6 +502,7 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
         this._suiteStore.setSuite(suite);
         const suiteDir = suite.suiteDirOverride
             || getSuiteDir(this._configService.getSuitesPath(), suite);
+        this._suiteDir = suiteDir;
         this._suiteStore.setSuiteDir(suiteDir);
         this._readyHandler.setPendingSuite(suite);
         this._panel.title = TestSuitePanel.panelTitle(suite);
@@ -471,12 +511,11 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
         const requests = this._suiteStore.getResolvedRequests();
         
         const externalRefs = listExternalRefs(suiteDir);
-        const displaySuite = buildDisplaySuite(suite, this._configService.getSuitesPath());
 
         // Send to webview for display with resolved requests
         this._messenger.postMessage({
             type: 'setSuite',
-            suite: displaySuite,
+            suite,
             requests,
             globalsTypes: this.loadGlobalsTypes(),
             scripts: externalRefs.scripts,
@@ -607,6 +646,7 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
      * Dispose of resources
      */
     public dispose(): void {
+        TestSuitePanel.openPanels.delete(this);
         // Do not clobber a newer panel when several are open (e.g. block editor).
         if (TestSuitePanel.currentPanel === this) {
             TestSuitePanel.currentPanel = undefined;
@@ -641,6 +681,7 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
                                     { id: suite.id, name: suite.name, nodes: suite.nodes },
                                     suite.scripts
                                 );
+                                TestSuitePanel.notifyExternalContentChanged([suite.externalBlockPath]);
                             } else if (suite.isTemporary) {
                                 const container = getServiceContainer();
                                 const collectionService = container.collection;

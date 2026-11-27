@@ -197,6 +197,11 @@ export class FlowRunExecutor {
         }
 
         if (!this.evaluateFlowCondition(node.condition, node, variables, environmentId, iteration)) {
+            if (node.condition) {
+                this.runtime.logInfo(
+                    `[FlowRunExecutor] skipped ${node.type || 'node'} name=${node.name || 'unnamed'} condition="${node.condition}" evaluated false`
+                );
+            }
             return { variables, completedCount };
         }
 
@@ -249,6 +254,9 @@ export class FlowRunExecutor {
 
         if (node.type === 'block') {
             const label = typeof node.name === 'string' ? node.name.trim() : '';
+            this.runtime.logInfo(
+                `[FlowRunExecutor] entering block name=${label || 'unnamed'} depth=${blockDepth}`
+            );
             // Any explicit block node in the suite is a user-defined grouping scope.
             // Requests directly under that block should group by its label.
             const nextBlockLabel = label || activeBlockLabel;

@@ -8,7 +8,6 @@ import { type IConfigService, type ITestSuiteStore, TestSuiteService } from '@ht
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
-import { buildDisplaySuite } from '../external-refs';
 
 function normalizeIncomingSuite(existing: any, incoming: any): any {
     const merged = {
@@ -46,7 +45,8 @@ export class SaveHandler implements IMessageHandler {
     constructor(
         private readonly testSuiteService: TestSuiteService,
         private readonly suiteStore: ITestSuiteStore,
-        private readonly configService?: IConfigService
+        private readonly configService?: IConfigService,
+        private readonly onExternalBlockSaved?: (blockPath: string) => void
     ) {}
 
     getSupportedCommands(): string[] {
@@ -113,13 +113,10 @@ export class SaveHandler implements IMessageHandler {
                     suite.scripts
                 );
                 this.suiteStore.setSuite(suite);
-                messenger.postMessage({
-                    type: 'suiteSaved',
-                    suite: this.configService
-                        ? buildDisplaySuite(suite, this.configService.getSuitesPath())
-                        : suite
-                });
+                messenger.postMessage({ type: 'suiteSaved', suite });
                 messenger.postMessage({ type: 'saveSuiteResult', success: true, suiteId: suite.id });
+                // Let the parent suite/block panel re-read this block file.
+                this.onExternalBlockSaved?.(suite.externalBlockPath);
                 return;
             }
 
@@ -148,9 +145,7 @@ export class SaveHandler implements IMessageHandler {
 
             messenger.postMessage({
                 type: 'suiteSaved',
-                suite: this.configService
-                    ? buildDisplaySuite(savedSuite, this.configService.getSuitesPath())
-                    : savedSuite
+                suite: savedSuite
             });
 
             messenger.postMessage({
@@ -215,9 +210,7 @@ export class SaveHandler implements IMessageHandler {
         const resolvedRequests = this.suiteStore.getResolvedRequests();
         messenger.postMessage({
             type: 'setSuite',
-            suite: this.configService && updatedSuite
-                ? buildDisplaySuite(updatedSuite, this.configService.getSuitesPath())
-                : updatedSuite,
+            suite: updatedSuite,
             requests: resolvedRequests
         });
     }
@@ -243,9 +236,7 @@ export class SaveHandler implements IMessageHandler {
         const resolvedRequests = this.suiteStore.getResolvedRequests();
         messenger.postMessage({
             type: 'setSuite',
-            suite: this.configService && updatedSuite
-                ? buildDisplaySuite(updatedSuite, this.configService.getSuitesPath())
-                : updatedSuite,
+            suite: updatedSuite,
             requests: resolvedRequests
         });
     }

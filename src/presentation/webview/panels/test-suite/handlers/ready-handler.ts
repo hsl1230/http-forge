@@ -7,7 +7,7 @@
 
 import { IEnvironmentConfigService, ITestSuiteStore, TestSuite, TestSuiteService } from '@http-forge/core';
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
-import { buildDisplaySuite, type ExternalRefs } from '../external-refs';
+import type { ExternalRefs } from '../external-refs';
 
 /**
  * Handler for webview ready message
@@ -68,7 +68,7 @@ export class ReadyHandler implements IMessageHandler {
             const externalRefs = this.getExternalRefs?.(suite);
             messenger.postMessage({
                 type: 'setSuite',
-                suite: buildDisplaySuite(suite, this.testSuiteService.suitesDir),
+                suite,
                 requests,
                 globalsTypes: this.getGlobalsTypes?.() ?? '',
                 scripts: externalRefs?.scripts ?? [],

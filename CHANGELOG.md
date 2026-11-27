@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgraded `@http-forge/core` to `^1.1.0`.
 - Monaco IntelliSense enhanced with AI completion (Ctrl+Shift+Space).
 - Test Suites tree view supports `canSelectMany` for multi-select.
+- Saving an external block from its editor panel now refreshes the affected block node in the parent Test Suite or block panel.
 
 ## 1.0.9 - 2026-11-25
 

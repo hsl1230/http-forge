@@ -7,7 +7,6 @@
  * them with normalized user input.
  */
 
-import { materializeExternalContent, resolveSuiteDirectory, type TestSuite } from '@http-forge/core';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -37,26 +36,6 @@ export function getSuiteDir(
     return suite.folderPath
         ? path.join(suitesDir, ...suite.folderPath.split('/'), suite.id)
         : path.join(suitesDir, suite.id);
-}
-
-/**
- * Build the suite object sent to the webview for display. External blocks are
- * resolved so the flow tree has their children as soon as the panel opens;
- * external scripts are deliberately left unresolved so saving the suite cannot
- * overwrite an externally edited script with stale content.
- */
-export function buildDisplaySuite(suite: TestSuite, suitesDir: string): TestSuite {
-    const suiteDir = suite.suiteDirOverride || resolveSuiteDirectory(suitesDir, suite);
-    if (!suiteDir) return suite;
-    return {
-        ...suite,
-        nodes: materializeExternalContent(
-            (suite.nodes ?? []) as any[],
-            suiteDir,
-            suite.scripts,
-            false
-        ),
-    };
 }
 
 export function listExternalRefs(suiteDir: string): ExternalRefs {

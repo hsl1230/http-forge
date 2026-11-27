@@ -13,6 +13,7 @@ import {
     closeTypePicker,
     onTypePicked,
     openTypePicker,
+    refreshExternalBlocks,
     saveNodeEditor
 } from './flow-editor.js';
 import {
@@ -417,21 +418,21 @@ function handleMessage(event) {
             console.error('[TestSuite] Error:', message.error || message.message);
             break;
         case 'aiScriptCompletion':
-            if (msg.completion && window.__nefScriptEditor) {
+            if (message.completion && window.__nefScriptEditor) {
                 const editor = window.__nefScriptEditor;
                 const position = editor.getPosition();
                 if (position) {
                     editor.executeEdits('ai-complete', [{
                         range: new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column),
-                        text: msg.completion,
+                        text: message.completion,
                     }]);
                 }
             }
             break;
         case 'suiteScriptCreated':
-            if (!msg.error) {
+            if (!message.error) {
                 if (!state.externalScripts) state.externalScripts = [];
-                const canonical = `scripts/${String(msg.scriptRef || '').replace(/^scripts\//, '')}`;
+                const canonical = `scripts/${String(message.scriptRef || '').replace(/^scripts\//, '')}`;
                 if (!state.externalScripts.includes(canonical)) {
                     state.externalScripts.push(canonical);
                 }
@@ -449,22 +450,22 @@ function handleMessage(event) {
             }
             break;
         case 'suiteScriptLoaded':
-            if (!msg.error && msg.content !== undefined) {
-                if (msg.pathKey) {
-                    applyLoadedScriptContent(msg.pathKey, msg.content);
+            if (!message.error && message.content !== undefined) {
+                if (message.pathKey) {
+                    applyLoadedScriptContent(message.pathKey, message.content);
                 } else if (window.__nefScriptEditor) {
-                    window.__nefScriptEditor.setValue(msg.content);
+                    window.__nefScriptEditor.setValue(message.content);
                 }
                 // Store in state
                 if (!state.scripts) state.scripts = {};
-                state.scripts[msg.scriptRef] = msg.content;
+                state.scripts[message.scriptRef] = message.content;
             }
             break;
         case 'suiteBlockCreated':
-            if (!msg.error) {
+            if (!message.error) {
                 if (!state.externalBlocks) state.externalBlocks = [];
-                if (!state.externalBlocks.includes(msg.blockRef)) {
-                    state.externalBlocks.push(msg.blockRef);
+                if (!state.externalBlocks.includes(message.blockRef)) {
+                    state.externalBlocks.push(message.blockRef);
                 }
                 // Update button text
                 const btn = document.getElementById('nef-block-ref-action');
@@ -472,14 +473,17 @@ function handleMessage(event) {
             }
             break;
         case 'suiteBlockLoaded':
-            if (!msg.error && msg.nodes) {
-                if (msg.pathKey) {
-                    applyLoadedBlockNodes(msg.pathKey, msg.nodes);
+            if (!message.error && message.nodes) {
+                if (message.pathKey) {
+                    applyLoadedBlockNodes(message.pathKey, message.nodes);
                 } else {
                     // Store loaded nodes for the current block editor
-                    window.__nefBlockNodes = msg.nodes;
+                    window.__nefBlockNodes = message.nodes;
                 }
             }
+            break;
+        case 'refreshExternalBlocks':
+            refreshExternalBlocks(message.blockRefs || []);
             break;
     }
 }

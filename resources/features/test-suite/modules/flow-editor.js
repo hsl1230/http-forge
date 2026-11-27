@@ -1601,6 +1601,41 @@ export function applyLoadedBlockNodes(pathKey, nodes) {
     renderFlowNodes();
 }
 
+/**
+ * Re-read saved external block files and update the matching nodes in place.
+ * Called by the host when another panel (or the file system) changes a block.
+ * Only matching blocks are reloaded; unrelated unsaved edits are preserved.
+ */
+export function refreshExternalBlocks(blockRefs) {
+    const wanted = new Set((blockRefs || []).map(_normalizeBlockRef));
+    if (wanted.size === 0) return;
+
+    const visit = (nodes, prefix) => {
+        (nodes || []).forEach((node, i) => {
+            const key = prefix ? `${prefix}-${i}` : `${i}`;
+            const type = _normalizeType(node?.type);
+            if (type === 'block' && node.storage === 'external' && node.blockRef
+                && wanted.has(_normalizeBlockRef(node.blockRef))) {
+                vscode.postMessage({ command: 'loadSuiteBlock', blockRef: node.blockRef, pathKey: key });
+            }
+            if (type === 'if') {
+                visit(node.then || [], `${key}-then`);
+                (node.elseif || []).forEach((branch, idx) =>
+                    visit(branch?.nodes || [], `${key}-elseif-${idx}-nodes`));
+                if (Array.isArray(node.else)) visit(node.else, `${key}-else`);
+            } else if (type === 'switch') {
+                (node.cases || []).forEach((c, ci) =>
+                    visit(c?.nodes || [], `${key}-cases-${ci}-nodes`));
+                if (Array.isArray(node.default)) visit(node.default, `${key}-default`);
+            } else if (['for', 'while', 'block'].includes(type)) {
+                visit(node.nodes || [], `${key}-nodes`);
+            }
+        });
+    };
+
+    visit(state.suite?.nodes || [], '');
+}
+
 export function applyIncomingFlowNodes(nodes) {
     if (!state.suite) return;
     
