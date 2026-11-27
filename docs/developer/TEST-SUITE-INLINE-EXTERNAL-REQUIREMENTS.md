@@ -1,7 +1,7 @@
 # HTTP Forge — Test Suite Inline/External Storage Requirements
 
 > **Purpose:** Complete requirements for inline/external storage of scripts and blocks in test suites.
-> **Status:** Implemented (core, extension host, and webview).
+> **Status:** Implemented (core, extension host, and webview); shipping in 1.1.0.
 
 ---
 

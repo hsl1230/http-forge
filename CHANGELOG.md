@@ -5,7 +5,7 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 1.1.0 - 2026-11-25
+## 1.1.0 - 2026-11-27
 
 ### Added
 
@@ -22,6 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Monaco IntelliSense enhanced with AI completion (Ctrl+Shift+Space).
 - Test Suites tree view supports `canSelectMany` for multi-select.
 - Saving an external block from its editor panel now refreshes the affected block node in the parent Test Suite or block panel.
+- Inline script editors in Test Suites now suggest environment and global variables for `{{...}}` templates (e.g. typing `{{proper` suggests `propertyName`).
+- AI Agent Guide template updated to v8 with directory-format suite storage and external script/block conventions. Run **HTTP Forge: Refresh AI Agent Guide** to update an existing `.http-forge/AGENTS.md`.
+
+### Fixed
+
+- External block children now render after the lazy-load response; `suiteBlockLoaded`, `suiteScriptLoaded`, and the New/Open responses are applied instead of being dropped.
+- Saving an external block from its own panel now moves nested inline scripts into `scripts/*.js` and clears them from the block JSON.
+- Saving a suite no longer truncates external block files that were never expanded, and inline ↔ external switches move content correctly.
+- Test suite inline script editors now initialize Monaco, display the existing script, and allow editing.
+- Flow runs continue past condition-gated blocks; skipped blocks are logged with the evaluated condition.
 
 ## 1.0.9 - 2026-11-25
 

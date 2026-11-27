@@ -171,6 +171,10 @@ Key features:
 - Iterations
 - Pass/fail summary
 - Performance stats (P50/P90/P95/P99)
+- Directory-based storage — `{suite-id}/suite.json` (legacy flat files auto-migrate)
+- Inline or external scripts/blocks — `scripts/*.js`, `blocks/*.block.json`
+- Monaco inline script editor with `pm`/`hf` API and `{{variable}}` IntelliSense
+- Lazy external block loading, with an independent block editor panel that refreshes its parent on save
 
 See: test-suites.md
 

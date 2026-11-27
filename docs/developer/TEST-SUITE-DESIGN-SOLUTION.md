@@ -1,7 +1,10 @@
 # HTTP Forge — Test Suite Design Solution
 
 > **Purpose:** Design solution for improving test suite readability and maintainability.
-> **Status:** Design only — no code changes.
+> **Status:** Historical design. The shipped format is `{suite-id}/suite.json` with
+> optional `scripts/` and `blocks/` directories; see
+> [TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md](TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md)
+> for the current contract.
 
 ---
 

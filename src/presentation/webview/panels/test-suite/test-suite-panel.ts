@@ -56,6 +56,13 @@ export class TestSuitePanel {
         }
     }
 
+    /** Notify every open suite/block panel that the selected environment changed. */
+    public static notifyEnvironmentChanged(environment: string): void {
+        for (const panel of TestSuitePanel.openPanels) {
+            panel.notifyEnvironmentChange(environment);
+        }
+    }
+
     private refreshExternalBlocks(changedPaths: string[]): void {
         if (!this._suiteDir) return;
         const suiteDir = this._suiteDir.replace(/\\/g, '/').replace(/\/+$/, '');
@@ -542,7 +549,15 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
             }
         } catch { /* fall through */ }
 
-        // 2. Fall back to bundled core template
+        // 2. Bundled templates shipped beside the extension bundle (out/templates)
+        try {
+            const bundledPath = path.join(__dirname, 'templates', 'http-forge-globals.d.ts');
+            if (fs.existsSync(bundledPath)) {
+                return fs.readFileSync(bundledPath, 'utf-8');
+            }
+        } catch { /* fall through */ }
+
+        // 3. Fall back to the installed core package template
         try {
             const coreMain = require.resolve('@http-forge/core');
             const coreDir = path.dirname(path.dirname(coreMain));
@@ -571,10 +586,23 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
             active: name === environment
         }));
 
-        // Send updated environments to webview
+        // Send updated environments plus completion context to the webview
+        let resolvedEnvironment: { name: string; variables: Record<string, string> } | null = null;
+        let globalVariables: Record<string, string> = {};
+        try {
+            const resolved = this._envConfigService.getResolvedEnvironment(environment);
+            if (resolved) {
+                resolvedEnvironment = { name: resolved.name, variables: resolved.variables || {} };
+            }
+            globalVariables = this._envConfigService.getGlobalVariables() || {};
+        } catch {
+            // keep empty completion context
+        }
         this._messenger.postMessage({
             type: 'setEnvironments',
-            environments
+            environments,
+            resolvedEnvironment,
+            globalVariables
         });
     }
 

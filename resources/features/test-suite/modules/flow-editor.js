@@ -43,6 +43,7 @@ let _editingPathKey  = null; // path of node open in editor
 let _editingCaseCtx  = null; // { pathKey, caseIndex } for switch-case editor
 let _editingElseIfCtx = null; // { pathKey, branchIndex } for else-if editor
 let _scriptEditorNodePath = null; // path of the node the Monaco editor belongs to
+let _completionsRegistered = false; // Monaco completion providers are global per language
 const _collapsedNodeKeys = new Set();
 const _collapsedBranchKeys = new Set();
 
@@ -1015,18 +1016,21 @@ function _ensureScriptEditor(node) {
             }
         }
 
-        // Register script completion providers
-        try {
-            registerScriptCompletionProviders(monaco, editor);
-        } catch (e) {
-            console.warn('[FlowEditor] Could not register script completions:', e && e.message);
-        }
-
-        // Register template completion providers
-        try {
-            registerTemplateCompletionProviders(monaco, editor);
-        } catch (e) {
-            console.warn('[FlowEditor] Could not register template completions:', e && e.message);
+        // Completion providers are global per language. Register them once with
+        // the live test-suite state (the template provider reads environment/
+        // global variables from `state` on every invocation).
+        if (!_completionsRegistered) {
+            _completionsRegistered = true;
+            try {
+                registerScriptCompletionProviders();
+            } catch (e) {
+                console.warn('[FlowEditor] Could not register script completions:', e && e.message);
+            }
+            try {
+                registerTemplateCompletionProviders(state);
+            } catch (e) {
+                console.warn('[FlowEditor] Could not register template completions:', e && e.message);
+            }
         }
 
         // AI completion action (Ctrl+Shift+Space)

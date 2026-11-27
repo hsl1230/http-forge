@@ -122,10 +122,8 @@ export function registerEnvironmentCommands(ctx: CommandContext): void {
         environmentsTreeProvider.refresh();
         // Notify all open request panels of the environment change
         RequestTesterPanelManager.getInstance().notifyEnvironmentChange(item.environmentId);
-        // Notify Test Suite panel of the environment change
-        if (TestSuitePanel.currentPanel) {
-          TestSuitePanel.currentPanel.notifyEnvironmentChange(item.environmentId);
-        }
+        // Notify every open Test Suite / block panel of the environment change
+        TestSuitePanel.notifyEnvironmentChanged(item.environmentId);
       }
     })
   );

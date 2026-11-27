@@ -14,7 +14,7 @@ Coming from Postman, Bruno, or Thunder Client? Import and run in under a minute.
 [![Downloads](https://img.shields.io/visual-studio-marketplace/d/henry-huang.http-forge)](https://marketplace.visualstudio.com/items?itemName=henry-huang.http-forge)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![MCP Server](https://img.shields.io/badge/MCP-60%2B%20tools-blueviolet)](docs/user-guide/mcp-server.md)
-[![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-native-blue?logo=github)](docs/user-guide/ai-features.md)
+[![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-native-blue?logo=github)](docs/user-guide/extension.md#11-ai-features)
 
 [📖 Docs](docs/user-guide/index.md) • [🐛 Issues](https://github.com/hsl1230/http-forge/issues) • [📝 Changelog](CHANGELOG.md)
 
@@ -192,6 +192,10 @@ Your OpenAPI contract is not just for import or export — it can also be reused
 ✅ Drag & drop, duplicate, file-watching auto-reload  
 ✅ Run collections or folders directly from the tree, including folders whose names contain `/`  
 ✅ Cross-collection test suites with iterations  
+✅ Directory-based suite storage — `{suite-id}/suite.json` (legacy flat `*.suite.json` files auto-migrate on save)  
+✅ Inline or external scripts/blocks — `scripts/*.js`, `blocks/*.block.json`, resolved from `setup`, `setup.js`, or `scripts/setup.js`  
+✅ Monaco inline script editor with IntelliSense — `pm`/`hf` API plus environment/global `{{variable}}` suggestions  
+✅ Lazy external block loading — children load on expand, and external blocks can be opened in their own panel with save-back to the parent  
 ✅ Visual flow editor for suites — request, script, if/else, for, while, switch, block nodes  
 ✅ Fast node authoring — adding non-request nodes opens the editor immediately  
 ✅ Branch lifecycle controls — add/remove `else`, `elseif`, and `default` branches from the flow UI  
@@ -257,7 +261,7 @@ Typical flow: design and validate in the extension, automate with CLI/MCP, and g
 - **[User Guide](docs/user-guide/index.md)** — start here, split by workflow
 - **[Getting Started](docs/user-guide/getting-started.md)** — first-time setup in under 2 minutes
 - **[Architecture](resources/architecture.png)** — how the extension, CLI, and MCP server share one workspace
-- **[WebSocket Testing Guide](docs/websocket-examples.md)** — raw WebSocket and Socket.IO examples
+- **[WebSocket Testing Guide](docs/reference/websocket-examples.md)** — raw WebSocket and Socket.IO examples
 - **[Contributing](CONTRIBUTING.md)** — development workflow and coding conventions
 - **[Postman Compatibility Reference](docs/user-guide/postman-compatibility.md)** — full `pm.*` matrix
 - [CLI & CI/CD](docs/user-guide/cli-standalone.md)
@@ -266,9 +270,9 @@ Typical flow: design and validate in the extension, automate with CLI/MCP, and g
 - [TypeScript Codegen](docs/user-guide/codegen.md)
 - [Playwright Integration](docs/user-guide/playwright.md)
 - [Configuration](docs/user-guide/configuration.md) — [full example](resources/http-forge.config.example.json)
-- [Script API & Postman Compatibility](docs/postman-compatibility.md)
-- [OpenAPI Round-Trip & API Design](docs/OPENAPI-SOLUTION.md)
-- [Copilot Chat Guide](docs/COPILOT-CHAT-GUIDE.md)
+- [Script API & Postman Compatibility](docs/user-guide/postman-compatibility.md)
+- [OpenAPI Round-Trip & API Design](docs/developer/OPENAPI-SOLUTION.md)
+- [Copilot Chat Guide](docs/developer/COPILOT-CHAT-GUIDE.md)
 ---
 
 ## 📄 License

@@ -76,10 +76,11 @@ export class ReadyHandler implements IMessageHandler {
             });
         }
         
-        // Send environments
+        // Send environments plus the values used by {{...}} template completions.
         messenger.postMessage({
             type: 'setEnvironments',
-            environments
+            environments,
+            ...this.loadCompletionContext()
         });
     }
 
@@ -114,6 +115,33 @@ export class ReadyHandler implements IMessageHandler {
         } catch (error) {
             console.error('[TestSuite.ReadyHandler] Failed to load environments:', error);
             return [];
+        }
+    }
+
+    /**
+     * Variables used by {{...}} template completions in inline script editors.
+     */
+    private loadCompletionContext(): {
+        resolvedEnvironment: { name: string; variables: Record<string, string> } | null;
+        globalVariables: Record<string, string>;
+    } {
+        if (!this.environmentConfigService) {
+            return { resolvedEnvironment: null, globalVariables: {} };
+        }
+        try {
+            const selected = this.environmentConfigService.getSelectedEnvironment();
+            const resolved = selected
+                ? this.environmentConfigService.getResolvedEnvironment(selected)
+                : null;
+            return {
+                resolvedEnvironment: resolved
+                    ? { name: resolved.name, variables: resolved.variables || {} }
+                    : null,
+                globalVariables: this.environmentConfigService.getGlobalVariables() || {}
+            };
+        } catch (error) {
+            console.error('[TestSuite.ReadyHandler] Failed to load completion context:', error);
+            return { resolvedEnvironment: null, globalVariables: {} };
         }
     }
 }

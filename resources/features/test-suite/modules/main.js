@@ -368,6 +368,8 @@ function handleMessage(event) {
             break;
         case 'setEnvironments':
             setEnvironments(message.environments);
+            state.resolvedEnvironment = message.resolvedEnvironment || null;
+            state.globalVariables = message.globalVariables || {};
             break;
         case 'setAvailableRequests':
             setAvailableRequests(message.requests);

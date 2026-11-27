@@ -98,7 +98,7 @@ An agent can chain those calls to go from source code to a green test run withou
 
 In practice, the cheapest split is: **CLI for execution** (one command, compact JSON, low token cost) and **MCP for structured state changes and rich inspection** (validated arguments, `explain_failure`, `heal_assertions`). Both operate on the same workspace, so the agent can switch without a translation layer.
 
-**Why this works is the file model.** The agent isn't calling an opaque API and hoping the state is right. It's reading and writing documented JSON files in the same workspace as the code, with published schemas to validate against. It can inspect a `request.json`, see the controller it targets, edit the `*.suite.json`, run it, read the JUnit report, and fix the assertion — all in one context. That's the difference between "AI-assisted" and "AI-native."
+**Why this works is the file model.** The agent isn't calling an opaque API and hoping the state is right. It's reading and writing documented JSON files in the same workspace as the code, with published schemas to validate against. It can inspect a `request.json`, see the controller it targets, edit the suite's `suite.json`, run it, read the JUnit report, and fix the assertion — all in one context. That's the difference between "AI-assisted" and "AI-native."
 
 ### One command to a dedicated window
 
@@ -136,7 +136,9 @@ my-project/
     │           └── get-users/
     │               └── request.json
     ├── suites/
-    │   └── smoke-tests.suite.json
+    │   └── smoke-tests/
+    │       ├── suite.json
+    │       └── scripts/setup.js
     └── environments/
         └── staging.json
 ```
@@ -154,7 +156,7 @@ That combination — pure files + published schemas + the code in the same works
 
 Because the artifacts are files, git is the collaboration layer — not a proprietary sync service.
 
-- **Reviewable changes.** `git diff` on a `request.json` or `*.suite.json` shows exactly what changed: URL, headers, assertions, suite nodes. Reviewers can approve or reject a test change the same way they review application code.
+- **Reviewable changes.** `git diff` on a `request.json`, `suite.json`, or an external `scripts/*.js` / `blocks/*.block.json` shows exactly what changed: URL, headers, assertions, suite nodes, script code. Reviewers can approve or reject a test change the same way they review application code.
 - **Blame and history.** `git blame` tells you who changed an assertion and when. `git log -p` shows the evolution of a suite. That context is lost in an opaque tool database.
 - **Branches and PRs.** A feature branch can change the API and its tests together. The test change is part of the same PR, reviewed by the same people, merged atomically.
 - **Merge conflicts are normal text conflicts.** Two people editing different requests don't collide. Two people editing the same assertion get a standard conflict to resolve, not a "collection is locked" error.

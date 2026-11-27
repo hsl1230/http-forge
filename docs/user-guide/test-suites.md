@@ -499,8 +499,12 @@ Suite-level scripts (setup, teardown, validation) can be stored as external `.js
   `assets/suites/{suite-id}/scripts/setup.js`
 - **New** creates the empty `.js` file; **Open** opens it in VS Code's editor
 - On load, the script is read from disk lazily (only when executed or edited)
+- Inline script nodes use Monaco with `pm`/`hf` API completions and
+  `{{variable}}` suggestions from the selected environment and globals
 - Switching back to **Inline** moves the file content into `suite.json` and
   deletes the external file on save
+- Existing external `.js` files are treated as the source of truth and are never
+  overwritten by a stale inline-library copy
 
 ### Benefits
 - Full syntax highlighting and linting in VS Code
@@ -525,7 +529,11 @@ Large block nodes can be stored as separate `.block.json` files for better organ
   panel for independent editing, and saving that panel writes back to the same
   `.block.json`
 - External blocks start collapsed; their child nodes load when you expand them
-  (or when the suite runs)
+  (or when the suite runs). The suite tree remains metadata-only at startup.
+- Saving the suite or the block panel also persists external scripts nested
+  inside the block and clears their inline content from the block JSON
+- After a block panel saves, the parent Test Suite or block panel refreshes the
+  affected block node in place (unrelated unsaved edits are preserved)
 - Switching back to **Inline** moves the child nodes into `suite.json` and
   deletes the external file on save
 
