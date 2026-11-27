@@ -5,10 +5,10 @@
  */
 
 import { type IConfigService, type ITestSuiteStore, TestSuiteService } from '@http-forge/core';
-import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
+import { buildDisplaySuite } from '../external-refs';
 
 function normalizeIncomingSuite(existing: any, incoming: any): any {
     const merged = {
@@ -102,15 +102,23 @@ export class SaveHandler implements IMessageHandler {
 
             if (suite.externalBlockPath) {
                 // Editing an external block in place: write the block file rather
-                // than creating a new suite on disk.
-                fs.mkdirSync(path.dirname(suite.externalBlockPath), { recursive: true });
-                fs.writeFileSync(suite.externalBlockPath, JSON.stringify({
-                    id: suite.id,
-                    name: suite.name,
-                    nodes: Array.isArray(suite.nodes) ? suite.nodes : [],
-                }, null, 2), 'utf-8');
+                // than creating a new suite on disk. Persist nested external
+                // scripts/blocks relative to the parent suite directory first.
+                const suiteDir = suite.suiteDirOverride
+                    || path.dirname(path.dirname(suite.externalBlockPath));
+                this.testSuiteService.saveBlockFile(
+                    suite.externalBlockPath,
+                    suiteDir,
+                    { id: suite.id, name: suite.name, nodes: suite.nodes },
+                    suite.scripts
+                );
                 this.suiteStore.setSuite(suite);
-                messenger.postMessage({ type: 'suiteSaved', suite });
+                messenger.postMessage({
+                    type: 'suiteSaved',
+                    suite: this.configService
+                        ? buildDisplaySuite(suite, this.configService.getSuitesPath())
+                        : suite
+                });
                 messenger.postMessage({ type: 'saveSuiteResult', success: true, suiteId: suite.id });
                 return;
             }
@@ -140,7 +148,9 @@ export class SaveHandler implements IMessageHandler {
 
             messenger.postMessage({
                 type: 'suiteSaved',
-                suite: savedSuite
+                suite: this.configService
+                    ? buildDisplaySuite(savedSuite, this.configService.getSuitesPath())
+                    : savedSuite
             });
 
             messenger.postMessage({
@@ -205,7 +215,9 @@ export class SaveHandler implements IMessageHandler {
         const resolvedRequests = this.suiteStore.getResolvedRequests();
         messenger.postMessage({
             type: 'setSuite',
-            suite: updatedSuite,
+            suite: this.configService && updatedSuite
+                ? buildDisplaySuite(updatedSuite, this.configService.getSuitesPath())
+                : updatedSuite,
             requests: resolvedRequests
         });
     }
@@ -231,7 +243,9 @@ export class SaveHandler implements IMessageHandler {
         const resolvedRequests = this.suiteStore.getResolvedRequests();
         messenger.postMessage({
             type: 'setSuite',
-            suite: updatedSuite,
+            suite: this.configService && updatedSuite
+                ? buildDisplaySuite(updatedSuite, this.configService.getSuitesPath())
+                : updatedSuite,
             requests: resolvedRequests
         });
     }

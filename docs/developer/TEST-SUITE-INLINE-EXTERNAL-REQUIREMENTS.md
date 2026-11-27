@@ -262,9 +262,10 @@ Save Suite clicked
 
 ## 4. Lazy Loading
 
-External scripts and blocks are **not loaded on startup**. They are loaded on demand:
-- **Scripts**: Read from disk only when the node executes, the user opens the node for editing, or switches it to inline
-- **Blocks**: Read from disk only when expanded in the flow tree, edited, or executed
+External scripts and blocks are **not loaded on startup** (the Test Suites tree
+only reads suite metadata). They are loaded on demand:
+- **Scripts**: Read from disk when the node executes, the user opens the node for editing, or switches it to inline
+- **Blocks**: Read from disk when the suite panel opens (for display), when expanded in the flow tree, or when executed
 - **Cache**: No persistent content cache — files are read fresh on demand, so edits are always reflected. The suite file itself is reloaded when its directory changes (`fs.watch`).
 
 ### Scripts
@@ -359,6 +360,10 @@ Button state is derived from the actual files in the suite's `scripts/` and `blo
 | `suiteScriptLoaded` | Host → Webview | Return loaded script content |
 | `openSuiteScript` | Webview → Host | Open script file in VS Code editor |
 | `openSuiteBlock` | Webview → Host | Open block file in new Test Suite panel |
+
+Webview → host requests use `{ command: ... }`. Host → webview responses use
+`{ type: ... }` (the webview dispatches on `message.type`), so response messages
+must not be sent with a `command` field.
 
 ---
 

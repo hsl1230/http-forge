@@ -288,7 +288,7 @@ function _bindEvents(container) {
             // reflected (no persistent content cache).
             if (isExpanding) {
                 const node = _get(key);
-                if (node?.type === 'block'
+                if (node && _normalizeType(node.type) === 'block'
                     && node.storage === 'external'
                     && node.blockRef) {
                     vscode.postMessage({ command: 'loadSuiteBlock', blockRef: node.blockRef, pathKey: key });
@@ -955,14 +955,25 @@ function _ensureScriptEditor(node) {
     if (_scriptEditorNodePath === _editingPathKey && window.__nefScriptEditor) return;
     _disposeScriptEditor();
 
-    const container = document.getElementById('nef-script-editor');
-    if (!container || !window.MonacoViewer) return;
+    if (!window.MonacoViewer || !document.getElementById('nef-script-editor')) return;
 
     const nodePath = _editingPathKey;
-    window.MonacoViewer.whenMonacoReady().then(() => {
+    window.MonacoViewer.whenMonacoReady(() => {
         if (_editingPathKey !== nodePath) return; // modal moved on before Monaco was ready
+        if (_scriptEditorNodePath === nodePath && window.__nefScriptEditor) return;
+        // Re-query the live container: the modal body may have been re-rendered
+        // while Monaco was loading, detaching the originally captured element.
+        const container = document.getElementById('nef-script-editor');
+        if (!container) return;
+        _disposeScriptEditor();
+
         const current = _get(nodePath) || node;
-        const src = typeof current.script === 'string' ? current.script : (current.script || []).join('\n');
+        let src = typeof current.script === 'string' ? current.script : (current.script || []).join('\n');
+        // Legacy inline scripts: scriptRef keys into suite.scripts.
+        if (!src && typeof current.scriptRef === 'string') {
+            const library = (state.scripts || {})[current.scriptRef];
+            if (typeof library === 'string') src = library;
+        }
         container.style.height = '200px';
         const editor = window.MonacoViewer.createEditor(container, {
             value: src,
@@ -986,7 +997,7 @@ function _ensureScriptEditor(node) {
         editor.onDidChangeModelContent(() => {
             if (_editingPathKey) {
                 const current = _get(_editingPathKey);
-                if (current && current.type === 'script') {
+                if (current && _normalizeType(current.type) === 'script') {
                     current.script = editor.getValue();
                 }
             }
@@ -1019,17 +1030,21 @@ function _ensureScriptEditor(node) {
         }
 
         // AI completion action (Ctrl+Shift+Space)
-        editor.addAction({
-            id: 'httpforge.aiComplete',
-            label: 'AI Complete Script',
-            keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Space],
-            run: (ed) => {
-                const scriptContent = ed.getValue();
-                const position = ed.getPosition();
-                const line = position ? position.lineNumber : 1;
-                vscode.postMessage({ command: 'aiCompleteScript', scriptType: 'preRequest', content: scriptContent, cursorLine: line });
-            }
-        });
+        try {
+            editor.addAction({
+                id: 'httpforge.aiComplete',
+                label: 'AI Complete Script',
+                keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Space],
+                run: (ed) => {
+                    const scriptContent = ed.getValue();
+                    const position = ed.getPosition();
+                    const line = position ? position.lineNumber : 1;
+                    vscode.postMessage({ command: 'aiCompleteScript', scriptType: 'preRequest', content: scriptContent, cursorLine: line });
+                }
+            });
+        } catch (e) {
+            console.warn('[FlowEditor] Could not register AI completion action:', e && e.message);
+        }
     });
 }
 
@@ -1156,7 +1171,7 @@ export function openNodeEditor(pathKey) {
             // the current external file rather than stale in-memory nodes.
             if (storageSel.value !== 'external' && _editingPathKey) {
                 const node = _get(_editingPathKey);
-                if (node?.type === 'block' && node.blockRef) {
+                if (node && _normalizeType(node.type) === 'block' && node.blockRef) {
                     vscode.postMessage({ command: 'loadSuiteBlock', blockRef: node.blockRef, pathKey: _editingPathKey });
                 }
             }
@@ -1165,7 +1180,7 @@ export function openNodeEditor(pathKey) {
 
     // Initialize Monaco editor for script nodes (only in inline mode)
     const scriptStorage = document.getElementById('nef-script-storage')?.value || node.storage || 'inline';
-    if (node.type === 'script') {
+    if (_normalizeType(node.type) === 'script') {
         _disposeScriptEditor();
         if (scriptStorage === 'inline') {
             _ensureScriptEditor(node);
@@ -1174,10 +1189,7 @@ export function openNodeEditor(pathKey) {
 }
 
 export function closeNodeEditor() {
-    if (window.__nefScriptEditor) {
-        window.__nefScriptEditor.dispose();
-        window.__nefScriptEditor = null;
-    }
+    _disposeScriptEditor();
     document.getElementById('node-editor-modal')?.classList.add('hidden');
     _editingPathKey = null;
     _editingCaseCtx = null;
@@ -1572,7 +1584,7 @@ function _collapseExternalBlocks(nodes, prefix = '') {
  */
 export function applyLoadedScriptContent(pathKey, content) {
     const node = _get(pathKey);
-    if (node && node.type === 'script') {
+    if (node && _normalizeType(node.type) === 'script') {
         node.script = typeof content === 'string' ? content : '';
     }
     if (window.__nefScriptEditor) {
@@ -1582,7 +1594,7 @@ export function applyLoadedScriptContent(pathKey, content) {
 
 export function applyLoadedBlockNodes(pathKey, nodes) {
     const node = _get(pathKey);
-    if (!node || node.type !== 'block') return;
+    if (!node || _normalizeType(node.type) !== 'block') return;
     node.nodes = Array.isArray(nodes) ? nodes : [];
     // Nested external blocks also start collapsed.
     _collapseExternalBlocks(node.nodes, `${pathKey}-nodes`);

@@ -359,10 +359,10 @@ function handleMessage(event) {
     switch (message.type) {
         case 'setSuite':
             setSuite(message.suite, message.requests);
-            state.globalsTypes = message.globalsTypes || '';
+            if (message.globalsTypes !== undefined) state.globalsTypes = message.globalsTypes;
             state.scripts = message.suite?.scripts || {};
-            state.externalScripts = message.scripts || [];
-            state.externalBlocks = message.blocks || [];
+            if (message.scripts !== undefined) state.externalScripts = message.scripts;
+            if (message.blocks !== undefined) state.externalBlocks = message.blocks;
             applyIncomingFlowNodes(message.suite?.nodes || []);
             break;
         case 'setEnvironments':

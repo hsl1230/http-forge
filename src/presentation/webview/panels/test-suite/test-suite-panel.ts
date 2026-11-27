@@ -22,7 +22,7 @@ import {
     SuiteFileHandler,
     SuiteRunHandler,
 } from './handlers';
-import { getSuiteDir, listExternalRefs, normalizeBlockRef, normalizeScriptName } from './external-refs';
+import { buildDisplaySuite, getSuiteDir, listExternalRefs, normalizeBlockRef, normalizeScriptName } from './external-refs';
 
 export class TestSuitePanel {
     public static currentPanel: TestSuitePanel | undefined;
@@ -43,6 +43,12 @@ export class TestSuitePanel {
     /**
      * Create or show the Test Suite panel
      */
+    private static panelTitle(suite: TestSuite): string {
+        return suite.externalBlockPath
+            ? `Block: ${suite.name}`
+            : `Test Suite: ${suite.name}`;
+    }
+
     public static createOrShow(
         extensionUri: vscode.Uri, 
         suite: TestSuite,
@@ -67,7 +73,7 @@ export class TestSuitePanel {
         // Create a new panel
         const panel = vscode.window.createWebviewPanel(
             TestSuitePanel.viewType,
-            `Test Suite: ${suite.name}`,
+            TestSuitePanel.panelTitle(suite),
             column || vscode.ViewColumn.One,
             {
                 enableScripts: true,
@@ -238,9 +244,9 @@ export class TestSuitePanel {
                                 nodes: []
                             }, null, 2), 'utf-8');
                         }
-                        this._messenger.postMessage({ command: 'suiteBlockCreated', blockRef });
+                        this._messenger.postMessage({ type: 'suiteBlockCreated', blockRef });
                     } catch (err: any) {
-                        this._messenger.postMessage({ command: 'suiteBlockCreated', blockRef: message.blockRef, error: err?.message });
+                        this._messenger.postMessage({ type: 'suiteBlockCreated', blockRef: message.blockRef, error: err?.message });
                     }
                     return;
                 }
@@ -265,14 +271,14 @@ export class TestSuitePanel {
                         if (fs.existsSync(blockPath)) {
                             const blockData = JSON.parse(fs.readFileSync(blockPath, 'utf-8'));
                             this._messenger.postMessage({
-                                command: 'suiteBlockLoaded',
+                                type: 'suiteBlockLoaded',
                                 blockRef: message.blockRef,
                                 pathKey: message.pathKey,
                                 nodes: blockData.nodes || [],
                             });
                         } else {
                             this._messenger.postMessage({
-                                command: 'suiteBlockLoaded',
+                                type: 'suiteBlockLoaded',
                                 blockRef: message.blockRef,
                                 pathKey: message.pathKey,
                                 nodes: [],
@@ -281,7 +287,7 @@ export class TestSuitePanel {
                         }
                     } catch (err: any) {
                         this._messenger.postMessage({
-                            command: 'suiteBlockLoaded',
+                            type: 'suiteBlockLoaded',
                             blockRef: message.blockRef,
                             pathKey: message.pathKey,
                             nodes: [],
@@ -305,9 +311,9 @@ export class TestSuitePanel {
                         if (!fs.existsSync(scriptPath)) {
                             fs.writeFileSync(scriptPath, '', 'utf-8');
                         }
-                        this._messenger.postMessage({ command: 'suiteScriptCreated', scriptRef: scriptName });
+                        this._messenger.postMessage({ type: 'suiteScriptCreated', scriptRef: scriptName });
                     } catch (err: any) {
-                        this._messenger.postMessage({ command: 'suiteScriptCreated', scriptRef: message.scriptRef, error: err?.message });
+                        this._messenger.postMessage({ type: 'suiteScriptCreated', scriptRef: message.scriptRef, error: err?.message });
                     }
                     return;
                 }
@@ -325,14 +331,14 @@ export class TestSuitePanel {
                         if (fs.existsSync(scriptPath)) {
                             const scriptContent = fs.readFileSync(scriptPath, 'utf-8');
                             this._messenger.postMessage({
-                                command: 'suiteScriptLoaded',
+                                type: 'suiteScriptLoaded',
                                 scriptRef: scriptName,
                                 pathKey: message.pathKey,
                                 content: scriptContent,
                             });
                         } else {
                             this._messenger.postMessage({
-                                command: 'suiteScriptLoaded',
+                                type: 'suiteScriptLoaded',
                                 scriptRef: scriptName,
                                 pathKey: message.pathKey,
                                 content: '',
@@ -341,7 +347,7 @@ export class TestSuitePanel {
                         }
                     } catch (err: any) {
                         this._messenger.postMessage({
-                            command: 'suiteScriptLoaded',
+                            type: 'suiteScriptLoaded',
                             scriptRef: message.scriptRef,
                             pathKey: message.pathKey,
                             content: '',
@@ -368,6 +374,7 @@ export class TestSuitePanel {
                                 id: blockData.id || path.basename(blockRef, '.block.json'),
                                 name: blockData.name || path.basename(blockRef, '.block.json'),
                                 nodes: blockData.nodes || [],
+                                scripts: suite.scripts,
                                 config: suite.config,
                                 isTemporary: true,
                                 createdAt: Date.now(),
@@ -458,17 +465,18 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
             || getSuiteDir(this._configService.getSuitesPath(), suite);
         this._suiteStore.setSuiteDir(suiteDir);
         this._readyHandler.setPendingSuite(suite);
-        this._panel.title = `Test Suite: ${suite.name}`;
+        this._panel.title = TestSuitePanel.panelTitle(suite);
         
         // Resolve requests with full data (same as ReadyHandler does)
         const requests = this._suiteStore.getResolvedRequests();
         
         const externalRefs = listExternalRefs(suiteDir);
+        const displaySuite = buildDisplaySuite(suite, this._configService.getSuitesPath());
 
         // Send to webview for display with resolved requests
         this._messenger.postMessage({
             type: 'setSuite',
-            suite,
+            suite: displaySuite,
             requests,
             globalsTypes: this.loadGlobalsTypes(),
             scripts: externalRefs.scripts,
@@ -620,12 +628,19 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
                         const suite = this._suiteStore.getSuite();
                         if (suite) {
                             if (suite.externalBlockPath) {
-                                fs.mkdirSync(path.dirname(suite.externalBlockPath), { recursive: true });
-                                fs.writeFileSync(suite.externalBlockPath, JSON.stringify({
-                                    id: suite.id,
-                                    name: suite.name,
-                                    nodes: Array.isArray(suite.nodes) ? suite.nodes : [],
-                                }, null, 2), 'utf-8');
+                                const container = getServiceContainer();
+                                const testSuiteService = new TestSuiteService(
+                                    container.collection,
+                                    this._configService
+                                );
+                                const suiteDir = suite.suiteDirOverride
+                                    || path.dirname(path.dirname(suite.externalBlockPath));
+                                testSuiteService.saveBlockFile(
+                                    suite.externalBlockPath,
+                                    suiteDir,
+                                    { id: suite.id, name: suite.name, nodes: suite.nodes },
+                                    suite.scripts
+                                );
                             } else if (suite.isTemporary) {
                                 const container = getServiceContainer();
                                 const collectionService = container.collection;
