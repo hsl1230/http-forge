@@ -937,8 +937,105 @@ export function openNodeEditor(pathKey) {
 
     modal.classList.remove('hidden');
 
-    // Initialize Monaco editor for script nodes
-    if (node.type === 'script') {
+    // Handle block ref action button (New/Open)
+    const blockRefActionBtn = document.getElementById('nef-block-ref-action');
+    if (blockRefActionBtn) {
+        const refInput = document.getElementById('nef-block-ref');
+        const refValue = refInput?.value?.trim() || '';
+        // Determine if file exists (check via state)
+        const existingBlock = (state.externalBlocks || []).includes(refValue);
+        blockRefActionBtn.textContent = existingBlock ? 'Open' : 'New';
+        blockRefActionBtn.onclick = () => {
+            const ref = document.getElementById('nef-block-ref')?.value?.trim();
+            if (!ref) return;
+            if (blockRefActionBtn.textContent === 'New') {
+                // Create new block file
+                vscode.postMessage({ command: 'createSuiteBlock', blockRef: ref });
+                blockRefActionBtn.textContent = 'Open';
+                if (!state.externalBlocks) state.externalBlocks = [];
+                state.externalBlocks.push(ref);
+            } else {
+                // Open existing block
+                vscode.postMessage({ command: 'loadSuiteBlock', blockRef: ref });
+            }
+        };
+    }
+
+    // Toggle script ref field visibility on storage change
+    const scriptStorageSel = document.getElementById('nef-script-storage');
+    if (scriptStorageSel) {
+        scriptStorageSel.addEventListener('change', () => {
+            const refField = document.querySelector('.nef-script-ref-field');
+            const inlineField = document.querySelector('.nef-script-inline-field');
+            if (refField) refField.style.display = scriptStorageSel.value === 'external' ? '' : 'none';
+            if (inlineField) inlineField.style.display = scriptStorageSel.value === 'external' ? 'none' : '';
+
+            if (scriptStorageSel.value === 'external') {
+                // Update button text
+                const btn = document.getElementById('nef-script-ref-action');
+                if (btn) {
+                    const ref = document.getElementById('nef-script-ref')?.value?.trim() || '';
+                    btn.textContent = (state.scripts || {})[ref] ? 'Open' : 'New';
+                }
+            } else {
+                // Switching to inline: load script from external file if scriptRef exists
+                const refInput = document.getElementById('nef-script-ref');
+                const ref = refInput?.value?.trim();
+                if (ref && (state.scripts || {})[ref]) {
+                    // Content already in state.scripts
+                    if (window.__nefScriptEditor) {
+                        window.__nefScriptEditor.setValue(state.scripts[ref]);
+                    }
+                } else if (ref) {
+                    // Load from file
+                    vscode.postMessage({ command: 'loadSuiteScript', scriptRef: ref });
+                }
+            }
+        });
+    }
+
+    // Handle script ref action button (New/Open)
+    const scriptRefActionBtn = document.getElementById('nef-script-ref-action');
+    if (scriptRefActionBtn) {
+        const refInput = document.getElementById('nef-script-ref');
+        const refValue = refInput?.value?.trim() || '';
+        const existingScript = Object.keys(state.scripts || {}).includes(refValue);
+        scriptRefActionBtn.textContent = existingScript ? 'Open' : 'New';
+        scriptRefActionBtn.onclick = () => {
+            const ref = document.getElementById('nef-script-ref')?.value?.trim();
+            if (!ref) return;
+            if (scriptRefActionBtn.textContent === 'New') {
+                vscode.postMessage({ command: 'createSuiteScript', scriptRef: ref });
+                scriptRefActionBtn.textContent = 'Open';
+                if (!state.scripts) state.scripts = {};
+                state.scripts[ref] = '';
+            } else {
+                vscode.postMessage({ command: 'loadSuiteScript', scriptRef: ref });
+            }
+        };
+    }
+
+    // Toggle block ref field visibility on storage change
+    const storageSel = document.getElementById('nef-block-storage');
+    if (storageSel) {
+        storageSel.addEventListener('change', () => {
+            const refField = document.querySelector('.nef-block-ref-field');
+            if (refField) {
+                refField.style.display = storageSel.value === 'external' ? '' : 'none';
+            }
+            // Update button text
+            const btn = document.getElementById('nef-block-ref-action');
+            if (btn && storageSel.value === 'external') {
+                const ref = document.getElementById('nef-block-ref')?.value?.trim() || '';
+                const exists = (state.externalBlocks || []).includes(ref);
+                btn.textContent = exists ? 'Open' : 'New';
+            }
+        });
+    }
+
+    // Initialize Monaco editor for script nodes (only in inline mode)
+    const scriptStorage = document.getElementById('nef-script-storage')?.value || node.storage || 'inline';
+    if (node.type === 'script' && scriptStorage === 'inline') {
         const container = document.getElementById('nef-script-editor');
         if (container && window.MonacoViewer) {
             // Dispose previous editor if exists
@@ -948,6 +1045,7 @@ export function openNodeEditor(pathKey) {
             }
             window.MonacoViewer.whenMonacoReady().then(() => {
                 const src = typeof node.script === 'string' ? node.script : (node.script || []).join('\n');
+                container.style.height = '200px';
                 const editor = window.MonacoViewer.createEditor(container, {
                     value: src,
                     language: 'javascript',
@@ -961,6 +1059,19 @@ export function openNodeEditor(pathKey) {
                     fontSize: 13
                 });
                 window.__nefScriptEditor = editor;
+
+                // Force layout
+                setTimeout(() => editor.layout(), 100);
+
+                // Sync Monaco content to node in real-time
+                editor.onDidChangeModelContent(() => {
+                    if (_editingPathKey) {
+                        const node = _get(_editingPathKey);
+                        if (node && node.type === 'script') {
+                            node.script = editor.getValue();
+                        }
+                    }
+                });
 
                 // Register globals types for IntelliSense
                 if (state.globalsTypes && monaco?.languages?.typescript?.javascriptDefaults) {
@@ -981,6 +1092,13 @@ export function openNodeEditor(pathKey) {
                     console.warn('[FlowEditor] Could not register script completions:', e && e.message);
                 }
 
+                // Register template completion providers
+                try {
+                    registerTemplateCompletionProviders(monaco, editor);
+                } catch (e) {
+                    console.warn('[FlowEditor] Could not register template completions:', e && e.message);
+                }
+
                 // AI completion action (Ctrl+Shift+Space)
                 editor.addAction({
                     id: 'httpforge.aiComplete',
@@ -993,12 +1111,6 @@ export function openNodeEditor(pathKey) {
                         vscode.postMessage({ command: 'aiCompleteScript', scriptType: 'preRequest', content: scriptContent, cursorLine: line });
                     }
                 });
-                // Register template completion providers
-                try {
-                    registerTemplateCompletionProviders(monaco, editor);
-                } catch (e) {
-                    console.warn('[FlowEditor] Could not register template completions:', e && e.message);
-                }
             });
         }
     }
@@ -1068,9 +1180,52 @@ export function saveNodeEditor() {
     switch (_normalizeType(node.type)) {
         case 'script': {
             const monacoEditor = (window.__nefScriptEditor || null);
-            node.script    = monacoEditor ? monacoEditor.getValue() : (g('nef-script')?.value || undefined);
-            node.scriptRef = g('nef-script-ref')?.value.trim() || undefined;
-            node.phase     = g('nef-phase')?.value || 'pre';
+            const storageSel = g('nef-script-storage');
+            if (storageSel) {
+                node.storage = storageSel.value;
+                if (storageSel.value === 'external') {
+                    const refInput = g('nef-script-ref');
+                    node.scriptRef = refInput?.value.trim() || `scripts/${(node.name || 'script').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.js`;
+                    // Save Monaco content to node.script temporarily (will be written to file on save)
+                    node.script = monacoEditor ? monacoEditor.getValue() : undefined;
+                } else {
+                    // Inline: load from file if previously external
+                    if (node.scriptRef && (node.scriptRef.includes('/') || node.scriptRef.endsWith('.js'))) {
+                        // Content should already be in node.script from Monaco or from file
+                        if (!node.script && monacoEditor) {
+                            node.script = monacoEditor.getValue();
+                        }
+                    }
+                    delete node.scriptRef;
+                    node.script = monacoEditor ? monacoEditor.getValue() : (g('nef-script')?.value || undefined);
+                }
+            } else {
+                node.script = monacoEditor ? monacoEditor.getValue() : (g('nef-script')?.value || undefined);
+                node.scriptRef = g('nef-script-ref')?.value.trim() || undefined;
+            }
+            node.phase = g('nef-phase')?.value || 'pre';
+            break;
+        }
+        case 'block': {
+            const storageSel = g('nef-block-storage');
+            if (storageSel) {
+                const wasExternal = node.storage === 'external';
+                node.storage = storageSel.value;
+                if (storageSel.value === 'external') {
+                    const refInput = g('nef-block-ref');
+                    node.blockRef = refInput?.value.trim() || `blocks/${(node.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.block.json`;
+                } else {
+                    // Switching to inline: ensure nodes are loaded from file
+                    if (wasExternal && (!node.nodes || node.nodes.length === 0) && node.blockRef) {
+                        // Try to get loaded nodes from the last loadSuiteBlock response
+                        if (window.__nefBlockNodes && window.__nefBlockNodes.length > 0) {
+                            node.nodes = window.__nefBlockNodes;
+                            window.__nefBlockNodes = null;
+                        }
+                    }
+                    delete node.blockRef;
+                }
+            }
             break;
         }
         case 'if': {
@@ -1123,12 +1278,27 @@ function _buildForm(node) {
     switch (_normalizeType(node.type)) {
         case 'script': {
             const src = typeof node.script === 'string' ? node.script : (node.script || []).join('\n');
+            const storage = node.storage || 'inline';
+            const isExternal = storage === 'external';
             extra = `
                 <div class="nef-field">
-                    <label>Script Ref <span class="nef-hint-text">(key from suite.scripts library)</span></label>
-                    ${inp('nef-script-ref', node.scriptRef, 'e.g. mySetup')}
+                    <label>Storage <span class="nef-hint-text">(inline or external file)</span></label>
+                    <select id="nef-script-storage">
+                        <option value="inline" ${!isExternal ? 'selected' : ''}>Inline</option>
+                        <option value="external" ${isExternal ? 'selected' : ''}>External</option>
+                    </select>
                 </div>
-                <div class="nef-field">
+                <div class="nef-field nef-script-ref-field" ${!isExternal ? 'style="display:none"' : ''}>
+                    <label>Script Ref <span class="nef-hint-text">(file name, e.g. setup or setup.js)</span></label>
+                    <div style="display: flex; gap: 4px;">
+                        <input type="text" id="nef-script-ref" list="nef-script-ref-list" value="${v(node.scriptRef)}" placeholder="e.g. setup" class="nef-input" style="flex: 1;">
+                        <datalist id="nef-script-ref-list">
+                            ${Object.keys(state.scripts || {}).map(k => `<option value="${v(k)}">`).join('')}
+                        </datalist>
+                        <button type="button" id="nef-script-ref-action" class="btn small">New</button>
+                    </div>
+                </div>
+                <div class="nef-field nef-script-inline-field" ${isExternal ? 'style="display:none"' : ''}>
                     <label>Inline Script</label>
                     <div id="nef-script-editor" class="monaco-editor-wrapper" style="height: 200px; border: 1px solid #333; border-radius: 4px;"></div>
                 </div>
@@ -1198,7 +1368,25 @@ function _buildForm(node) {
             break;
         }
         case 'block': {
-            extra = `<p class="nef-info">Group node – add children in the flow tree.</p>`;
+            const storage = node.storage || 'inline';
+            const blockRef = node.blockRef || '';
+            const isExternal = storage === 'external';
+            extra = `
+                <div class="nef-field">
+                    <label>Storage <span class="nef-hint-text">(inline or external file)</span></label>
+                    <select id="nef-block-storage">
+                        <option value="inline" ${!isExternal ? 'selected' : ''}>Inline</option>
+                        <option value="external" ${isExternal ? 'selected' : ''}>External</option>
+                    </select>
+                </div>
+                <div class="nef-field nef-block-ref-field" ${!isExternal ? 'style="display:none"' : ''}>
+                    <label>Block Ref <span class="nef-hint-text">(file path, e.g. blocks/auth-flow.block.json)</span></label>
+                    <div style="display: flex; gap: 4px;">
+                        <input type="text" id="nef-block-ref" value="${v(blockRef)}" placeholder="blocks/my-block.block.json (or just my-block)" class="nef-input" style="flex: 1;">
+                        <button type="button" id="nef-block-ref-action" class="btn small">Open</button>
+                    </div>
+                </div>
+                <p class="nef-info">Group node – add children in the flow tree. When External, children are stored in a separate file.</p>`;
             break;
         }
         case 'request': {

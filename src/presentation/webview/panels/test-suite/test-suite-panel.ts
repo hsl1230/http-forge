@@ -201,6 +201,120 @@ export class TestSuitePanel {
                     return;
                 }
 
+                // Create external block file
+                if (message.command === 'createSuiteBlock') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = path.join(this._configService.getSuitesPath(), suite.id);
+                        const blockRef = message.blockRef || 'blocks/new-block.block.json';
+                        const blockPath = path.join(suiteDir, blockRef);
+                        fs.mkdirSync(path.dirname(blockPath), { recursive: true });
+                        if (!fs.existsSync(blockPath)) {
+                            fs.writeFileSync(blockPath, JSON.stringify({
+                                id: blockRef.replace(/\.block\.json$/, '').split('/').pop(),
+                                name: blockRef.replace(/\.block\.json$/, '').split('/').pop(),
+                                nodes: []
+                            }, null, 2), 'utf-8');
+                        }
+                        if (!(this._suiteStore as any).externalBlocks) {
+                            (this._suiteStore as any).externalBlocks = [];
+                        }
+                        this._messenger.postMessage({ command: 'suiteBlockCreated', blockRef });
+                    } catch (err: any) {
+                        this._messenger.postMessage({ command: 'suiteBlockCreated', blockRef: message.blockRef, error: err?.message });
+                    }
+                    return;
+                }
+
+                // Load external block file
+                if (message.command === 'loadSuiteBlock') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = path.join(this._configService.getSuitesPath(), suite.id);
+                        const blockPath = path.join(suiteDir, message.blockRef || '');
+                        if (fs.existsSync(blockPath)) {
+                            const blockData = JSON.parse(fs.readFileSync(blockPath, 'utf-8'));
+                            this._messenger.postMessage({
+                                command: 'suiteBlockLoaded',
+                                blockRef: message.blockRef,
+                                nodes: blockData.nodes || [],
+                            });
+                        } else {
+                            this._messenger.postMessage({
+                                command: 'suiteBlockLoaded',
+                                blockRef: message.blockRef,
+                                nodes: [],
+                                error: 'Block file not found',
+                            });
+                        }
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            command: 'suiteBlockLoaded',
+                            blockRef: message.blockRef,
+                            nodes: [],
+                            error: err?.message,
+                        });
+                    }
+                    return;
+                }
+
+                // Create external script file
+                if (message.command === 'createSuiteScript') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = path.join(this._configService.getSuitesPath(), suite.id);
+                        const scriptRef = message.scriptRef || 'setup';
+                        const scriptName = scriptRef.replace(/^scripts\//, '').replace(/\.js$/, '') + '.js';
+                        const scriptPath = path.join(suiteDir, 'scripts', scriptName);
+                        fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
+                        if (!fs.existsSync(scriptPath)) {
+                            fs.writeFileSync(scriptPath, '', 'utf-8');
+                        }
+                        this._messenger.postMessage({ command: 'suiteScriptCreated', scriptRef: scriptName });
+                    } catch (err: any) {
+                        this._messenger.postMessage({ command: 'suiteScriptCreated', scriptRef: message.scriptRef, error: err?.message });
+                    }
+                    return;
+                }
+
+                // Load external script file
+                if (message.command === 'loadSuiteScript') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = path.join(this._configService.getSuitesPath(), suite.id);
+                        const scriptRef = message.scriptRef || '';
+                        const scriptName = scriptRef.replace(/^scripts\//, '').replace(/\.js$/, '') + '.js';
+                        const scriptPath = path.join(suiteDir, 'scripts', scriptName);
+                        if (fs.existsSync(scriptPath)) {
+                            const scriptContent = fs.readFileSync(scriptPath, 'utf-8');
+                            this._messenger.postMessage({
+                                command: 'suiteScriptLoaded',
+                                scriptRef: scriptName,
+                                content: scriptContent,
+                            });
+                        } else {
+                            this._messenger.postMessage({
+                                command: 'suiteScriptLoaded',
+                                scriptRef: scriptName,
+                                content: '',
+                                error: 'Script file not found',
+                            });
+                        }
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            command: 'suiteScriptLoaded',
+                            scriptRef: message.scriptRef,
+                            content: '',
+                            error: err?.message,
+                        });
+                    }
+                    return;
+                }
+
                 // AI inline completion for script editors
                 if (message.command === 'aiCompleteScript') {
                     try {

@@ -358,6 +358,7 @@ function handleMessage(event) {
         case 'setSuite':
             setSuite(message.suite, message.requests);
             state.globalsTypes = message.globalsTypes || '';
+            state.scripts = message.suite?.scripts || {};
             applyIncomingFlowNodes(message.suite?.nodes || []);
             break;
         case 'setEnvironments':
@@ -421,6 +422,50 @@ function handleMessage(event) {
                         text: msg.completion,
                     }]);
                 }
+            }
+            break;
+        case 'suiteScriptCreated':
+            if (!msg.error) {
+                if (!state.scripts) state.scripts = {};
+                state.scripts[msg.scriptRef] = '';
+                // Update button text
+                const btn = document.getElementById('nef-script-ref-action');
+                if (btn) btn.textContent = 'Open';
+                // Update datalist
+                const datalist = document.getElementById('nef-script-ref-list');
+                if (datalist && !datalist.querySelector(`option[value="${msg.scriptRef}"]`)) {
+                    const opt = document.createElement('option');
+                    opt.value = msg.scriptRef;
+                    datalist.appendChild(opt);
+                }
+            }
+            break;
+        case 'suiteScriptLoaded':
+            if (!msg.error && msg.content !== undefined) {
+                // If Monaco editor exists, set its value
+                if (window.__nefScriptEditor) {
+                    window.__nefScriptEditor.setValue(msg.content);
+                }
+                // Store in state
+                if (!state.scripts) state.scripts = {};
+                state.scripts[msg.scriptRef] = msg.content;
+            }
+            break;
+        case 'suiteBlockCreated':
+            if (!msg.error) {
+                if (!state.externalBlocks) state.externalBlocks = [];
+                if (!state.externalBlocks.includes(msg.blockRef)) {
+                    state.externalBlocks.push(msg.blockRef);
+                }
+                // Update button text
+                const btn = document.getElementById('nef-block-ref-action');
+                if (btn) btn.textContent = 'Open';
+            }
+            break;
+        case 'suiteBlockLoaded':
+            if (!msg.error && msg.nodes) {
+                // Store loaded nodes for the current block editor
+                window.__nefBlockNodes = msg.nodes;
             }
             break;
     }
