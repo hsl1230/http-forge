@@ -146,17 +146,16 @@ export class EditRequestHandler implements IMessageHandler {
     /**
      * Open the original collection request (without suite context)
      */
-    private async handleOpenOriginalRequest(message: { slug?: string; request?: any }): Promise<void> {
+    private async handleOpenOriginalRequest(message: { slug?: string; request?: any; collectionId?: string; collectionName?: string; requestId?: string; name?: string }): Promise<void> {
         const suite = this.suiteStore.getSuite();
         if (!suite) return;
 
-        // The request node may be nested inside a block; prefer the payload
-        // sent by the webview, then fall back to a recursive search.
+        // Resolve the suite request node (top-level or nested in a block).
         let sr = message.request || null;
         if (!sr) {
             const findNode = (nodes: any[]): any => {
                 for (const n of nodes || []) {
-                    if (n?.type === 'request' && n?.request && (!message.slug || n.request.slug === message.slug)) {
+                    if (n?.type === 'request' && n?.request && (!message.slug || n.request.slug === message.slug || n.request.requestId === message.slug)) {
                         return n.request;
                     }
                     const nested = findNode(n?.nodes || n?.then || n?.else || n?.default || []);
@@ -178,31 +177,42 @@ export class EditRequestHandler implements IMessageHandler {
             };
             sr = findNode(suite.nodes || []);
         }
-        if (!sr) return;
+
+        // Fall back to a collection lookup when the node isn't in memory (e.g.
+        // a request inside an external block that was never expanded).
+        let collectionId = sr?.collectionId || message.collectionId;
+        if (!collectionId && message.collectionName) {
+            const collection = getServiceContainer().collection.getCollectionByName?.(message.collectionName);
+            if (collection) collectionId = collection.id;
+        }
+        const requestId = sr?.requestId || message.requestId;
+        const name = sr?.name || message.name;
+        const collectionName = sr?.collectionName || message.collectionName;
+
+        if (!collectionId || !requestId) return;
 
         // Hydrate the request from the collection, falling back to the suite
         // snapshot when the collection is light-loaded.
-        let request: any = null;
+        let request: any = sr || { collectionId, collectionName, requestId, name };
         try {
-            const collection = getServiceContainer().collection.getCollection(sr.collectionId)
-                || getServiceContainer().collection.getCollectionById(sr.collectionId);
+            const collection = getServiceContainer().collection.getCollection(collectionId)
+                || getServiceContainer().collection.getCollectionById(collectionId);
             if (collection) {
-                request = this.findInItems(collection.items || [], sr.requestId)
-                    || this.findInItemsByName(collection.items || [], sr.name);
+                const found = this.findInItems(collection.items || [], requestId)
+                    || this.findInItemsByName(collection.items || [], name || '');
+                if (found) request = { ...request, ...found };
             }
-            if (!request) {
-                const detail = getServiceContainer().collection.getRequestDetail?.(sr.collectionId, sr.requestId);
-                if (detail) request = detail;
+            if (!request?.method) {
+                const detail = getServiceContainer().collection.getRequestDetail?.(collectionId, requestId);
+                if (detail) request = { ...request, ...detail };
             }
         } catch { /* fall through to snapshot */ }
 
-        if (!request) request = sr;
-
         const context: RequestContext = {
-            title: request.name || sr.name || 'HTTP Request',
-            collectionId: sr.collectionId,
-            requestId: sr.requestId,
-            collectionName: sr.collectionName,
+            title: (request.name || name || 'HTTP Request'),
+            collectionId,
+            requestId,
+            collectionName,
             request: ensureRequestDefaults(request),
             readonly: false
         };

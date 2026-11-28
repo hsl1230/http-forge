@@ -911,9 +911,9 @@ export function createResultItemElement(compactResult, index, preExpanded) {
             document.querySelectorAll('.result-menu-dropdown.open').forEach(m => m.classList.remove('open'));
             if (!s || !action) return;
             if (action === 'edit') {
-                vscode.postMessage({ command: 'editSuiteRequest', slug: s });
+                vscode.postMessage({ command: 'editSuiteRequest', slug: s, collectionId: suiteReq?.collectionId, collectionName: result.collectionName, requestId: result.requestId, name: result.name });
             } else if (action === 'open-original') {
-                vscode.postMessage({ command: 'openOriginalRequest', slug: s });
+                vscode.postMessage({ command: 'openOriginalRequest', slug: s, collectionId: suiteReq?.collectionId, collectionName: result.collectionName, requestId: result.requestId, name: result.name });
             }
         });
     });
