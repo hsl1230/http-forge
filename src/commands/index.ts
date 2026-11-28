@@ -21,6 +21,7 @@ import { registerOpenApiCommands } from './openApiCommands';
 import { registerQaCommands } from './qaCommands';
 import { registerRequestCommands } from './requestCommands';
 import { registerTestSuiteCommands } from './testSuiteCommands';
+import { registerSuiteDriftCommands } from './suiteDriftCommands';
 import type { CommandContext } from './command-context';
 
 /**
@@ -31,6 +32,7 @@ export function registerAllCommands(ctx: CommandContext): void {
   registerRequestCommands(ctx);
   registerEnvironmentCommands(ctx);
   registerTestSuiteCommands(ctx);
+  registerSuiteDriftCommands(ctx);
   registerConsoleCommands(ctx);
   registerOpenApiCommands(ctx);
   registerHarCommands(ctx);

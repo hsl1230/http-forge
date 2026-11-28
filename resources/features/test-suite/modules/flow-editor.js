@@ -343,9 +343,13 @@ function _bindEvents(container) {
             }
 
             if (action === 'open-original') {
-                const slug = _getRequestSlug(_get(path));
-                if (slug) {
-                    vscode.postMessage({ command: 'openOriginalRequest', slug });
+                const clicked = _get(path);
+                if (clicked?.request) {
+                    vscode.postMessage({
+                        command: 'openOriginalRequest',
+                        slug: _getRequestSlug(clicked),
+                        request: clicked.request
+                    });
                 }
                 return;
             }
@@ -1071,8 +1075,8 @@ export function openNodeEditor(pathKey) {
         const openBtn = document.getElementById('nef-open-suite-request-editor');
         openBtn?.addEventListener('click', () => {
             const slug = _getRequestSlug(node);
-            if (slug) {
-                vscode.postMessage({ command: 'editSuiteRequest', slug });
+            if (node.request) {
+                vscode.postMessage({ command: 'editSuiteRequest', slug, request: node.request });
             }
         });
     }

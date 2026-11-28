@@ -594,6 +594,18 @@
       {
         "command": "httpForge.runAllTestSuites",
         "title": "Run All Test Suites"
+      },
+      {
+        "command": "httpForge.checkSuiteDrift",
+        "title": "HTTP Forge: Check Suite Drift"
+      },
+      {
+        "command": "httpForge.proposeSuiteUpdates",
+        "title": "HTTP Forge: Propose Suite Updates"
+      },
+      {
+        "command": "httpForge.healSuiteAssertions",
+        "title": "HTTP Forge: Heal Suite Assertions"
       }
     ],
     "menus": {

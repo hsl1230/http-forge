@@ -46,77 +46,74 @@ export class EditRequestHandler implements IMessageHandler {
      * Open a suite request in the Request Tester panel for editing
      */
     private async handleEditRequest(
-        message: { slug: string },
+        message: { slug?: string; request?: any },
         messenger: IWebviewMessenger
     ): Promise<void> {
         const suite = this.suiteStore.getSuite();
         if (!suite) return;
 
-        const node = suite.nodes?.find((n: any) => n?.type === 'request' && n?.request?.slug === message.slug) as any;
-        const sr = node?.request;
-        if (!sr) return;
-
-        const entry = this.suiteStore.getRequestBySlug(message.slug);
-        if (!entry) {
-            // Fallback: try to find by requestId in suite nodes
-            const node = suite.nodes?.find((n: any) => n?.type === 'request' && (n?.request?.slug === message.slug || n?.request?.requestId === message.slug)) as any;
-            if (!node?.request) return;
-            const sr = node.request;
-
-            // Try to hydrate the full request from the collection
-            let fullRequest = sr;
-            try {
-                const collection = getServiceContainer().collection.getCollection(sr.collectionId)
-                    || getServiceContainer().collection.getCollectionById(sr.collectionId);
-                if (collection) {
-                    const found = this.findInItems(collection.items || [], sr.requestId)
-                        || this.findInItemsByName(collection.items || [], sr.name);
-                    if (found) {
-                        fullRequest = { ...sr, ...found };
+        // Resolve the suite request node (top-level or nested in a block).
+        let sr = message.request || null;
+        if (!sr) {
+            const findNode = (nodes: any[]): any => {
+                for (const n of nodes || []) {
+                    if (n?.type === 'request' && n?.request && (!message.slug || n.request.slug === message.slug || n.request.requestId === message.slug)) {
+                        return n.request;
+                    }
+                    const nested = findNode(n?.nodes || n?.then || n?.else || n?.default || []);
+                    if (nested) return nested;
+                    if (Array.isArray(n?.elseif)) {
+                        for (const b of n.elseif) {
+                            const found = findNode(b?.nodes || []);
+                            if (found) return found;
+                        }
+                    }
+                    if (Array.isArray(n?.cases)) {
+                        for (const c of n.cases) {
+                            const found = findNode(c?.nodes || []);
+                            if (found) return found;
+                        }
                     }
                 }
-            } catch { /* fall through to sr */ }
-
-            const context: RequestContext = {
-                title: `[${suite.name}] ${sr.name}`,
-                collectionId: sr.collectionId,
-                requestId: sr.requestId,
-                collectionName: sr.collectionName,
-                request: ensureRequestDefaults(fullRequest),
-                allowSave: true,
-                suiteId: suite.id,
-                suiteRequestKey: sr.slug || sr.requestId,
-                disableSchemas: true,
-                disableHistory: true
+                return null;
             };
-            registerSuiteContext(suite.id, {
-                suiteStore: this.suiteStore,
-                testSuiteService: this.testSuiteService
-            });
-            const panelManager = RequestTesterPanelManager.getInstance();
-            await panelManager.show(context, true);
-            return;
+            sr = findNode(suite.nodes || []);
         }
+        if (!sr) return;
 
+        // Hydrate the request from the collection when available.
+        let fullRequest = sr;
+        try {
+            const collection = getServiceContainer().collection.getCollection(sr.collectionId)
+                || getServiceContainer().collection.getCollectionById(sr.collectionId);
+            if (collection) {
+                const found = this.findInItems(collection.items || [], sr.requestId)
+                    || this.findInItemsByName(collection.items || [], sr.name);
+                if (found) fullRequest = { ...sr, ...found };
+            } else {
+                const detail = getServiceContainer().collection.getRequestDetail?.(sr.collectionId, sr.requestId);
+                if (detail) fullRequest = { ...sr, ...detail };
+            }
+        } catch { /* fall through to snapshot */ }
+
+        const entry = message.slug ? this.suiteStore.getRequestBySlug(message.slug) : null;
         const context: RequestContext = {
-            title: `[${suite.name}] ${entry.request.name}`,
+            title: `[${suite.name}] ${fullRequest.name || sr.name}`,
             collectionId: sr.collectionId,
             requestId: sr.requestId,
             collectionName: sr.collectionName,
-            request: entry.request,
+            request: ensureRequestDefaults(fullRequest),
             allowSave: true,
             suiteId: suite.id,
-            suiteRequestKey: sr.slug,
+            suiteRequestKey: sr.slug || sr.requestId,
             disableSchemas: true,
             disableHistory: true
         };
 
-        // Register suite context so SaveRequestHandler can access it
         registerSuiteContext(suite.id, {
             suiteStore: this.suiteStore,
             testSuiteService: this.testSuiteService
         });
-
         const panelManager = RequestTesterPanelManager.getInstance();
         await panelManager.show(context, true);
     }
@@ -149,29 +146,63 @@ export class EditRequestHandler implements IMessageHandler {
     /**
      * Open the original collection request (without suite context)
      */
-    private async handleOpenOriginalRequest(message: { slug: string }): Promise<void> {
+    private async handleOpenOriginalRequest(message: { slug?: string; request?: any }): Promise<void> {
         const suite = this.suiteStore.getSuite();
         if (!suite) return;
 
-        const node = suite.nodes?.find((n: any) => n?.type === 'request' && n?.request?.slug === message.slug) as any;
-        const sr = node?.request;
+        // The request node may be nested inside a block; prefer the payload
+        // sent by the webview, then fall back to a recursive search.
+        let sr = message.request || null;
+        if (!sr) {
+            const findNode = (nodes: any[]): any => {
+                for (const n of nodes || []) {
+                    if (n?.type === 'request' && n?.request && (!message.slug || n.request.slug === message.slug)) {
+                        return n.request;
+                    }
+                    const nested = findNode(n?.nodes || n?.then || n?.else || n?.default || []);
+                    if (nested) return nested;
+                    if (Array.isArray(n?.elseif)) {
+                        for (const b of n.elseif) {
+                            const found = findNode(b?.nodes || []);
+                            if (found) return found;
+                        }
+                    }
+                    if (Array.isArray(n?.cases)) {
+                        for (const c of n.cases) {
+                            const found = findNode(c?.nodes || []);
+                            if (found) return found;
+                        }
+                    }
+                }
+                return null;
+            };
+            sr = findNode(suite.nodes || []);
+        }
         if (!sr) return;
 
-        const collection = getServiceContainer().collection.getCollection(sr.collectionId)
-            || getServiceContainer().collection.getCollectionById(sr.collectionId);
-        if (!collection) return;
+        // Hydrate the request from the collection, falling back to the suite
+        // snapshot when the collection is light-loaded.
+        let request: any = null;
+        try {
+            const collection = getServiceContainer().collection.getCollection(sr.collectionId)
+                || getServiceContainer().collection.getCollectionById(sr.collectionId);
+            if (collection) {
+                request = this.findInItems(collection.items || [], sr.requestId)
+                    || this.findInItemsByName(collection.items || [], sr.name);
+            }
+            if (!request) {
+                const detail = getServiceContainer().collection.getRequestDetail?.(sr.collectionId, sr.requestId);
+                if (detail) request = detail;
+            }
+        } catch { /* fall through to snapshot */ }
 
-        let request = this.findInItems(collection.items || [], sr.requestId);
-        if (!request) {
-            // Fallback: search by name
-            request = this.findInItemsByName(collection.items || [], sr.name);
-        }
-        if (!request) return;
+        if (!request) request = sr;
 
         const context: RequestContext = {
-            title: request.name || 'HTTP Request',
+            title: request.name || sr.name || 'HTTP Request',
             collectionId: sr.collectionId,
             requestId: sr.requestId,
+            collectionName: sr.collectionName,
             request: ensureRequestDefaults(request),
             readonly: false
         };
