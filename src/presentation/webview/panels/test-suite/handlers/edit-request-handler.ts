@@ -46,7 +46,7 @@ export class EditRequestHandler implements IMessageHandler {
      * Open a suite request in the Request Tester panel for editing
      */
     private async handleEditRequest(
-        message: { slug?: string; request?: any },
+        message: { slug?: string; request?: any; collectionId?: string; collectionName?: string; requestId?: string; name?: string },
         messenger: IWebviewMessenger
     ): Promise<void> {
         const suite = this.suiteStore.getSuite();
@@ -79,7 +79,23 @@ export class EditRequestHandler implements IMessageHandler {
             };
             sr = findNode(suite.nodes || []);
         }
-        if (!sr) return;
+        // Fall back to metadata carried by the webview (e.g. a result row
+        // whose request node is inside an external block that was never loaded).
+        if (!sr) {
+            const collectionId = message.collectionId;
+            const requestId = message.requestId;
+            const collectionName = message.collectionName;
+            const name = message.name;
+            if (!collectionId && !collectionName) return;
+            if (!requestId) return;
+            let resolvedCollectionId = collectionId;
+            if (!resolvedCollectionId && collectionName) {
+                const collection = getServiceContainer().collection.getCollectionByName(collectionName);
+                if (collection) resolvedCollectionId = collection.id;
+            }
+            if (!resolvedCollectionId) return;
+            sr = { collectionId: resolvedCollectionId, collectionName, requestId, name };
+        }
 
         // Hydrate the request from the collection when available.
         let fullRequest = sr;
@@ -88,9 +104,10 @@ export class EditRequestHandler implements IMessageHandler {
                 || getServiceContainer().collection.getCollectionById(sr.collectionId);
             if (collection) {
                 const found = this.findInItems(collection.items || [], sr.requestId)
-                    || this.findInItemsByName(collection.items || [], sr.name);
+                    || this.findInItemsByName(collection.items || [], sr.name || '');
                 if (found) fullRequest = { ...sr, ...found };
-            } else {
+            }
+            if (!fullRequest?.method) {
                 const detail = getServiceContainer().collection.getRequestDetail?.(sr.collectionId, sr.requestId);
                 if (detail) fullRequest = { ...sr, ...detail };
             }
@@ -98,7 +115,7 @@ export class EditRequestHandler implements IMessageHandler {
 
         const entry = message.slug ? this.suiteStore.getRequestBySlug(message.slug) : null;
         const context: RequestContext = {
-            title: `[${suite.name}] ${fullRequest.name || sr.name}`,
+            title: `[${suite.name}] ${fullRequest.name || sr.name || message.name}`,
             collectionId: sr.collectionId,
             requestId: sr.requestId,
             collectionName: sr.collectionName,
