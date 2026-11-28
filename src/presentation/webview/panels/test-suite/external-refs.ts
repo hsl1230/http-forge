@@ -15,17 +15,24 @@ export interface ExternalRefs {
     blocks: string[];
 }
 
+/** Drop `.`/`..` segments so a ref can never escape its `scripts/`/`blocks/` root. */
+function sanitizeRefSegments(name: string): string {
+    return name.split('/').filter(part => part && part !== '.' && part !== '..').join('/');
+}
+
 /** Normalize a block ref to `blocks/{name}.block.json`. */
 export function normalizeBlockRef(ref: string): string {
     const raw = String(ref || '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
     const name = raw.startsWith('blocks/') ? raw.slice('blocks/'.length) : raw;
-    return `blocks/${name.replace(/\.block\.json$/, '')}.block.json`;
+    return `blocks/${sanitizeRefSegments(name.replace(/\.block\.json$/, ''))}.block.json`;
 }
 
 /** Normalize a script ref to a `scripts/{name}.js` file name. */
 export function normalizeScriptName(ref: string): string {
-    const name = String(ref || '').trim().replace(/\\/g, '/').replace(/^\.\//, '')
-        .replace(/^scripts\//, '').replace(/\.js$/, '');
+    const name = sanitizeRefSegments(
+        String(ref || '').trim().replace(/\\/g, '/').replace(/^\.\//, '')
+            .replace(/^scripts\//, '').replace(/\.js$/, '')
+    );
     return name ? `${name}.js` : '';
 }
 

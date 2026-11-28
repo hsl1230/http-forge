@@ -93,27 +93,39 @@ export class EditRequestHandler implements IMessageHandler {
                 const collection = getServiceContainer().collection.getCollectionByName(collectionName);
                 if (collection) resolvedCollectionId = collection.id;
             }
+            if (!resolvedCollectionId && requestId) {
+                for (const collection of getServiceContainer().collection.getAllCollections()) {
+                    let found = this.findInItems(collection.items || [], requestId)
+                        || this.findInItemsByName(collection.items || [], name || '');
+                    if (!found) {
+                        const detail = getServiceContainer().collection.getRequestDetail?.(collection.id, requestId);
+                        if (detail) found = detail;
+                    }
+                    if (found) { resolvedCollectionId = collection.id; break; }
+                }
+            }
             if (!resolvedCollectionId) return;
             sr = { collectionId: resolvedCollectionId, collectionName, requestId, name };
         }
 
-        // Hydrate the request from the collection when available.
-        let fullRequest = sr;
-        try {
-            const collection = getServiceContainer().collection.getCollection(sr.collectionId)
-                || getServiceContainer().collection.getCollectionById(sr.collectionId);
-            if (collection) {
-                const found = this.findInItems(collection.items || [], sr.requestId)
-                    || this.findInItemsByName(collection.items || [], sr.name || '');
-                if (found) fullRequest = { ...sr, ...found };
-            }
-            if (!fullRequest?.method) {
-                const detail = getServiceContainer().collection.getRequestDetail?.(sr.collectionId, sr.requestId);
-                if (detail) fullRequest = { ...sr, ...detail };
-            }
-        } catch { /* fall through to snapshot */ }
-
+        // Prefer the suite's embedded request copy (the customized version) when
+        // present; fall back to hydrating from the collection.
         const entry = message.slug ? this.suiteStore.getRequestBySlug(message.slug) : null;
+        let fullRequest = entry?.request ? { ...entry.request } : sr;
+        if (!entry?.request) {
+            try {
+                const collection = getServiceContainer().collection.getCollection(sr.collectionId)
+                    || getServiceContainer().collection.getCollectionById(sr.collectionId);
+                if (collection) {
+                    const found = this.findInItems(collection.items || [], sr.requestId)
+                        || this.findInItemsByName(collection.items || [], sr.name || '');
+                    if (found) fullRequest = { ...sr, ...found };
+                }
+                const detail = getServiceContainer().collection.getRequestDetail?.(sr.collectionId, sr.requestId);
+                if (detail) fullRequest = { ...fullRequest, ...detail };
+            } catch { /* fall through to snapshot */ }
+        }
+
         const context: RequestContext = {
             title: `[${suite.name}] ${fullRequest.name || sr.name || message.name}`,
             collectionId: sr.collectionId,
@@ -166,6 +178,7 @@ export class EditRequestHandler implements IMessageHandler {
     private async handleOpenOriginalRequest(message: { slug?: string; request?: any; collectionId?: string; collectionName?: string; requestId?: string; name?: string }): Promise<void> {
         const suite = this.suiteStore.getSuite();
         if (!suite) return;
+        try {
 
         // Resolve the suite request node (top-level or nested in a block).
         let sr = message.request || null;
@@ -203,13 +216,31 @@ export class EditRequestHandler implements IMessageHandler {
             if (collection) collectionId = collection.id;
         }
         const requestId = sr?.requestId || message.requestId;
-        const name = sr?.name || message.name;
+        let name = sr?.name || message.name;
         const collectionName = sr?.collectionName || message.collectionName;
+
+        // Last resort: search every collection for the request id/name.
+        if (!collectionId && requestId) {
+            for (const collection of getServiceContainer().collection.getAllCollections()) {
+                let found = this.findInItems(collection.items || [], requestId)
+                    || this.findInItemsByName(collection.items || [], name || '');
+                if (!found) {
+                    const detail = getServiceContainer().collection.getRequestDetail?.(collection.id, requestId);
+                    if (detail) found = detail;
+                }
+                if (found) {
+                    collectionId = collection.id;
+                    if (!name) name = found.name;
+                    break;
+                }
+            }
+        }
 
         if (!collectionId || !requestId) return;
 
-        // Hydrate the request from the collection, falling back to the suite
-        // snapshot when the collection is light-loaded.
+        // Hydrate the request from the collection. Prefer a fully-loaded item,
+        // then fall back to getRequestDetail (which hydrates light-loaded
+        // collections), and finally to the suite snapshot.
         let request: any = sr || { collectionId, collectionName, requestId, name };
         try {
             const collection = getServiceContainer().collection.getCollection(collectionId)
@@ -219,10 +250,8 @@ export class EditRequestHandler implements IMessageHandler {
                     || this.findInItemsByName(collection.items || [], name || '');
                 if (found) request = { ...request, ...found };
             }
-            if (!request?.method) {
-                const detail = getServiceContainer().collection.getRequestDetail?.(collectionId, requestId);
-                if (detail) request = { ...request, ...detail };
-            }
+            const detail = getServiceContainer().collection.getRequestDetail?.(collectionId, requestId);
+            if (detail) request = { ...request, ...detail };
         } catch { /* fall through to snapshot */ }
 
         const context: RequestContext = {
@@ -234,7 +263,16 @@ export class EditRequestHandler implements IMessageHandler {
             readonly: false
         };
 
-        await vscode.commands.executeCommand(COMMAND_IDS.openRequest, context);
+        try {
+            await vscode.commands.executeCommand(COMMAND_IDS.openRequest, context);
+        } catch (error: any) {
+            console.error('[EditRequestHandler] openRequest failed:', error?.message || error);
+            vscode.window.showErrorMessage(`Could not open request: ${error?.message || error}`);
+        }
+        } catch (error: any) {
+            console.error('[EditRequestHandler] handleOpenOriginalRequest failed:', error?.message || error);
+            vscode.window.showErrorMessage(`Could not open request: ${error?.message || error}`);
+        }
     }
 
     private findInItemsByName(items: any[], name: string): any | undefined {

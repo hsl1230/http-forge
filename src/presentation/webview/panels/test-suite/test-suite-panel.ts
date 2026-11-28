@@ -35,6 +35,7 @@ export class TestSuitePanel {
     private readonly _extensionUri: vscode.Uri;
     private readonly _messenger: WebviewMessenger;
     private readonly _suiteStore: ITestSuiteStore;
+    private readonly _testSuiteService: TestSuiteService;
     private readonly _router: WebviewMessageRouter;
     private readonly _readyHandler: ReadyHandler;
     private readonly _envConfigService: any;
@@ -80,6 +81,19 @@ export class TestSuitePanel {
             type: 'refreshExternalBlocks',
             blockRefs: Array.from(blockRefs)
         });
+    }
+
+    /**
+     * Resolve the owning suite directory from a block file path. Block files may
+     * be nested (`blocks/sub/x.block.json`), so strip at the `blocks` segment
+     * rather than naive double-dirname.
+     */
+    private suiteDirForBlock(blockPath: string): string {
+        const parts = blockPath.split(/[\\/]/);
+        const blocksIndex = parts.lastIndexOf('blocks');
+        return blocksIndex > 0
+            ? parts.slice(0, blocksIndex).join(path.sep)
+            : path.dirname(path.dirname(blockPath));
     }
 
     /**
@@ -169,6 +183,7 @@ export class TestSuitePanel {
             const container = getServiceContainer();
             const collectionService = container.collection;
             this._suiteStore = new TestSuiteStore(collectionService);
+            this._testSuiteService = testSuiteService;
         
         // Create and configure message router
         this._router = new WebviewMessageRouter();
@@ -428,9 +443,8 @@ export class TestSuitePanel {
                                 suiteDirOverride: suiteDir,
                                 externalBlockPath: blockPath,
                             };
-                            const container = getServiceContainer();
-                            const testSuiteService = new TestSuiteService(container.collection, this._configService);
-                            TestSuitePanel.createOrShow(this._extensionUri, blockSuite, testSuiteService, { forceNew: true });
+                            // Reuse this panel's service so no extra fs.watch is created.
+                            TestSuitePanel.createOrShow(this._extensionUri, blockSuite, this._testSuiteService, { forceNew: true });
                         }
                     } catch (err: any) {
                         console.error('[TestSuitePanel] Failed to open block:', err);
@@ -696,14 +710,9 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
                         const suite = this._suiteStore.getSuite();
                         if (suite) {
                             if (suite.externalBlockPath) {
-                                const container = getServiceContainer();
-                                const testSuiteService = new TestSuiteService(
-                                    container.collection,
-                                    this._configService
-                                );
                                 const suiteDir = suite.suiteDirOverride
-                                    || path.dirname(path.dirname(suite.externalBlockPath));
-                                testSuiteService.saveBlockFile(
+                                    || this.suiteDirForBlock(suite.externalBlockPath);
+                                this._testSuiteService.saveBlockFile(
                                     suite.externalBlockPath,
                                     suiteDir,
                                     { id: suite.id, name: suite.name, nodes: suite.nodes },
@@ -711,21 +720,9 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
                                 );
                                 TestSuitePanel.notifyExternalContentChanged([suite.externalBlockPath]);
                             } else if (suite.isTemporary) {
-                                const container = getServiceContainer();
-                                const collectionService = container.collection;
-                                const testSuiteService = new TestSuiteService(
-                                    collectionService,
-                                    this._configService
-                                );
-                                await testSuiteService.saveTempSuite(suite, suite.name);
+                                await this._testSuiteService.saveTempSuite(suite, suite.name);
                             } else {
-                                const container = getServiceContainer();
-                                const collectionService = container.collection;
-                                const testSuiteService = new TestSuiteService(
-                                    collectionService,
-                                    this._configService
-                                );
-                                await testSuiteService.updateSuite(suite);
+                                await this._testSuiteService.updateSuite(suite);
                             }
                             vscode.window.showInformationMessage(`Test Suite "${suite.name}" saved`);
                             vscode.commands.executeCommand('httpForge.refreshTestSuites');

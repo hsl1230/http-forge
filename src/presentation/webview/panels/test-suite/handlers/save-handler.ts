@@ -31,6 +31,18 @@ function normalizeIncomingSuite(existing: any, incoming: any): any {
 }
 
 /**
+ * Resolve the owning suite directory from a block file path. Block files may be
+ * nested (`blocks/sub/x.block.json`), so strip at the `blocks` segment.
+ */
+function suiteDirForBlockPath(blockPath: string): string {
+    const parts = blockPath.split(/[\\/]/);
+    const blocksIndex = parts.lastIndexOf('blocks');
+    return blocksIndex > 0
+        ? parts.slice(0, blocksIndex).join(path.sep)
+        : path.dirname(path.dirname(blockPath));
+}
+
+/**
  * Handler for save operations
  */
 export class SaveHandler implements IMessageHandler {
@@ -105,7 +117,7 @@ export class SaveHandler implements IMessageHandler {
                 // than creating a new suite on disk. Persist nested external
                 // scripts/blocks relative to the parent suite directory first.
                 const suiteDir = suite.suiteDirOverride
-                    || path.dirname(path.dirname(suite.externalBlockPath));
+                    || suiteDirForBlockPath(suite.externalBlockPath);
                 this.testSuiteService.saveBlockFile(
                     suite.externalBlockPath,
                     suiteDir,

@@ -31,7 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saving an external block from its own panel now moves nested inline scripts into `scripts/*.js` and clears them from the block JSON.
 - Saving a suite no longer truncates external block files that were never expanded, and inline ↔ external switches move content correctly.
 - Test suite inline script editors now initialize Monaco, display the existing script, and allow editing.
-- "Open Original" / "Edit request" now work for requests nested inside blocks and for light-loaded collections.
+- "Open Original" / "Edit request" now work for requests nested inside blocks, requests whose result collection name was missing, and light-loaded collections.
+- Result rows now carry the collection name so result-context actions can resolve the source request.
+- Result rows from the non-storage fallback also include the collection name, so Edit/Open Original resolve there too.
+- Suite and external-block panels reuse the injected `TestSuiteService` instead of creating extra file watchers.
+- Editing a suite request now starts from the suite's embedded request copy, preserving customizations instead of overwriting them with the collection version.
+- Editing an external block nested under `blocks/` resolves the correct parent suite directory.
 - Flow runs continue past condition-gated blocks; skipped blocks are logged with the evaluated condition.
 
 ## 1.0.9 - 2026-11-25

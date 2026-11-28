@@ -569,8 +569,8 @@ export class SuiteRunHandler implements IMessageHandler, FlowRunRuntime {
         const requestName = entry.suiteRequest.name || entry.request.name || 'Unknown Request';
         const requestKey = this.buildRequestStatsKey(entry);
         const fallbackGrouping = resolveResultGrouping({
-            collectionName: (entry as any).resolvedCollectionName || entry.suiteRequest.collectionName || '',
-            folderPath: entry.suiteRequest.folderPath || (entry as any).resolvedFolderPath || (entry.request as any)?.folderPath || '',
+            collectionName: entry.resolvedCollectionName || entry.suiteRequest.collectionName || '',
+            folderPath: entry.suiteRequest.folderPath || entry.resolvedFolderPath || '',
             blockLabel: undefined
         });
         const effectiveGroupPath: string = groupPath !== undefined
@@ -580,6 +580,7 @@ export class SuiteRunHandler implements IMessageHandler, FlowRunRuntime {
         const resultWithName = {
             ...result,
             name: requestName,
+            collectionName: entry.resolvedCollectionName || entry.suiteRequest.collectionName || result.collectionName || '',
             groupPath: effectiveGroupPath,
             groupType: effectiveGroupType
         };
@@ -618,6 +619,7 @@ export class SuiteRunHandler implements IMessageHandler, FlowRunRuntime {
             messenger.postMessage({
                 type: 'requestResult',
                 result: {
+                    r: result.requestId,
                     requestId: result.requestId,
                     name: requestName,
                     method: result.executedRequest.method,
@@ -630,6 +632,7 @@ export class SuiteRunHandler implements IMessageHandler, FlowRunRuntime {
                     assertions: result.assertions || [],
                     index: nextCompletedCount - 1,
                     iteration,
+                    cn: resultWithName.collectionName,
                     gp: effectiveGroupPath,
                     gt: effectiveGroupType
                 }
