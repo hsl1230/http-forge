@@ -13,7 +13,7 @@
 > `*.suite.json` files migrate on save. See `docs/user-guide/test-suites.md` and
 > [TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md](TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md)
 > for the current capabilities, and [`README.md`](../../README.md) for the
-> platform overview (extension **1.1.1**).
+> platform overview (extension **1.1.2**).
 
 ## Overview
 
