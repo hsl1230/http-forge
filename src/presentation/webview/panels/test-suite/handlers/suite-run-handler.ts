@@ -168,7 +168,7 @@ export class SuiteRunHandler implements IMessageHandler {
                     iterations: info.iterations,
                 });
                 container.console.info(
-                    `Starting run: ${info.totalRequests} request calls across ${info.iterations} iteration(s)`,
+                    `Starting run: ${info.totalRequests} estimated request calls across ${info.iterations} iteration(s)`,
                     'Test Suite'
                 );
             },
@@ -218,6 +218,18 @@ export class SuiteRunHandler implements IMessageHandler {
             this.statisticsService.complete();
 
             const stats = this.statisticsService.getStatistics();
+            // The pre-run total is an estimate (loops × maxIterations, max
+            // branch). Reconcile the progress bar with the requests that
+            // actually executed so the final display is 100% instead of a
+            // misleading estimate.
+            messenger.postMessage({
+                type: 'runProgress',
+                current: stats.summary.totalRequests,
+                total: Math.max(stats.summary.totalRequests, 1),
+                passed: stats.summary.passed,
+                failed: stats.summary.failed,
+                skipped: stats.summary.skipped,
+            });
             messenger.postMessage({
                 type: 'statisticsUpdate',
                 statistics: this.statisticsService.getSerializableStatistics(),
@@ -254,7 +266,7 @@ export class SuiteRunHandler implements IMessageHandler {
             result.name,
             result.duration,
             result.passed,
-            false,
+            result.response?.statusText === 'Skipped',
             result.error,
         );
 

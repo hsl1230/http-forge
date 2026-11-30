@@ -5,6 +5,23 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.2 - 2026-11-30
+
+### Changed
+- Test Suite runs now execute through the shared core `SuiteExecutor`; the extension-only flow executor was removed.
+- Request-level scripts, `pm.iterationData`, `pm.setNextRequest`, cookies, abort handling, and data-driven iterations now behave identically in VS Code, the CLI, and MCP.
+- Removed node-level `preRequestScript`/`postResponseScript` fields; per-request scripts (including generated assertions) live in the request's own `scripts/`, and suite-level setup/teardown uses `script` nodes.
+- Generated discovery suites write status assertions to the request's own post-response script.
+- Final run progress reconciles to the actually executed request count instead of the pre-run estimate.
+
+### Removed
+- `preRequestScript` / `postResponseScript` properties on suite request nodes. Legacy suites migrate to adjacent `script` nodes on load/save.
+
+### Fixed
+- Suite runs execute embedded request copies and request-level scripts.
+- Run progress, per-request statistics, and the HTML report stay in sync on stopped and failed runs.
+- Skipped requests (`pm.execution.skipRequest()`) are reported as skipped instead of passed.
+
 ## 1.1.1 - 2026-11-28
 
 ### Added
