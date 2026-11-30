@@ -1,4 +1,6 @@
 const esbuild = require('esbuild');
+const fs = require('fs');
+const path = require('path');
 
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
@@ -90,6 +92,18 @@ async function main() {
       requestTesterCtx.dispose(),
       testSuiteCtx.dispose()
     ]);
+
+    // Core templates are read at runtime via `__dirname/templates` after the
+    // core is bundled into out/extension.js. Ship them beside the bundle so
+    // `.http-forge/AGENTS.md` generation and script globals keep working in
+    // packaged installs.
+    const coreTemplates = path.join(__dirname, 'node_modules', '@http-forge', 'core', 'dist', 'templates');
+    const outTemplates = path.join(__dirname, 'out', 'templates');
+    if (fs.existsSync(coreTemplates)) {
+      fs.rmSync(outTemplates, { recursive: true, force: true });
+      fs.cpSync(coreTemplates, outTemplates, { recursive: true });
+    }
+
     console.log('[HTTP Forge] Build complete');
   }
 }

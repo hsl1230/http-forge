@@ -5,6 +5,51 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.1 - 2026-11-28
+
+### Changed
+
+- Upgraded `@http-forge/core` to `^1.1.1`.
+
+### Fixed
+
+- "Open Original" / "Edit request" now work for requests nested inside blocks, requests whose result collection name was missing, and light-loaded collections.
+- Result rows now carry the collection name so result-context actions can resolve the source request.
+- "Edit" on result rows for requests inside unexpanded external blocks now resolves the block file on demand, so the request opens with its suite slug and saves persist.
+- Result rows from the non-storage fallback also include the collection name, so Edit/Open Original resolve there too.
+- Suite and external-block panels reuse the injected `TestSuiteService` instead of creating extra file watchers.
+- Editing a suite request now starts from the suite's embedded request copy, preserving customizations instead of overwriting them with the collection version.
+- Editing an external block nested under `blocks/` resolves the correct parent suite directory.
+
+## 1.1.0 - 2026-11-27
+
+### Added
+
+- **AI Features**: BYOK (Bring Your Own Key) for AI providers, inline autocomplete in script editors (Monaco + VS Code), AI debugging with env/auth diagnosis, AI mock server, AI test coverage report with heatmap, AI collection enhancement (structural suggestions + auto-apply).
+- **Agent Skills**: Default skills (generate-tests, create-collection, diagnose-failure, ci-setup, create-test-suite) shipped with templates. Skills directory convention (`.http-forge/skills/`).
+- **Test Suite folder management**: Create, rename, delete folders; drag-and-drop for suites and folders; multi-select run; run all in folder; composite suites; empty folder persistence.
+- **MCP tools**: `list_skills`, `get_skill`, `suggest_structural_improvements`, `apply_structural_improvements`.
+- **VS Code commands**: `configureAiProvider`, `testAiProvider`, `showCoverageReport`, `newTestSuiteFolder`, `renameTestSuiteFolder`, `deleteTestSuiteFolder`.
+- **Test Suite storage modes**: script and block nodes can be inline or external (`scripts/*.js`, `blocks/*.block.json`). External refs resolve from `setup`, `setup.js`, or `scripts/setup.js`; external blocks load lazily on expand and open in a dedicated Test Suite panel that saves back in place. Inline script nodes use Monaco with IntelliSense.
+
+### Changed
+
+- Upgraded `@http-forge/core` to `^1.1.0`.
+- Monaco IntelliSense enhanced with AI completion (Ctrl+Shift+Space).
+- Test Suites tree view supports `canSelectMany` for multi-select.
+- Saving an external block from its editor panel now refreshes the affected block node in the parent Test Suite or block panel.
+- Inline script editors in Test Suites now suggest environment and global variables for `{{...}}` templates (e.g. typing `{{proper` suggests `propertyName`).
+- AI Agent Guide template updated to v8 with directory-format suite storage and external script/block conventions. Run **HTTP Forge: Refresh AI Agent Guide** to update an existing `.http-forge/AGENTS.md`.
+
+### Fixed
+
+- External block children now render after the lazy-load response; `suiteBlockLoaded`, `suiteScriptLoaded`, and the New/Open responses are applied instead of being dropped.
+- Saving an external block from its own panel now moves nested inline scripts into `scripts/*.js` and clears them from the block JSON.
+- Saving a suite no longer truncates external block files that were never expanded, and inline ↔ external switches move content correctly.
+- Test suite inline script editors now initialize Monaco, display the existing script, and allow editing.
+- "Open Original" / "Edit request" now work for requests nested inside blocks and for light-loaded collections.
+- Flow runs continue past condition-gated blocks; skipped blocks are logged with the evaluated condition.
+
 ## 1.0.9 - 2026-11-25
 
 ### Added

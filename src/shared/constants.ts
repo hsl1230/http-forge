@@ -114,11 +114,17 @@ export const COMMAND_IDS = {
     runTestSuite: 'httpForge.runTestSuite',
     duplicateTestSuite: 'httpForge.duplicateTestSuite',
     refreshTestSuites: 'httpForge.refreshTestSuites',
+    checkSuiteDrift: 'httpForge.checkSuiteDrift',
+    proposeSuiteUpdates: 'httpForge.proposeSuiteUpdates',
+    healSuiteAssertions: 'httpForge.healSuiteAssertions',
+    showCoverageReport: 'httpForge.showCoverageReport',
     newTestSuiteFolder: 'httpForge.newTestSuiteFolder',
     renameTestSuiteFolder: 'httpForge.renameTestSuiteFolder',
     deleteTestSuiteFolder: 'httpForge.deleteTestSuiteFolder',
     // Console commands
     showConsole: 'httpForge.showConsole',
+    configureAiProvider: 'httpForge.configureAiProvider',
+    testAiProvider: 'httpForge.testAiProvider',
     clearConsole: 'httpForge.clearConsole',
     // Reorder commands
     moveItemUp: 'httpForge.moveItemUp',

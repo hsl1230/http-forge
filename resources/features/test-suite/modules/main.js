@@ -7,10 +7,13 @@
 
 import {
     applyIncomingFlowNodes,
+    applyLoadedBlockNodes,
+    applyLoadedScriptContent,
     closeNodeEditor,
     closeTypePicker,
     onTypePicked,
     openTypePicker,
+    refreshExternalBlocks,
     saveNodeEditor
 } from './flow-editor.js';
 import {
@@ -357,10 +360,16 @@ function handleMessage(event) {
     switch (message.type) {
         case 'setSuite':
             setSuite(message.suite, message.requests);
+            if (message.globalsTypes !== undefined) state.globalsTypes = message.globalsTypes;
+            state.scripts = message.suite?.scripts || {};
+            if (message.scripts !== undefined) state.externalScripts = message.scripts;
+            if (message.blocks !== undefined) state.externalBlocks = message.blocks;
             applyIncomingFlowNodes(message.suite?.nodes || []);
             break;
         case 'setEnvironments':
             setEnvironments(message.environments);
+            state.resolvedEnvironment = message.resolvedEnvironment || null;
+            state.globalVariables = message.globalVariables || {};
             break;
         case 'setAvailableRequests':
             setAvailableRequests(message.requests);
@@ -409,6 +418,74 @@ function handleMessage(event) {
             break;
         case 'error':
             console.error('[TestSuite] Error:', message.error || message.message);
+            break;
+        case 'aiScriptCompletion':
+            if (message.completion && window.__nefScriptEditor) {
+                const editor = window.__nefScriptEditor;
+                const position = editor.getPosition();
+                if (position) {
+                    editor.executeEdits('ai-complete', [{
+                        range: new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column),
+                        text: message.completion,
+                    }]);
+                }
+            }
+            break;
+        case 'suiteScriptCreated':
+            if (!message.error) {
+                if (!state.externalScripts) state.externalScripts = [];
+                const canonical = `scripts/${String(message.scriptRef || '').replace(/^scripts\//, '')}`;
+                if (!state.externalScripts.includes(canonical)) {
+                    state.externalScripts.push(canonical);
+                }
+                // Update button text
+                const btn = document.getElementById('nef-script-ref-action');
+                if (btn) btn.textContent = 'Open';
+                // Update datalist
+                const datalist = document.getElementById('nef-script-ref-list');
+                const datalistValue = canonical.replace(/^scripts\//, '').replace(/\.js$/, '');
+                if (datalist && !datalist.querySelector(`option[value="${datalistValue}"]`)) {
+                    const opt = document.createElement('option');
+                    opt.value = datalistValue;
+                    datalist.appendChild(opt);
+                }
+            }
+            break;
+        case 'suiteScriptLoaded':
+            if (!message.error && message.content !== undefined) {
+                if (message.pathKey) {
+                    applyLoadedScriptContent(message.pathKey, message.content);
+                } else if (window.__nefScriptEditor) {
+                    window.__nefScriptEditor.setValue(message.content);
+                }
+                // Store in state
+                if (!state.scripts) state.scripts = {};
+                state.scripts[message.scriptRef] = message.content;
+            }
+            break;
+        case 'suiteBlockCreated':
+            if (!message.error) {
+                if (!state.externalBlocks) state.externalBlocks = [];
+                if (!state.externalBlocks.includes(message.blockRef)) {
+                    state.externalBlocks.push(message.blockRef);
+                }
+                // Update button text
+                const btn = document.getElementById('nef-block-ref-action');
+                if (btn) btn.textContent = 'Open';
+            }
+            break;
+        case 'suiteBlockLoaded':
+            if (!message.error && message.nodes) {
+                if (message.pathKey) {
+                    applyLoadedBlockNodes(message.pathKey, message.nodes);
+                } else {
+                    // Store loaded nodes for the current block editor
+                    window.__nefBlockNodes = message.nodes;
+                }
+            }
+            break;
+        case 'refreshExternalBlocks':
+            refreshExternalBlocks(message.blockRefs || []);
             break;
     }
 }

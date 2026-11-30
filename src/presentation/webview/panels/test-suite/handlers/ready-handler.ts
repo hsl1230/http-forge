@@ -7,6 +7,7 @@
 
 import { IEnvironmentConfigService, ITestSuiteStore, TestSuite, TestSuiteService } from '@http-forge/core';
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
+import type { ExternalRefs } from '../external-refs';
 
 /**
  * Handler for webview ready message
@@ -19,7 +20,9 @@ export class ReadyHandler implements IMessageHandler {
     constructor(
         private readonly environmentConfigService: IEnvironmentConfigService | undefined,
         private readonly suiteStore: ITestSuiteStore,
-        private readonly testSuiteService: TestSuiteService
+        private readonly testSuiteService: TestSuiteService,
+        private readonly getGlobalsTypes?: () => string,
+        private readonly getExternalRefs?: (suite: TestSuite) => ExternalRefs
     ) {}
 
     getSupportedCommands(): string[] {
@@ -62,17 +65,22 @@ export class ReadyHandler implements IMessageHandler {
             // Resolve requests with full data
             const requests = this.suiteStore.getResolvedRequests();
             
+            const externalRefs = this.getExternalRefs?.(suite);
             messenger.postMessage({
                 type: 'setSuite',
                 suite,
-                requests
+                requests,
+                globalsTypes: this.getGlobalsTypes?.() ?? '',
+                scripts: externalRefs?.scripts ?? [],
+                blocks: externalRefs?.blocks ?? []
             });
         }
         
-        // Send environments
+        // Send environments plus the values used by {{...}} template completions.
         messenger.postMessage({
             type: 'setEnvironments',
-            environments
+            environments,
+            ...this.loadCompletionContext()
         });
     }
 
@@ -107,6 +115,33 @@ export class ReadyHandler implements IMessageHandler {
         } catch (error) {
             console.error('[TestSuite.ReadyHandler] Failed to load environments:', error);
             return [];
+        }
+    }
+
+    /**
+     * Variables used by {{...}} template completions in inline script editors.
+     */
+    private loadCompletionContext(): {
+        resolvedEnvironment: { name: string; variables: Record<string, string> } | null;
+        globalVariables: Record<string, string>;
+    } {
+        if (!this.environmentConfigService) {
+            return { resolvedEnvironment: null, globalVariables: {} };
+        }
+        try {
+            const selected = this.environmentConfigService.getSelectedEnvironment();
+            const resolved = selected
+                ? this.environmentConfigService.getResolvedEnvironment(selected)
+                : null;
+            return {
+                resolvedEnvironment: resolved
+                    ? { name: resolved.name, variables: resolved.variables || {} }
+                    : null,
+                globalVariables: this.environmentConfigService.getGlobalVariables() || {}
+            };
+        } catch (error) {
+            console.error('[TestSuite.ReadyHandler] Failed to load completion context:', error);
+            return { resolvedEnvironment: null, globalVariables: {} };
         }
     }
 }

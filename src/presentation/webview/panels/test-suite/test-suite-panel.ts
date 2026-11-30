@@ -22,15 +22,20 @@ import {
     SuiteFileHandler,
     SuiteRunHandler,
 } from './handlers';
+import { getSuiteDir, listExternalRefs, normalizeBlockRef, normalizeScriptName } from './external-refs';
 
 export class TestSuitePanel {
     public static currentPanel: TestSuitePanel | undefined;
     public static readonly viewType = 'httpForge.testSuite';
 
+    /** All open suite/block panels, so a saved block can refresh its parents. */
+    private static readonly openPanels = new Set<TestSuitePanel>();
+
     private readonly _panel: vscode.WebviewPanel;
     private readonly _extensionUri: vscode.Uri;
     private readonly _messenger: WebviewMessenger;
     private readonly _suiteStore: ITestSuiteStore;
+    private readonly _testSuiteService: TestSuiteService;
     private readonly _router: WebviewMessageRouter;
     private readonly _readyHandler: ReadyHandler;
     private readonly _envConfigService: any;
@@ -38,21 +43,84 @@ export class TestSuitePanel {
     private _disposables: vscode.Disposable[] = [];
     private _isDirty: boolean = false;
     private _cachedSuiteState: any = null;
+    private _suiteDir: string | undefined;
+
+    /**
+     * Notify open panels that external block files changed. Each panel refreshes
+     * only the matching external block nodes (it does not reload the whole suite),
+     * so unrelated unsaved edits are preserved.
+     */
+    public static notifyExternalContentChanged(changedPaths: string[]): void {
+        if (changedPaths.length === 0) return;
+        for (const panel of TestSuitePanel.openPanels) {
+            panel.refreshExternalBlocks(changedPaths);
+        }
+    }
+
+    /** Notify every open suite/block panel that the selected environment changed. */
+    public static notifyEnvironmentChanged(environment: string): void {
+        for (const panel of TestSuitePanel.openPanels) {
+            panel.notifyEnvironmentChange(environment);
+        }
+    }
+
+    private refreshExternalBlocks(changedPaths: string[]): void {
+        if (!this._suiteDir) return;
+        const suiteDir = this._suiteDir.replace(/\\/g, '/').replace(/\/+$/, '');
+        const blockRefs = new Set<string>();
+        for (const changedPath of changedPaths) {
+            const normalized = String(changedPath).replace(/\\/g, '/');
+            if (!normalized.startsWith(`${suiteDir}/`)) continue;
+            const rel = normalized.slice(suiteDir.length + 1);
+            if (rel.startsWith('blocks/') && rel.endsWith('.block.json')) {
+                blockRefs.add(rel);
+            }
+        }
+        if (blockRefs.size === 0) return;
+        this._messenger.postMessage({
+            type: 'refreshExternalBlocks',
+            blockRefs: Array.from(blockRefs)
+        });
+    }
+
+    /**
+     * Resolve the owning suite directory from a block file path. Block files may
+     * be nested (`blocks/sub/x.block.json`), so strip at the `blocks` segment
+     * rather than naive double-dirname.
+     */
+    private suiteDirForBlock(blockPath: string): string {
+        const parts = blockPath.split(/[\\/]/);
+        const blocksIndex = parts.lastIndexOf('blocks');
+        return blocksIndex > 0
+            ? parts.slice(0, blocksIndex).join(path.sep)
+            : path.dirname(path.dirname(blockPath));
+    }
 
     /**
      * Create or show the Test Suite panel
      */
+    private static panelTitle(suite: TestSuite): string {
+        return suite.externalBlockPath
+            ? `Block: ${suite.name}`
+            : `Test Suite: ${suite.name}`;
+    }
+
     public static createOrShow(
         extensionUri: vscode.Uri, 
         suite: TestSuite,
-        testSuiteService: TestSuiteService
+        testSuiteService: TestSuiteService,
+        options?: { forceNew?: boolean }
     ): TestSuitePanel {
         const column = vscode.window.activeTextEditor
             ? vscode.window.activeTextEditor.viewColumn
             : undefined;
 
-        // If we already have a panel, show it and update suite
-        if (TestSuitePanel.currentPanel) {
+        // If we already have a panel, show it and update suite. Never hijack a
+        // panel that is editing an external block in place (its unsaved edits
+        // belong to that block file).
+        const currentIsBlockEditor = !!TestSuitePanel.currentPanel?._suiteStore
+            .getSuite()?.externalBlockPath;
+        if (TestSuitePanel.currentPanel && !options?.forceNew && !currentIsBlockEditor) {
             TestSuitePanel.currentPanel._panel.reveal(column);
             TestSuitePanel.currentPanel.setSuite(suite);
             return TestSuitePanel.currentPanel;
@@ -61,7 +129,7 @@ export class TestSuitePanel {
         // Create a new panel
         const panel = vscode.window.createWebviewPanel(
             TestSuitePanel.viewType,
-            `Test Suite: ${suite.name}`,
+            TestSuitePanel.panelTitle(suite),
             column || vscode.ViewColumn.One,
             {
                 enableScripts: true,
@@ -115,6 +183,7 @@ export class TestSuitePanel {
             const container = getServiceContainer();
             const collectionService = container.collection;
             this._suiteStore = new TestSuiteStore(collectionService);
+            this._testSuiteService = testSuiteService;
         
         // Create and configure message router
         this._router = new WebviewMessageRouter();
@@ -128,14 +197,21 @@ export class TestSuitePanel {
         this._readyHandler = new ReadyHandler(
             envConfigService, 
             this._suiteStore,
-            testSuiteService
+            testSuiteService,
+            () => this.loadGlobalsTypes(),
+            (suite) => listExternalRefs(getSuiteDir(configService.getSuitesPath(), suite))
         );
         
         if (pendingSuite) {
             this._suiteStore.setSuite(pendingSuite);
-            this._suiteStore.setSuiteDir(path.join(configService.getSuitesPath(), pendingSuite.id));
+            const suiteDir = pendingSuite.suiteDirOverride
+                || getSuiteDir(configService.getSuitesPath(), pendingSuite);
+            this._suiteDir = suiteDir;
+            this._suiteStore.setSuiteDir(suiteDir);
             this._readyHandler.setPendingSuite(pendingSuite);
         }
+
+        TestSuitePanel.openPanels.add(this);
         
         const suiteRunHandler = new SuiteRunHandler(
             envConfigService,
@@ -150,7 +226,8 @@ export class TestSuitePanel {
         const saveHandler = new SaveHandler(
             testSuiteService,
             this._suiteStore,
-            configService
+            configService,
+            (blockPath) => TestSuitePanel.notifyExternalContentChanged([blockPath])
         );
         
         const browseDataHandler = new BrowseDataHandler();
@@ -200,6 +277,238 @@ export class TestSuitePanel {
                     }
                     return;
                 }
+
+                // Create external block file
+                if (message.command === 'createSuiteBlock') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = suite.suiteDirOverride
+                            || getSuiteDir(this._configService.getSuitesPath(), suite);
+                        // Normalize blockRef
+                        let blockRef = (message.blockRef || 'new-block').replace(/^\.\//, '');
+                        if (!blockRef.includes('/') && !blockRef.endsWith('.block.json')) {
+                            blockRef = `blocks/${blockRef}.block.json`;
+                        } else if (!blockRef.endsWith('.block.json')) {
+                            blockRef = blockRef + '.block.json';
+                        }
+                        if (!blockRef.startsWith('blocks/')) {
+                            blockRef = 'blocks/' + blockRef;
+                        }
+                        const blockPath = path.join(suiteDir, blockRef);
+                        fs.mkdirSync(path.dirname(blockPath), { recursive: true });
+                        if (!fs.existsSync(blockPath)) {
+                            const name = blockRef.replace(/^blocks\//, '').replace(/\.block\.json$/, '');
+                            fs.writeFileSync(blockPath, JSON.stringify({
+                                id: name,
+                                name: name,
+                                nodes: []
+                            }, null, 2), 'utf-8');
+                        }
+                        this._messenger.postMessage({ type: 'suiteBlockCreated', blockRef });
+                    } catch (err: any) {
+                        this._messenger.postMessage({ type: 'suiteBlockCreated', blockRef: message.blockRef, error: err?.message });
+                    }
+                    return;
+                }
+
+                // Load external block file
+                if (message.command === 'loadSuiteBlock') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = suite.suiteDirOverride
+                            || getSuiteDir(this._configService.getSuitesPath(), suite);
+                        let blockRef = (message.blockRef || '').replace(/^\.\//, '');
+                        if (!blockRef.includes('/') && !blockRef.endsWith('.block.json')) {
+                            blockRef = `blocks/${blockRef}.block.json`;
+                        } else if (!blockRef.endsWith('.block.json')) {
+                            blockRef = blockRef + '.block.json';
+                        }
+                        if (!blockRef.startsWith('blocks/')) {
+                            blockRef = 'blocks/' + blockRef;
+                        }
+                        const blockPath = path.join(suiteDir, blockRef);
+                        if (fs.existsSync(blockPath)) {
+                            const blockData = JSON.parse(fs.readFileSync(blockPath, 'utf-8'));
+                            this._messenger.postMessage({
+                                type: 'suiteBlockLoaded',
+                                blockRef: message.blockRef,
+                                pathKey: message.pathKey,
+                                nodes: blockData.nodes || [],
+                            });
+                        } else {
+                            this._messenger.postMessage({
+                                type: 'suiteBlockLoaded',
+                                blockRef: message.blockRef,
+                                pathKey: message.pathKey,
+                                nodes: [],
+                                error: 'Block file not found',
+                            });
+                        }
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            type: 'suiteBlockLoaded',
+                            blockRef: message.blockRef,
+                            pathKey: message.pathKey,
+                            nodes: [],
+                            error: err?.message,
+                        });
+                    }
+                    return;
+                }
+
+                // Create external script file
+                if (message.command === 'createSuiteScript') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = suite.suiteDirOverride
+                            || getSuiteDir(this._configService.getSuitesPath(), suite);
+                        const scriptRef = message.scriptRef || 'setup';
+                        const scriptName = normalizeScriptName(scriptRef);
+                        const scriptPath = path.join(suiteDir, 'scripts', scriptName);
+                        fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
+                        if (!fs.existsSync(scriptPath)) {
+                            fs.writeFileSync(scriptPath, '', 'utf-8');
+                        }
+                        this._messenger.postMessage({ type: 'suiteScriptCreated', scriptRef: scriptName });
+                    } catch (err: any) {
+                        this._messenger.postMessage({ type: 'suiteScriptCreated', scriptRef: message.scriptRef, error: err?.message });
+                    }
+                    return;
+                }
+
+                // Load external script file
+                if (message.command === 'loadSuiteScript') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = suite.suiteDirOverride
+                            || getSuiteDir(this._configService.getSuitesPath(), suite);
+                        const scriptRef = message.scriptRef || '';
+                        const scriptName = normalizeScriptName(scriptRef);
+                        const scriptPath = path.join(suiteDir, 'scripts', scriptName);
+                        if (fs.existsSync(scriptPath)) {
+                            const scriptContent = fs.readFileSync(scriptPath, 'utf-8');
+                            this._messenger.postMessage({
+                                type: 'suiteScriptLoaded',
+                                scriptRef: scriptName,
+                                pathKey: message.pathKey,
+                                content: scriptContent,
+                            });
+                        } else {
+                            this._messenger.postMessage({
+                                type: 'suiteScriptLoaded',
+                                scriptRef: scriptName,
+                                pathKey: message.pathKey,
+                                content: '',
+                                error: 'Script file not found',
+                            });
+                        }
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            type: 'suiteScriptLoaded',
+                            scriptRef: message.scriptRef,
+                            pathKey: message.pathKey,
+                            content: '',
+                            error: err?.message,
+                        });
+                    }
+                    return;
+                }
+
+                // Open external block file in a new Test Suite panel
+                if (message.command === 'openSuiteBlock') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = suite.suiteDirOverride
+                            || getSuiteDir(this._configService.getSuitesPath(), suite);
+                        const blockRef = normalizeBlockRef(message.blockRef || '');
+                        const blockPath = path.join(suiteDir, blockRef);
+                        if (fs.existsSync(blockPath)) {
+                            const blockData = JSON.parse(fs.readFileSync(blockPath, 'utf-8'));
+                            // Edit the block file in place in a dedicated panel that shares the
+                            // parent suite directory for external script/block resolution.
+                            const blockSuite: TestSuite = {
+                                id: blockData.id || path.basename(blockRef, '.block.json'),
+                                name: blockData.name || path.basename(blockRef, '.block.json'),
+                                nodes: blockData.nodes || [],
+                                scripts: suite.scripts,
+                                config: suite.config,
+                                isTemporary: true,
+                                createdAt: Date.now(),
+                                updatedAt: Date.now(),
+                                suiteDirOverride: suiteDir,
+                                externalBlockPath: blockPath,
+                            };
+                            // Reuse this panel's service so no extra fs.watch is created.
+                            TestSuitePanel.createOrShow(this._extensionUri, blockSuite, this._testSuiteService, { forceNew: true });
+                        }
+                    } catch (err: any) {
+                        console.error('[TestSuitePanel] Failed to open block:', err);
+                    }
+                    return;
+                }
+
+                // Open external script file in VS Code editor
+                if (message.command === 'openSuiteScript') {
+                    try {
+                        const suite = this._suiteStore.getSuite();
+                        if (!suite) return;
+                        const suiteDir = suite.suiteDirOverride
+                            || getSuiteDir(this._configService.getSuitesPath(), suite);
+                        const scriptRef = message.scriptRef || '';
+                        const scriptName = normalizeScriptName(scriptRef);
+                        const scriptPath = path.join(suiteDir, 'scripts', scriptName);
+                        if (fs.existsSync(scriptPath)) {
+                            const uri = vscode.Uri.file(scriptPath);
+                            await vscode.window.showTextDocument(uri, { preview: false });
+                        } else {
+                            // Create the file first
+                            fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
+                            fs.writeFileSync(scriptPath, '', 'utf-8');
+                            const uri = vscode.Uri.file(scriptPath);
+                            await vscode.window.showTextDocument(uri, { preview: false });
+                        }
+                    } catch (err: any) {
+                        console.error('[TestSuitePanel] Failed to open script:', err);
+                    }
+                    return;
+                }
+
+                // AI inline completion for script editors
+                if (message.command === 'aiCompleteScript') {
+                    try {
+                        const { CopilotAiProvider } = await import('../../../../infrastructure/copilot-ai-provider');
+                        const provider = new CopilotAiProvider();
+                        const prompt = `You are an HTTP Forge script assistant. Complete the following JavaScript code for a ${message.scriptType === 'preRequest' ? 'pre-request' : 'post-response'} script. The code uses the pm/ctx/hf API (Postman-compatible). Available globals: pm, ctx, hf, request, response, responseBody, tests, postman, CryptoJS, moment, _, querystring, require, console, Buffer, URL, atob/btoa.
+
+Return ONLY the completion text (no markdown, no explanation). Complete from the cursor position.
+
+Current script:
+${message.content}
+
+Cursor is at line ${message.cursorLine}. Complete the next part:`;
+                        const completion = await provider.complete(prompt);
+                        const trimmed = completion.trim().replace(/^```[\w]*\n?/, '').replace(/\n?```$/, '');
+                        this._messenger.postMessage({
+                            command: 'aiScriptCompletion',
+                            scriptType: message.scriptType,
+                            completion: trimmed,
+                        });
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            command: 'aiScriptCompletion',
+                            scriptType: message.scriptType,
+                            completion: '',
+                            error: err?.message ?? 'AI completion failed.',
+                        });
+                    }
+                    return;
+                }
+
                 await this._router.route(message, this._messenger);
             },
             null,
@@ -212,19 +521,67 @@ export class TestSuitePanel {
      */
     public setSuite(suite: TestSuite): void {
         this._suiteStore.setSuite(suite);
-        this._suiteStore.setSuiteDir(path.join(this._configService.getSuitesPath(), suite.id));
+        const suiteDir = suite.suiteDirOverride
+            || getSuiteDir(this._configService.getSuitesPath(), suite);
+        this._suiteDir = suiteDir;
+        this._suiteStore.setSuiteDir(suiteDir);
         this._readyHandler.setPendingSuite(suite);
-        this._panel.title = `Test Suite: ${suite.name}`;
+        this._panel.title = TestSuitePanel.panelTitle(suite);
         
         // Resolve requests with full data (same as ReadyHandler does)
         const requests = this._suiteStore.getResolvedRequests();
         
+        const externalRefs = listExternalRefs(suiteDir);
+
         // Send to webview for display with resolved requests
         this._messenger.postMessage({
             type: 'setSuite',
             suite,
-            requests
+            requests,
+            globalsTypes: this.loadGlobalsTypes(),
+            scripts: externalRefs.scripts,
+            blocks: externalRefs.blocks
         });
+    }
+
+    /**
+     * Load the HTTP Forge script globals type definitions (.d.ts) for Monaco.
+     */
+    private loadGlobalsTypes(): string {
+        // 1. Try workspace copy
+        try {
+            const container = getServiceContainer();
+            const collectionsPath = container.config?.getCollectionsPath?.();
+            if (collectionsPath) {
+                const forgeRoot = path.basename(path.dirname(collectionsPath)) === 'assets'
+                    ? path.dirname(path.dirname(collectionsPath))
+                    : path.dirname(collectionsPath);
+                const wsPath = path.join(forgeRoot, 'assets', 'http-forge-globals.d.ts');
+                if (fs.existsSync(wsPath)) {
+                    return fs.readFileSync(wsPath, 'utf-8');
+                }
+            }
+        } catch { /* fall through */ }
+
+        // 2. Bundled templates shipped beside the extension bundle (out/templates)
+        try {
+            const bundledPath = path.join(__dirname, 'templates', 'http-forge-globals.d.ts');
+            if (fs.existsSync(bundledPath)) {
+                return fs.readFileSync(bundledPath, 'utf-8');
+            }
+        } catch { /* fall through */ }
+
+        // 3. Fall back to the installed core package template
+        try {
+            const coreMain = require.resolve('@http-forge/core');
+            const coreDir = path.dirname(path.dirname(coreMain));
+            const templatePath = path.join(coreDir, 'dist', 'templates', 'http-forge-globals.d.ts');
+            if (fs.existsSync(templatePath)) {
+                return fs.readFileSync(templatePath, 'utf-8');
+            }
+        } catch { /* fall through */ }
+
+        return '';
     }
 
     /**
@@ -243,10 +600,23 @@ export class TestSuitePanel {
             active: name === environment
         }));
 
-        // Send updated environments to webview
+        // Send updated environments plus completion context to the webview
+        let resolvedEnvironment: { name: string; variables: Record<string, string> } | null = null;
+        let globalVariables: Record<string, string> = {};
+        try {
+            const resolved = this._envConfigService.getResolvedEnvironment(environment);
+            if (resolved) {
+                resolvedEnvironment = { name: resolved.name, variables: resolved.variables || {} };
+            }
+            globalVariables = this._envConfigService.getGlobalVariables() || {};
+        } catch {
+            // keep empty completion context
+        }
         this._messenger.postMessage({
             type: 'setEnvironments',
-            environments
+            environments,
+            resolvedEnvironment,
+            globalVariables
         });
     }
 
@@ -318,7 +688,11 @@ export class TestSuitePanel {
      * Dispose of resources
      */
     public dispose(): void {
-        TestSuitePanel.currentPanel = undefined;
+        TestSuitePanel.openPanels.delete(this);
+        // Do not clobber a newer panel when several are open (e.g. block editor).
+        if (TestSuitePanel.currentPanel === this) {
+            TestSuitePanel.currentPanel = undefined;
+        }
 
         // If there are unsaved changes, prompt user
         if (this._isDirty && this._cachedSuiteState) {
@@ -335,22 +709,20 @@ export class TestSuitePanel {
                         this._suiteStore.setSuite(suiteState);
                         const suite = this._suiteStore.getSuite();
                         if (suite) {
-                            if (suite.isTemporary) {
-                                const container = getServiceContainer();
-                                const collectionService = container.collection;
-                                const testSuiteService = new TestSuiteService(
-                                    collectionService,
-                                    this._configService
+                            if (suite.externalBlockPath) {
+                                const suiteDir = suite.suiteDirOverride
+                                    || this.suiteDirForBlock(suite.externalBlockPath);
+                                this._testSuiteService.saveBlockFile(
+                                    suite.externalBlockPath,
+                                    suiteDir,
+                                    { id: suite.id, name: suite.name, nodes: suite.nodes },
+                                    suite.scripts
                                 );
-                                await testSuiteService.saveTempSuite(suite, suite.name);
+                                TestSuitePanel.notifyExternalContentChanged([suite.externalBlockPath]);
+                            } else if (suite.isTemporary) {
+                                await this._testSuiteService.saveTempSuite(suite, suite.name);
                             } else {
-                                const container = getServiceContainer();
-                                const collectionService = container.collection;
-                                const testSuiteService = new TestSuiteService(
-                                    collectionService,
-                                    this._configService
-                                );
-                                await testSuiteService.updateSuite(suite);
+                                await this._testSuiteService.updateSuite(suite);
                             }
                             vscode.window.showInformationMessage(`Test Suite "${suite.name}" saved`);
                             vscode.commands.executeCommand('httpForge.refreshTestSuites');

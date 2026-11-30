@@ -17,6 +17,8 @@ import type {
     SuiteRequestEntry,
 } from '@http-forge/core';
 import { deserializeTypedRecord, deserializeTypedValue, evaluateExpression, resolveResultGrouping } from '@http-forge/core';
+import * as fs from 'fs';
+import * as path from 'path';
 import { ExecutionResult } from '../../../../../shared/types';
 import { IWebviewMessenger } from '../../../shared-interfaces';
 import { SuiteRunConfiguration } from '../interfaces';
@@ -29,6 +31,9 @@ export interface FlowRunRuntime {
     readonly suiteStore: ITestSuiteStore;
     readonly environmentConfigService?: IEnvironmentConfigService;
     readonly scriptExecutor?: IScriptExecutor;
+
+    /** Directory containing the current suite (for external script/block files). */
+    getSuiteDir(): string | undefined;
 
     isAborted(): boolean;
     getCurrentEstimatedTotal(): number;
@@ -115,7 +120,7 @@ export class FlowRunExecutor {
                 continue;
             }
 
-            count += this.estimateEnabledRequestNodes(this.getChildNodes(node), config);
+            count += this.estimateEnabledRequestNodes(this.resolveChildNodes(node), config);
         }
         return count;
     }
@@ -192,6 +197,11 @@ export class FlowRunExecutor {
         }
 
         if (!this.evaluateFlowCondition(node.condition, node, variables, environmentId, iteration)) {
+            if (node.condition) {
+                this.runtime.logInfo(
+                    `[FlowRunExecutor] skipped ${node.type || 'node'} name=${node.name || 'unnamed'} condition="${node.condition}" evaluated false`
+                );
+            }
             return { variables, completedCount };
         }
 
@@ -244,12 +254,15 @@ export class FlowRunExecutor {
 
         if (node.type === 'block') {
             const label = typeof node.name === 'string' ? node.name.trim() : '';
+            this.runtime.logInfo(
+                `[FlowRunExecutor] entering block name=${label || 'unnamed'} depth=${blockDepth}`
+            );
             // Any explicit block node in the suite is a user-defined grouping scope.
             // Requests directly under that block should group by its label.
             const nextBlockLabel = label || activeBlockLabel;
             return this.executeFlowNodes(
                 suite,
-                this.getChildNodes(node),
+                this.resolveChildNodes(node),
                 variables,
                 cookieJar,
                 environmentId,
@@ -401,7 +414,7 @@ export class FlowRunExecutor {
             return { variables: currentVariables, completedCount: currentCompleted };
         }
 
-        return this.executeFlowNodes(suite, this.getChildNodes(node), variables, cookieJar, environmentId, iteration, iterationCount, totalRequests, completedCount, messenger, config, activeBlockLabel, blockDepth);
+        return this.executeFlowNodes(suite, this.resolveChildNodes(node), variables, cookieJar, environmentId, iteration, iterationCount, totalRequests, completedCount, messenger, config, activeBlockLabel, blockDepth);
     }
 
     private getChildNodes(node: any): any[] {
@@ -411,6 +424,41 @@ export class FlowRunExecutor {
             }
         }
         return [];
+    }
+
+    /**
+     * Resolve an external block's children on demand. External files are read
+     * fresh at execution time so edits made outside the suite are reflected;
+     * inline blocks use their in-memory nodes.
+     */
+    private resolveChildNodes(node: any): any[] {
+        const inline = this.getChildNodes(node);
+        if (node?.type !== 'block' || node.storage !== 'external' || !node.blockRef) {
+            return inline;
+        }
+        const suiteDir = this.runtime.getSuiteDir();
+        if (!suiteDir) return inline;
+        const ref = String(node.blockRef).replace(/\\/g, '/').replace(/^\.\//, '');
+        const rel = ref.startsWith('blocks/')
+            ? (ref.endsWith('.block.json') ? ref : `${ref}.block.json`)
+            : `blocks/${ref.replace(/\.block\.json$/, '')}.block.json`;
+        try {
+            const data = JSON.parse(fs.readFileSync(path.join(suiteDir, rel), 'utf-8'));
+            return Array.isArray(data.nodes) ? data.nodes : [];
+        } catch {
+            return inline;
+        }
+    }
+
+    private readExternalScript(ref: string): string | undefined {
+        const suiteDir = this.runtime.getSuiteDir();
+        if (!suiteDir) return undefined;
+        const name = ref.replace(/\\/g, '/').replace(/^scripts\//, '').replace(/\.js$/, '') + '.js';
+        try {
+            return fs.readFileSync(path.join(suiteDir, 'scripts', name), 'utf-8');
+        } catch {
+            return undefined;
+        }
     }
 
     private createFlowExpressionContext(node: any, variables: Record<string, string>, environmentId: string, iteration: number) {
@@ -502,10 +550,15 @@ export class FlowRunExecutor {
         if (inlineScript) {
             return inlineScript;
         }
-        if (typeof node?.scriptRef === 'string' && node.scriptRef.trim()) {
-            return this.normalizeFlowScript(suite?.scripts?.[node.scriptRef]);
+        const ref = typeof node?.scriptRef === 'string' ? node.scriptRef.trim() : '';
+        if (!ref) return undefined;
+        // External refs (explicit storage or path-like) take precedence over the
+        // legacy inline script library.
+        if (node.storage === 'external' || ref.includes('/') || ref.includes('\\') || ref.endsWith('.js')) {
+            const external = this.readExternalScript(ref);
+            if (external !== undefined) return external;
         }
-        return undefined;
+        return this.normalizeFlowScript(suite?.scripts?.[ref]);
     }
 
     private async runFlowScript(

@@ -844,8 +844,13 @@ export function createResultItemElement(compactResult, index, preExpanded) {
                         result.status >= 300 && result.status < 400 ? 'redirect' : 'error';
 
     // Resolve the suite-request slug for context-menu actions (edit / open original)
-    const suiteReq = (state.requests || []).find(r => r.requestId === result.requestId);
-    const slug = suiteReq?.slug || '';
+    // Match by requestId first, then fall back to name matching for legacy runs
+    // where requestId may not be stored in the compact summary.
+    let suiteReq = (state.requests || []).find(r => r.requestId === result.requestId);
+    if (!suiteReq && result.name) {
+        suiteReq = (state.requests || []).find(r => r.name === result.name);
+    }
+    const slug = suiteReq?.slug || suiteReq?.requestId || result.requestId || '';
 
     item.innerHTML = `
         <span class="result-icon ${result.passed ? 'passed' : 'failed'}">
@@ -906,9 +911,9 @@ export function createResultItemElement(compactResult, index, preExpanded) {
             document.querySelectorAll('.result-menu-dropdown.open').forEach(m => m.classList.remove('open'));
             if (!s || !action) return;
             if (action === 'edit') {
-                vscode.postMessage({ command: 'editSuiteRequest', slug: s });
+                vscode.postMessage({ command: 'editSuiteRequest', slug: s, collectionId: suiteReq?.collectionId, collectionName: result.collectionName, requestId: result.requestId, name: result.name });
             } else if (action === 'open-original') {
-                vscode.postMessage({ command: 'openOriginalRequest', slug: s });
+                vscode.postMessage({ command: 'openOriginalRequest', slug: s, collectionId: suiteReq?.collectionId, collectionName: result.collectionName, requestId: result.requestId, name: result.name });
             }
         });
     });

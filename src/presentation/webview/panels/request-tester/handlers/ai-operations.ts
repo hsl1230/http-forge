@@ -26,9 +26,25 @@ export class AiOperations {
    */
   async callLm(prompt: string): Promise<{ raw: string } | { error: string }> {
     try {
+      // Try BYOK first
+      const cfg = vscode.workspace.getConfiguration('httpForge');
+      const providerType = cfg.get<string>('ai.provider', 'copilot');
+      if (providerType !== 'copilot') {
+        try {
+          const container = (await import('../../../../../infrastructure/services/service-container')).getServiceContainer();
+          const ctx = container.resolve<vscode.ExtensionContext>(Symbol.for('ExtensionContext'));
+          const { createAiProvider } = await import('../../../../../infrastructure/ai-provider-factory');
+          const provider = await createAiProvider(ctx.secrets);
+          const raw = await provider.complete(prompt);
+          return { raw };
+        } catch (byokErr: any) {
+          // Fall through to Copilot
+        }
+      }
+
       const models = await vscode.lm.selectChatModels({ vendor: 'copilot' });
       if (!models.length) {
-        return { error: 'GitHub Copilot is not available. Please sign in to use AI features.' };
+        return { error: 'GitHub Copilot is not available. Please sign in to use AI features, or configure a BYOK provider via "HTTP Forge: Configure AI Provider (BYOK)".' };
       }
       const cts = new vscode.CancellationTokenSource();
       const response = await models[0].sendRequest(

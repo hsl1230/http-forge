@@ -1,5 +1,10 @@
 # Prompt for OpenCode: Implementation of Reactive Hierarchical Test Suite Management
 
+> **Status:** Historical implementation prompt. The shipped storage format is now
+> `{suite-id}/suite.json` (legacy flat `*.suite.json` files still load and
+> migrate on save), with optional external `scripts/` and `blocks/` content. See
+> [TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md](TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md).
+
 Role: You are an expert VS Code Extension Developer.
 Task: Implement a multi-level folder hierarchy for Test Suites in the HTTP Forge extension that is fully reactive to external file system changes.
 

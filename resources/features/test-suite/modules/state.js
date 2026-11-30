@@ -29,6 +29,11 @@ export const state = {
     requests: [],
     environments: [],
     selectedEnvironment: null,
+    // Completion context for {{...}} template suggestions in script editors.
+    resolvedEnvironment: null,
+    globalVariables: {},
+    collectionVariables: {},
+    sessionVariables: {},
     dataFile: null,
     isRunning: false,
     results: [],           // Now stores compact ResultSummary objects (not full results)

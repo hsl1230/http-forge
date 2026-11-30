@@ -2,7 +2,7 @@
   "name": "http-forge",
   "displayName": "HTTP Forge - The API Platform Built for AI Agents",
   "description": "Free Postman/Bruno/Thunder Client alternative. Run API tests in VS Code, CI/CD, and let AI agents drive your entire test lifecycle via MCP. 60+ MCP tools, OpenAPI 3.0, headless CLI, TypeScript codegen - all local, no cloud account.",
-  "version": "1.0.9",
+  "version": "1.1.1",
   "publisher": "henry-huang",
   "icon": "resources/http-forge-icon.png",
   "license": "MIT",
@@ -86,7 +86,23 @@
         "httpForge.ai.model": {
           "type": "string",
           "default": "",
-          "description": "Preferred GitHub Copilot chat model for AI-powered features (e.g. gpt-4o). Leave empty to let the extension pick the best available model."
+          "description": "Preferred AI model ID (Copilot model ID, OpenAI model name, or Anthropic model name). Leave empty for auto-select."
+        },
+        "httpForge.ai.provider": {
+          "type": "string",
+          "default": "copilot",
+          "enum": [
+            "copilot",
+            "openai",
+            "anthropic",
+            "custom"
+          ],
+          "description": "AI provider: copilot (GitHub Copilot), openai, anthropic, or custom (OpenAI-compatible endpoint)"
+        },
+        "httpForge.ai.customBaseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Custom OpenAI-compatible API base URL (only used when provider is 'custom')"
         }
       }
     },
@@ -386,6 +402,11 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "httpForge.showCoverageReport",
+        "title": "Show Test Coverage Report",
+        "category": "HTTP Forge"
+      },
+      {
         "command": "httpForge.newTestSuiteFolder",
         "title": "New Folder",
         "category": "HTTP Forge"
@@ -404,6 +425,16 @@
         "command": "httpForge.showConsole",
         "category": "HTTP Forge",
         "title": "Show Console"
+      },
+      {
+        "command": "httpForge.configureAiProvider",
+        "category": "HTTP Forge",
+        "title": "Configure AI Provider (BYOK)"
+      },
+      {
+        "command": "httpForge.testAiProvider",
+        "category": "HTTP Forge",
+        "title": "Test AI Provider"
       },
       {
         "command": "httpForge.clearConsole",
@@ -563,6 +594,18 @@
       {
         "command": "httpForge.runAllTestSuites",
         "title": "Run All Test Suites"
+      },
+      {
+        "command": "httpForge.checkSuiteDrift",
+        "title": "HTTP Forge: Check Suite Drift"
+      },
+      {
+        "command": "httpForge.proposeSuiteUpdates",
+        "title": "HTTP Forge: Propose Suite Updates"
+      },
+      {
+        "command": "httpForge.healSuiteAssertions",
+        "title": "HTTP Forge: Heal Suite Assertions"
       }
     ],
     "menus": {
@@ -659,6 +702,11 @@
           "command": "httpForge.refreshTestSuites",
           "when": "view == httpForge.testSuites",
           "group": "navigation@1"
+        },
+        {
+          "command": "httpForge.showCoverageReport",
+          "when": "view == httpForge.testSuites",
+          "group": "navigation@4"
         },
         {
           "command": "httpForge.newTestSuite",
@@ -967,9 +1015,9 @@
     "vitest": "^4.1.9"
   },
   "dependencies": {
-    "@http-forge/core": "^1.0.9",
+    "@http-forge/core": "^1.1.1",
     "cheerio": "^1.1.2",
-    "uuid": "^13.0.0",
+    "uuid": "^14.0.3",
     "xml2js": "^0.6.2",
     "yaml": "^2.4.0"
   },

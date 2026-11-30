@@ -100,7 +100,7 @@ If something fails:
 - [Test Suites](test-suites.md) — orchestration, flow nodes, iterations
 - [Scripts & Assertions](scripts-assertions.md) — `pm.*` API reference
 - [MCP Server](mcp-server.md) — AI agent integration
-- [CLI Reference](../cli/docs/cli-reference.md) — all CLI commands
+- [CLI & Standalone Guide](cli-standalone.md) — all CLI commands and headless usage
 - [WebSocket Examples](../reference/websocket-examples.md) — sample WebSocket/Socket.IO requests
 
 ## Troubleshooting

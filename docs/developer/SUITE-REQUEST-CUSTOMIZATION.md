@@ -7,9 +7,12 @@
 > `@http-forge/core`: suites store request nodes (`SuiteRequestNode`) that can
 > carry per-request `postResponseScript` and are tagged `ai_generated` /
 > `derived_from` when produced by API discovery or the **API Architect** flow
-> (`httpForge.architect`). See `docs/user-guide/test-suites.md` for the current
-> suite capabilities and [`README.md`](../../README.md) for the platform overview
-> (extension **0.17.0**).
+> (`httpForge.architect`). Suites also now persist as `{suite-id}/suite.json`
+> with optional external `scripts/` and `blocks/` content; legacy flat
+> `*.suite.json` files migrate on save. See `docs/user-guide/test-suites.md` and
+> [TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md](TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md)
+> for the current capabilities, and [`README.md`](../../README.md) for the
+> platform overview (extension **1.1.1**).
 
 ## Overview
 

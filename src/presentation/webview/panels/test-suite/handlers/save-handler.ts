@@ -31,6 +31,18 @@ function normalizeIncomingSuite(existing: any, incoming: any): any {
 }
 
 /**
+ * Resolve the owning suite directory from a block file path. Block files may be
+ * nested (`blocks/sub/x.block.json`), so strip at the `blocks` segment.
+ */
+function suiteDirForBlockPath(blockPath: string): string {
+    const parts = blockPath.split(/[\\/]/);
+    const blocksIndex = parts.lastIndexOf('blocks');
+    return blocksIndex > 0
+        ? parts.slice(0, blocksIndex).join(path.sep)
+        : path.dirname(path.dirname(blockPath));
+}
+
+/**
  * Handler for save operations
  */
 export class SaveHandler implements IMessageHandler {
@@ -45,7 +57,8 @@ export class SaveHandler implements IMessageHandler {
     constructor(
         private readonly testSuiteService: TestSuiteService,
         private readonly suiteStore: ITestSuiteStore,
-        private readonly configService?: IConfigService
+        private readonly configService?: IConfigService,
+        private readonly onExternalBlockSaved?: (blockPath: string) => void
     ) {}
 
     getSupportedCommands(): string[] {
@@ -98,7 +111,27 @@ export class SaveHandler implements IMessageHandler {
 
         try {
             let savedSuite;
-            
+
+            if (suite.externalBlockPath) {
+                // Editing an external block in place: write the block file rather
+                // than creating a new suite on disk. Persist nested external
+                // scripts/blocks relative to the parent suite directory first.
+                const suiteDir = suite.suiteDirOverride
+                    || suiteDirForBlockPath(suite.externalBlockPath);
+                this.testSuiteService.saveBlockFile(
+                    suite.externalBlockPath,
+                    suiteDir,
+                    { id: suite.id, name: suite.name, nodes: suite.nodes },
+                    suite.scripts
+                );
+                this.suiteStore.setSuite(suite);
+                messenger.postMessage({ type: 'suiteSaved', suite });
+                messenger.postMessage({ type: 'saveSuiteResult', success: true, suiteId: suite.id });
+                // Let the parent suite/block panel re-read this block file.
+                this.onExternalBlockSaved?.(suite.externalBlockPath);
+                return;
+            }
+
             if (suite.isTemporary) {
                 // Temporary suite - need a name
                 const name = message.name || suite.name || await vscode.window.showInputBox({
@@ -252,8 +285,18 @@ export class SaveHandler implements IMessageHandler {
     }
 
     private updateSuiteDir(suiteId: string): void {
-        if (this.configService) {
-            this.suiteStore.setSuiteDir(path.join(this.configService.getSuitesPath(), suiteId));
+        if (!this.configService) return;
+        const suitesDir = this.configService.getSuitesPath();
+        const suite = this.suiteStore.getSuite();
+        if (suite?.suiteDirOverride) {
+            this.suiteStore.setSuiteDir(suite.suiteDirOverride);
+            return;
         }
+        const folderPath = suite?.folderPath?.replace(/^\/+|\/+$/g, '');
+        this.suiteStore.setSuiteDir(
+            folderPath
+                ? path.join(suitesDir, ...folderPath.split('/'), suiteId)
+                : path.join(suitesDir, suiteId)
+        );
     }
 }

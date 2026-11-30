@@ -8,6 +8,7 @@
 
 import { registerAgentsMdCommands } from './agentsMdCommands';
 import { registerAiCommands } from './aiCommands';
+import { registerAiProviderCommands } from './aiProviderCommands';
 import { registerArchitectCommands } from './architectCommands';
 import { registerCollectionCommands } from './collectionCommands';
 import { registerConsoleCommands } from './consoleCommands';
@@ -20,6 +21,7 @@ import { registerOpenApiCommands } from './openApiCommands';
 import { registerQaCommands } from './qaCommands';
 import { registerRequestCommands } from './requestCommands';
 import { registerTestSuiteCommands } from './testSuiteCommands';
+import { registerSuiteDriftCommands } from './suiteDriftCommands';
 import type { CommandContext } from './command-context';
 
 /**
@@ -30,11 +32,13 @@ export function registerAllCommands(ctx: CommandContext): void {
   registerRequestCommands(ctx);
   registerEnvironmentCommands(ctx);
   registerTestSuiteCommands(ctx);
+  registerSuiteDriftCommands(ctx);
   registerConsoleCommands(ctx);
   registerOpenApiCommands(ctx);
   registerHarCommands(ctx);
   registerGitHistoryCommands(ctx);
   registerAiCommands(ctx);
+  registerAiProviderCommands(ctx);
   registerDiscoveryCommands(ctx);
   registerDiscoveryActionCommands(ctx);
   registerArchitectCommands(ctx);

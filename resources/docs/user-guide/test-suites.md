@@ -417,3 +417,146 @@ Test suites can mix HTTP, WebSocket, and Socket.IO request nodes. Each request n
 - Scripts and `pm.test` assertions run against the frame transcript.
 - Socket.IO nodes are supported in the interactive Request Tester and in headless suite runs.
 - See [WebSocket examples](../reference/websocket-examples.md) for sample requests.
+
+## Hierarchical folders for test suites
+
+Test suites can be organized into nested folders for better management.
+
+### Folder structure
+Folders are derived from the directory structure under `storage.root/suites/`. Each subdirectory becomes a folder in the Test Suites tree view.
+
+Each suite is a directory containing `suite.json`, plus optional `scripts/` and
+`blocks/` directories for external content:
+
+```
+suites/
+├── sanity-all/
+│   └── suite.json                           (root level)
+├── initialization/
+│   └── sanity-initialization-and-auth/
+│       ├── suite.json
+│       └── scripts/setup.js
+├── content/
+│   └── sanity-content-and-entitlements/
+│       └── suite.json
+└── tray/
+    └── sanity-tray-and-search/
+        ├── suite.json
+        └── blocks/auth-flow.block.json
+```
+
+Legacy flat `{suite-id}.suite.json` files still load and are converted to the
+directory format the next time the suite is saved.
+
+### Create a folder
+1. Click the **New Folder** button in the Test Suites view title bar, or right-click any item and select **New Folder**.
+2. Enter the folder name.
+3. The folder is created on disk and appears in the tree view.
+
+### Rename a folder
+1. Right-click a folder and select **Rename Folder**.
+2. Enter the new name.
+3. All suites inside the folder are updated automatically.
+
+### Delete a folder
+1. Right-click a folder and select **Delete Folder**.
+2. Choose:
+   - **Move suites to parent**: suites are moved to the parent folder.
+   - **Delete suites too**: all suites in the folder are permanently deleted.
+
+### Move suites and folders (drag-and-drop)
+- Drag a test suite onto a folder to move it there.
+- Drag a folder onto another folder to move the entire folder (with all contents).
+- Drag to the root area to move to the top level.
+- Dragging a folder into itself or its own subfolder is prevented.
+
+### Multi-select and run
+- **Ctrl+click** (or **Shift+click**) to select multiple suites.
+- Right-click any selected suite and choose **Run Selected Test Suites**.
+- Or use the command palette: **HTTP Forge: Run Test Suites** (QuickPick multi-select).
+
+All selected suites are combined into a single composite suite with one block node per suite, producing a single combined report.
+
+### Run all suites in a folder
+Right-click a folder and select **Run All Suites in Folder**. All suites under that folder (including nested subfolders) are combined into a composite suite.
+
+### External file system changes
+The Test Suites tree view watches the file system recursively. Changes made via terminal, VS Code Explorer, or external editors are reflected automatically:
+- New `{suite-id}/suite.json` directories (and legacy `*.suite.json` files) appear as suites
+- Changes under a suite's `scripts/` or `blocks/` directories are picked up
+- Deleted files are removed from the tree
+- Renamed files update the suite name
+- Moved files update the folder hierarchy
+- Modified file contents update the suite metadata
+
+## External scripts for test suites
+
+Suite-level scripts (setup, teardown, validation) can be stored as external `.js` files instead of inline JSON strings, making them readable and editable with full syntax highlighting.
+
+### How it works
+- Add a script node, set **Storage** to **External**, and enter a **Script Ref**
+  such as `setup`, `setup.js`, or `scripts/setup.js` — all resolve to
+  `assets/suites/{suite-id}/scripts/setup.js`
+- **New** creates the empty `.js` file; **Open** opens it in VS Code's editor
+- On load, the script is read from disk lazily (only when executed or edited)
+- Inline script nodes use Monaco with `pm`/`hf` API completions and
+  `{{variable}}` suggestions from the selected environment and globals
+- Switching back to **Inline** moves the file content into `suite.json` and
+  deletes the external file on save
+- Existing external `.js` files are treated as the source of truth and are never
+  overwritten by a stale inline-library copy
+
+### Benefits
+- Full syntax highlighting and linting in VS Code
+- Surgical Git diffs (only changed scripts show up)
+- No escaping issues (no `\n` or quotes in JSON)
+- Edit scripts directly in VS Code's editor
+
+### Backward compatibility
+- Inline scripts (`"script": "pm.test(...)"`) still work
+- `scriptRef` can reference either an inline key or a file path
+- Mixed formats coexist in the same suite
+
+## External blocks for test suites
+
+Large block nodes can be stored as separate `.block.json` files for better organization.
+
+### How it works
+- Open a block node, set **Storage** to **External**, and enter a **Block Ref**
+  such as `auth-flow` — it resolves to
+  `assets/suites/{suite-id}/blocks/auth-flow.block.json`
+- **New** creates the empty block file; **Open** opens it in a new Test Suite
+  panel for independent editing, and saving that panel writes back to the same
+  `.block.json`
+- External blocks start collapsed; their child nodes load when you expand them
+  (or when the suite runs). The suite tree remains metadata-only at startup.
+- Saving the suite or the block panel also persists external scripts nested
+  inside the block and clears their inline content from the block JSON
+- After a block panel saves, the parent Test Suite or block panel refreshes the
+  affected block node in place (unrelated unsaved edits are preserved)
+- Switching back to **Inline** moves the child nodes into `suite.json` and
+  deletes the external file on save
+
+### Benefits
+- Smaller suite JSON files
+- Independent version control for large blocks
+- Lazy loading — blocks are only loaded when expanded
+- Mix inline and external blocks in the same suite
+
+## Test coverage report
+
+Command Palette → `HTTP Forge: Show Test Coverage Report` — opens a visual dashboard showing:
+- Total endpoints, tested count, untested count, coverage percentage
+- Coverage heatmap (green = tested, red = untested)
+- Per-endpoint details table
+
+## Agent skills
+
+Reusable AI workflow templates stored in `.http-forge/skills/`. Default skills include:
+- **generate-tests**: Generate test assertions from response
+- **create-collection**: Create well-structured collection
+- **diagnose-failure**: Diagnose and fix failing tests
+- **ci-setup**: CI/CD pipeline setup
+- **create-test-suite**: Sanity/regression/smoke/E2E test suites
+
+AI agents can list and load skills via MCP (`list_skills`, `get_skill`) or CLI (`http-forge skills list/run`).
