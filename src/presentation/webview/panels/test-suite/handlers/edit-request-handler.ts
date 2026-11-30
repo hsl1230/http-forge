@@ -5,7 +5,7 @@
  * and re-syncing from the source collection.
  */
 
-import { type ITestSuiteStore, TestSuiteService } from '@http-forge/core';
+import { type ITestSuiteStore, TestSuiteService, materializeExternalContent, resolveSuiteDirectory } from '@http-forge/core';
 import * as vscode from 'vscode';
 import { getServiceContainer } from '../../../../../infrastructure/services/service-container';
 import { COMMAND_IDS } from '../../../../../shared/constants';
@@ -54,44 +54,57 @@ export class EditRequestHandler implements IMessageHandler {
 
         // Resolve the suite request node (top-level or nested in a block).
         let sr = message.request || null;
-        if (!sr) {
-            const findNode = (nodes: any[]): any => {
-                for (const n of nodes || []) {
-                    if (n?.type === 'request' && n?.request && (!message.slug || n.request.slug === message.slug || n.request.requestId === message.slug)) {
-                        return n.request;
-                    }
-                    const nested = findNode(n?.nodes || n?.then || n?.else || n?.default || []);
-                    if (nested) return nested;
-                    if (Array.isArray(n?.elseif)) {
-                        for (const b of n.elseif) {
-                            const found = findNode(b?.nodes || []);
-                            if (found) return found;
-                        }
-                    }
-                    if (Array.isArray(n?.cases)) {
-                        for (const c of n.cases) {
-                            const found = findNode(c?.nodes || []);
-                            if (found) return found;
-                        }
+        const findNode = (nodes: any[]): any => {
+            for (const n of nodes || []) {
+                if (n?.type === 'request' && n?.request && (!message.slug || n.request.slug === message.slug || n.request.requestId === message.slug)) {
+                    return n.request;
+                }
+                const nested = findNode(n?.nodes || n?.then || n?.else || n?.default || []);
+                if (nested) return nested;
+                if (Array.isArray(n?.elseif)) {
+                    for (const b of n.elseif) {
+                        const found = findNode(b?.nodes || []);
+                        if (found) return found;
                     }
                 }
-                return null;
-            };
+                if (Array.isArray(n?.cases)) {
+                    for (const c of n.cases) {
+                        const found = findNode(c?.nodes || []);
+                        if (found) return found;
+                    }
+                }
+            }
+            return null;
+        };
+        if (!sr) {
             sr = findNode(suite.nodes || []);
         }
+        // External blocks are lazy (`nodes: []`), so their request nodes are not
+        // in memory. Materialize block files on demand to recover the node's
+        // slug/collection metadata (needed for a correct edit + save-back).
+        if (!sr) {
+            const suitesDir = getServiceContainer().config?.getSuitesPath?.();
+            const suiteDir = suite.suiteDirOverride
+                || (suitesDir ? resolveSuiteDirectory(suitesDir, suite) : undefined);
+            if (suiteDir) {
+                sr = findNode(materializeExternalContent(suite.nodes || [], suiteDir, suite.scripts));
+            }
+        }
         // Fall back to metadata carried by the webview (e.g. a result row
-        // whose request node is inside an external block that was never loaded).
+        // whose request node could not be resolved above).
         if (!sr) {
             const collectionId = message.collectionId;
             const requestId = message.requestId;
-            const collectionName = message.collectionName;
-            const name = message.name;
-            if (!collectionId && !collectionName) return;
+            let collectionName = message.collectionName;
+            let name = message.name;
             if (!requestId) return;
             let resolvedCollectionId = collectionId;
             if (!resolvedCollectionId && collectionName) {
                 const collection = getServiceContainer().collection.getCollectionByName(collectionName);
-                if (collection) resolvedCollectionId = collection.id;
+                if (collection) {
+                    resolvedCollectionId = collection.id;
+                    collectionName = collection.name;
+                }
             }
             if (!resolvedCollectionId && requestId) {
                 for (const collection of getServiceContainer().collection.getAllCollections()) {
@@ -101,7 +114,12 @@ export class EditRequestHandler implements IMessageHandler {
                         const detail = getServiceContainer().collection.getRequestDetail?.(collection.id, requestId);
                         if (detail) found = detail;
                     }
-                    if (found) { resolvedCollectionId = collection.id; break; }
+                    if (found) {
+                        resolvedCollectionId = collection.id;
+                        collectionName = collection.name;
+                        if (!name) name = found.name;
+                        break;
+                    }
                 }
             }
             if (!resolvedCollectionId) return;
@@ -110,7 +128,7 @@ export class EditRequestHandler implements IMessageHandler {
 
         // Prefer the suite's embedded request copy (the customized version) when
         // present; fall back to hydrating from the collection.
-        const entry = message.slug ? this.suiteStore.getRequestBySlug(message.slug) : null;
+        const entry = this.suiteStore.resolveRequestEntry(sr as any);
         let fullRequest = entry?.request ? { ...entry.request } : sr;
         if (!entry?.request) {
             try {

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - "Open Original" / "Edit request" now work for requests nested inside blocks, requests whose result collection name was missing, and light-loaded collections.
 - Result rows now carry the collection name so result-context actions can resolve the source request.
+- "Edit" on result rows for requests inside unexpanded external blocks now resolves the block file on demand, so the request opens with its suite slug and saves persist.
 - Result rows from the non-storage fallback also include the collection name, so Edit/Open Original resolve there too.
 - Suite and external-block panels reuse the injected `TestSuiteService` instead of creating extra file watchers.
 - Editing a suite request now starts from the suite's embedded request copy, preserving customizations instead of overwriting them with the collection version.
