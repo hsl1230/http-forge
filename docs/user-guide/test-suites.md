@@ -140,10 +140,9 @@ A suite request has two independent script layers:
 2. **Node-level inline scripts (advanced JSON).** A request node can also carry
    `preRequestScript` and `postResponseScript` (string or string array) directly
    in `suite.json`. These are separate from the `{slug}/scripts/*.js` files.
-   The headless suite executor (CLI/MCP) runs them around the request: the pre
-   script can mutate `pm.request`, and the post script sees `pm.response`. They
-   are used by generated suites; the VS Code flow runner does not execute them
-   today.
+   Every runner (VS Code, CLI, and MCP) executes them around the request: the
+   pre script can mutate `pm.request`, and the post script sees `pm.response`.
+   Generated suites use them.
 
 Where suite files live:
 
@@ -196,12 +195,12 @@ transformations.
   node and deletes the external file when the suite is saved.
 - **External scripts are the source of truth.** Edit them in the VS Code editor
   (the **Open** button opens `scripts/<ref>.js`), and they load on demand.
-- **Phase:** `pre` (default) and `post` select the context the headless suite
-  executor provides: `pre` runs before the next request, `post` runs with the
-  last response (`pm.response`). In the VS Code flow runner, standalone script
-  nodes currently execute with a synthetic request context regardless of phase
-  — use them for variable/scenario setup, and put response assertions in the
-  request's post-response scripts.
+- **Phase:** `pre` (default) and `post` select the context: `pre` runs before
+  the next request, `post` runs with the last response (`pm.response`). In every
+  runner (VS Code, CLI, and MCP), a `post` script node sees the most recent
+  response; if no request has run yet, `pm.response` is undefined. Put response
+  assertions in the request's post-response scripts when they must always run
+  immediately after that request.
 
 ### `block` — group nodes
 
@@ -497,10 +496,12 @@ request's own scripts (`request.scripts`). The separate node-level
 `preRequestScript`/`postResponseScript` fields, when present, stay in
 `suite.json` on the request node and are not written here.
 
-Suite requests are hydrated from their source collection when the suite runs.
-This includes body content stored in an external `body.json`, so a request body
-edited in the collection is picked up by suite runs. If a request was already
-loaded before `body.json` was added, reopen it or refresh collections first.
+Suite requests execute the suite's embedded request copy (URL, params,
+headers, auth, and request scripts), not the live collection version. The body
+is re-hydrated from the source collection when the request has an external
+`body.json`, so a body edited in the collection is picked up by suite runs. If a
+request was already loaded before `body.json` was added, reopen it or refresh
+collections first.
 
 ## Save on close
 

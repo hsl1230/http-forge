@@ -14,8 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Upgraded `@http-forge/core` to `^1.1.1`.
+- Test Suite runs now execute through the shared core `SuiteExecutor`; the extension-only flow executor was removed. Node-level scripts, `pm.iterationData`, `pm.setNextRequest`, cookies, abort handling, and data-driven iterations now behave identically in VS Code, the CLI, and MCP.
 
 ### Fixed
+
+- Suite runs execute the suite's embedded request copies and request-level scripts, so customized requests run the same way they are edited (instead of falling back to the live collection version).
+- Run progress, per-request statistics, and the final report are driven by core observer events, so Results-tab rows and the HTML report stay in sync on stopped and failed runs.
 
 - "Open Original" / "Edit request" now work for requests nested inside blocks, requests whose result collection name was missing, and light-loaded collections.
 - Result rows now carry the collection name so result-context actions can resolve the source request.
