@@ -21,7 +21,7 @@ This guide is split by how you use HTTP Forge. Start with the guide that matches
 - [Scripts & Assertions](scripts-assertions.md)
 - [Custom Modules](custom-modules.md)
 - [History & Shared History](history-shared.md)
-- [Test Suites](test-suites.md)
+- [Test Suites](test-suites.md) — node reference (`request`, `script`, `block`, `if`, `switch`, `for`, `while`), flow editing, running, results
 - [MCP Server](mcp-server.md) — expose your collections to AI agents (Claude, Copilot, etc.)
 - [AI Features](extension.md#11-ai-features) — enhance collections, BYOK, inline autocomplete, AI debugging, coverage reports, agent skills (Copilot or BYOK)
 - [Flows](flows.md)

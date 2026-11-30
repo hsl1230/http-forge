@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.1.1 - 2026-11-28
 
+### Added
+
+- User guide: a test suite node reference covering `request`, `script`, `block`, `if`, `switch`, `for`, and `while` nodes, including fields, JSON examples, and usage notes.
+
 ### Changed
 
 - Upgraded `@http-forge/core` to `^1.1.1`.
@@ -20,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Suite and external-block panels reuse the injected `TestSuiteService` instead of creating extra file watchers.
 - Editing a suite request now starts from the suite's embedded request copy, preserving customizations instead of overwriting them with the collection version.
 - Editing an external block nested under `blocks/` resolves the correct parent suite directory.
+- `pm.setNextRequest(...)` now works in suites that contain blocks, branches, or loops — including `pm.setNextRequest(null)`, which stops the run. Suite runs use one execution path, so flat and flow suites honor the same flow-control APIs.
 
 ## 1.1.0 - 2026-11-27
 

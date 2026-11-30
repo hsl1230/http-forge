@@ -116,7 +116,7 @@
         },
         "condition": {
           "type": "string",
-          "description": "JS boolean expression evaluated before entering this node"
+          "description": "Guard condition: JS boolean expression evaluated before entering this node. For `for` loops use `loopCondition` for the loop continuation condition."
         }
       }
     },
@@ -196,7 +196,7 @@
               "$ref": "#/definitions/SuiteRequest"
             },
             "preRequestScript": {
-              "description": "Inline pre-request script (string or array)",
+              "description": "Node-level inline pre-request script (string or array). Separate from the request's own scripts in <slug>/scripts/pre-request.js.",
               "oneOf": [
                 {
                   "type": "string"
@@ -210,7 +210,7 @@
               ]
             },
             "postResponseScript": {
-              "description": "Inline post-response script (string or array)",
+              "description": "Node-level inline post-response script (string or array). Separate from the request's own scripts in <slug>/scripts/post-response.js.",
               "oneOf": [
                 {
                   "type": "string"
@@ -243,6 +243,18 @@
             "type": {
               "type": "string",
               "const": "block"
+            },
+            "storage": {
+              "type": "string",
+              "enum": [
+                "inline",
+                "external"
+              ],
+              "description": "Storage mode for child nodes. Inline (default) keeps them in suite.json; external stores them in blocks/<ref>.block.json."
+            },
+            "blockRef": {
+              "type": "string",
+              "description": "External block file reference (only when storage is external). `setup`, `setup.block.json`, and `blocks/setup.block.json` all resolve to blocks/setup.block.json."
             },
             "nodes": {
               "type": "array",
@@ -437,7 +449,7 @@
             },
             "maxIterations": {
               "type": "number",
-              "description": "Safety ceiling on loop iterations (default 1000)"
+              "description": "Safety ceiling on loop iterations (default 100; clamped to 1-10,000)"
             }
           }
         }
@@ -473,7 +485,7 @@
             },
             "maxIterations": {
               "type": "number",
-              "description": "Safety ceiling on loop iterations (default 1000)"
+              "description": "Safety ceiling on loop iterations (default 100; clamped to 1-10,000)"
             }
           }
         }
@@ -511,7 +523,15 @@
             },
             "scriptRef": {
               "type": "string",
-              "description": "Key into the suite's scripts library"
+              "description": "Inline library key (legacy) or external file reference. `setup`, `setup.js`, and `scripts/setup.js` all resolve to scripts/setup.js when storage is external."
+            },
+            "storage": {
+              "type": "string",
+              "enum": [
+                "inline",
+                "external"
+              ],
+              "description": "Storage mode. Inline (default) keeps the code in suite.json; external stores it in scripts/<ref>.js."
             },
             "phase": {
               "type": "string",

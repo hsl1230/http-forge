@@ -69,6 +69,19 @@ export interface FlowRunRuntime {
     ): Promise<{ variables: Record<string, string>; completedCount: number }>;
 }
 
+/**
+ * Result of executing a node list. `jumpTo` carries `pm.setNextRequest`:
+ * - `undefined` → continue normally
+ * - `null` → stop the current iteration
+ * - `string` → jump to the first request node with that name in the nearest
+ *   enclosing sibling list; propagate outward when it is not found there.
+ */
+interface FlowExecutionOutcome {
+    variables: Record<string, string>;
+    completedCount: number;
+    jumpTo?: string | null;
+}
+
 export class FlowRunExecutor {
     constructor(private readonly runtime: FlowRunRuntime) {}
 
@@ -147,15 +160,16 @@ export class FlowRunExecutor {
         config: SuiteRunConfiguration,
         activeBlockLabel?: string,
         blockDepth: number = 0
-    ): Promise<{ variables: Record<string, string>; completedCount: number }> {
+    ): Promise<FlowExecutionOutcome> {
         let currentVariables = { ...variables };
         let currentCompleted = completedCount;
 
-        for (const node of nodes || []) {
+        for (let index = 0; index < (nodes?.length ?? 0); index++) {
             if (this.runtime.isAborted()) {
                 break;
             }
-            const result = await this.executeFlowNode(
+            const node = nodes[index];
+            const outcome = await this.executeFlowNode(
                 suite,
                 node,
                 currentVariables,
@@ -170,8 +184,23 @@ export class FlowRunExecutor {
                 activeBlockLabel,
                 blockDepth
             );
-            currentVariables = result.variables;
-            currentCompleted = result.completedCount;
+            currentVariables = outcome.variables;
+            currentCompleted = outcome.completedCount;
+
+            if (outcome.jumpTo !== undefined) {
+                if (outcome.jumpTo === null) {
+                    return { variables: currentVariables, completedCount: currentCompleted, jumpTo: null };
+                }
+                // Jump within this sibling list, including backwards (same
+                // first-match semantics the flat-suite runner used).
+                const targetIndex = nodes.findIndex(
+                    (candidate) => this.requestNodeName(candidate) === outcome.jumpTo
+                );
+                if (targetIndex === -1) {
+                    return { variables: currentVariables, completedCount: currentCompleted, jumpTo: outcome.jumpTo };
+                }
+                index = targetIndex - 1;
+            }
         }
 
         return { variables: currentVariables, completedCount: currentCompleted };
@@ -191,7 +220,7 @@ export class FlowRunExecutor {
         config: SuiteRunConfiguration,
         activeBlockLabel?: string,
         blockDepth: number = 0
-    ): Promise<{ variables: Record<string, string>; completedCount: number }> {
+    ): Promise<FlowExecutionOutcome> {
         if (!node || typeof node !== 'object' || node.enabled === false) {
             return { variables, completedCount };
         }
@@ -237,7 +266,7 @@ export class FlowRunExecutor {
             });
             const requestGroupPath = requestGrouping.groupPath || undefined;
 
-            return this.runtime.handleRequestExecutionResult(
+            const handled = await this.runtime.handleRequestExecutionResult(
                 entry,
                 result,
                 iteration,
@@ -250,6 +279,7 @@ export class FlowRunExecutor {
                 requestGroupPath,
                 activeBlockLabel ? 'block' : 'folder'
             );
+            return { ...handled, jumpTo: result.nextRequest };
         }
 
         if (node.type === 'block') {
@@ -364,6 +394,9 @@ export class FlowRunExecutor {
                 const result = await this.executeFlowNodes(suite, this.getChildNodes(node), currentVariables, cookieJar, environmentId, iteration, iterationCount, this.runtime.getCurrentEstimatedTotal(), currentCompleted, messenger, config, activeBlockLabel, blockDepth);
                 currentVariables = result.variables;
                 currentCompleted = result.completedCount;
+                if (result.jumpTo !== undefined) {
+                    return { variables: currentVariables, completedCount: currentCompleted, jumpTo: result.jumpTo };
+                }
                 executedLoops++;
             }
             const actualCount = perLoopEstimate * executedLoops;
@@ -400,6 +433,9 @@ export class FlowRunExecutor {
                 const result = await this.executeFlowNodes(suite, this.getChildNodes(node), currentVariables, cookieJar, environmentId, iteration, iterationCount, this.runtime.getCurrentEstimatedTotal(), currentCompleted, messenger, config, activeBlockLabel, blockDepth);
                 currentVariables = result.variables;
                 currentCompleted = result.completedCount;
+                if (result.jumpTo !== undefined) {
+                    return { variables: currentVariables, completedCount: currentCompleted, jumpTo: result.jumpTo };
+                }
                 executedLoops++;
                 currentVariables = await this.runFlowScript(suite, node, this.normalizeFlowScript(node.update), currentVariables, environmentId, iteration, iterationCount);
                 this.runtime.logInfo(
@@ -424,6 +460,17 @@ export class FlowRunExecutor {
             }
         }
         return [];
+    }
+
+    /**
+     * Name used by `pm.setNextRequest` matching. Mirrors the flat-suite
+     * runner, which matched `suiteRequest.name || request.name`.
+     */
+    private requestNodeName(node: any): string | undefined {
+        if (!node || typeof node !== 'object' || node.type !== 'request') {
+            return undefined;
+        }
+        return node.request?.name || node.name;
     }
 
     /**

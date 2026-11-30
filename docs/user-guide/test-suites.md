@@ -4,7 +4,7 @@ Test suites let you run multi-step API scenarios as a flow graph with summary re
 
 ## Create a suite
 1. Create a suite under `storage.root/suites`.
-2. Build the flow with nodes:
+2. Build the flow with nodes — see [Node reference](#node-reference) for each type:
    - request
    - script
    - if / elseif / else
@@ -47,6 +47,350 @@ For non-request nodes, the edit dialog opens immediately after creation so condi
 ### Reorder and structure
 - Drag and drop to reorder nodes and move request nodes across branches.
 - Collapse/expand nodes to keep large suites manageable.
+
+## Node reference
+
+A suite is an ordered tree of nodes. Every node has a `type`, the common fields
+below, and type-specific fields. Nodes run top-to-bottom; container nodes run
+their children in order.
+
+| Node | Type picker | Use it for | Children |
+|---|---|---|---|
+| `request` | **Request** | Call a request from a collection | — |
+| `script` | **Script** | Setup/teardown, variables, small transforms | — |
+| `block` | **Block** | Group a sub-flow under one label | `nodes` |
+| `if` | **If / Else** | Branch on a condition | `then` / `elseif` / `else` |
+| `switch` | **Switch** | Route on one value | `cases` / `default` |
+| `for` | **For Loop** | Counted/repeat loop with init/condition/update | `nodes` |
+| `while` | **While Loop** | Poll or loop while a condition is true | `nodes` |
+
+### Common node fields
+
+| UI label | JSON field | Behavior |
+|---|---|---|
+| **Label** | `name` | Display name in the flow tree. |
+| **Guard Condition** (skip if false) | `condition` | JavaScript boolean expression evaluated **before** the node. When false, the node and its children are skipped. |
+| **Disable / Enable** (⋯ menu) | `enabled` | `false` skips the node without deleting it. Default `true`. |
+| — | `id` | Optional stable node id used by the editor. |
+
+Evaluation order is `enabled` first, then `condition`, then the node's own
+logic. The guard condition is separate from an `if` node's branch condition and
+a `for` node's loop condition. Conditions and scripts use the `pm`, `ctx`, and
+`hf` aliases — see [Scripts & Assertions](scripts-assertions.md).
+
+The flow-tree **⋯** menu also provides **Edit**, **Remove**, and for request
+nodes **Open Original** and **Reset to Collection**. Branch controls appear on
+the tree: **+ Add Else If**, **+ Add Else**, **+ Add Case**, **+ Add Default**.
+
+### `request` — run a collection request
+
+Type picker: **Request** — “Run a request from a collection”.
+
+Use a request node to call any request from a collection. The node stores a
+reference (`collectionId`, `requestId`, name, method), not a copy of the request.
+The node editor shows the reference read-only; use **Open Request Tester Editor**
+to customize the suite-local copy (URL, params, headers, body, auth, scripts,
+settings) and **Save to Suite**. Customizations are stored under
+`<suite-dir>/<request-slug>/` and are used by suite runs without changing the
+source collection request.
+
+| Field | JSON | Notes |
+|---|---|---|
+| Request reference | `request.collectionId`, `request.requestId`, `request.name`, `request.method` | Required. |
+| Suite-local copy | `request.slug` | Folder slug for the customized copy. Contains `request.json` plus `scripts/pre-request.js` and `scripts/post-response.js`. Optional. |
+| Display metadata | `request.collectionName`, `request.folderPath`, `request.description` | Cached for display. |
+| Per-request enabled flag | `request.enabled` | Legacy flag; the node-level `enabled` is the normal toggle. |
+
+```json
+{
+  "id": "r-login",
+  "type": "request",
+  "name": "Login",
+  "request": {
+    "slug": "login",
+    "collectionId": "auth_mwxauth00001",
+    "collectionName": "auth",
+    "requestId": "auth_forgerock_login_request",
+    "name": "FORGEROCK - Login Request",
+    "method": "GET"
+  }
+}
+```
+
+#### Request scripts
+
+A suite request has two independent script layers:
+
+1. **The request's own scripts (normal path).** Edit the request via
+   **Open Request Tester Editor** and click **Save to Suite**. HTTP Forge writes
+   the customized request to `<suite-dir>/<slug>/request.json` and its scripts to:
+
+   ```
+   <suite-dir>/<slug>/scripts/
+   |-- pre-request.js
+   `-- post-response.js
+   ```
+
+   On load, these files are read back into the request as `request.scripts`, so
+   every runner executes them exactly like a collection request's scripts
+   (`pm.request` in pre-request, `pm.response` in post-response). This is the
+   normal way to add per-request scripts to a suite. See
+   [Suite storage layout for customized requests](#suite-storage-layout-for-customized-requests).
+
+2. **Node-level inline scripts (advanced JSON).** A request node can also carry
+   `preRequestScript` and `postResponseScript` (string or string array) directly
+   in `suite.json`. These are separate from the `{slug}/scripts/*.js` files.
+   The headless suite executor (CLI/MCP) runs them around the request: the pre
+   script can mutate `pm.request`, and the post script sees `pm.response`. They
+   are used by generated suites; the VS Code flow runner does not execute them
+   today.
+
+Where suite files live:
+
+| What | Location |
+|---|---|
+| Request pre/post scripts | `<suite-dir>/<request-slug>/scripts/pre-request.js`, `post-response.js` |
+| External script node | `<suite-dir>/scripts/<script-ref>.js` |
+| External block | `<suite-dir>/blocks/<block-ref>.block.json` |
+
+### `script` — run JavaScript
+
+Type picker: **Script** — “Run a script (pm.variables, pm.environment …)”.
+
+Script nodes run JavaScript in the suite flow. Use them for setup/teardown,
+building request data, storing values for later requests, logging, and small
+transformations.
+
+| Field | JSON | Notes |
+|---|---|---|
+| **Storage** | `storage` | `inline` (default) stores the code in `suite.json`; `external` stores it in `<suite-dir>/scripts/<ref>.js`. |
+| **Script Ref** | `scriptRef` | External file reference. `login-helper`, `login-helper.js`, and `scripts/login-helper.js` all resolve to `scripts/login-helper.js`. |
+| **Inline Script** | `script` | Inline source (string or string array) shown in the Monaco editor. |
+| **Phase** | `phase` | `pre` (default) or `post`. |
+
+```json
+{
+  "id": "s-setup",
+  "type": "script",
+  "name": "Build scenario variables",
+  "phase": "pre",
+  "script": [
+    "pm.variables.set('requestId', String(Date.now()));"
+  ]
+}
+```
+
+```json
+{
+  "id": "s-helper",
+  "type": "script",
+  "name": "Login helper",
+  "storage": "external",
+  "scriptRef": "scripts/login-helper.js",
+  "phase": "pre"
+}
+```
+
+- **Inline ↔ External:** switching to External moves the editor content into
+  `scripts/<ref>.js`; switching back to Inline moves the file content into the
+  node and deletes the external file when the suite is saved.
+- **External scripts are the source of truth.** Edit them in the VS Code editor
+  (the **Open** button opens `scripts/<ref>.js`), and they load on demand.
+- **Phase:** `pre` (default) and `post` select the context the headless suite
+  executor provides: `pre` runs before the next request, `post` runs with the
+  last response (`pm.response`). In the VS Code flow runner, standalone script
+  nodes currently execute with a synthetic request context regardless of phase
+  — use them for variable/scenario setup, and put response assertions in the
+  request's post-response scripts.
+
+### `block` — group nodes
+
+Type picker: **Block** — “Group nodes together”.
+
+A block groups child nodes under one label and one result group. It is a
+grouping scope, not a loop or conditional: its children run once, in order.
+Use it for reusable setup/teardown sections or to keep a large sub-flow out of
+`suite.json`.
+
+| Field | JSON | Notes |
+|---|---|---|
+| **Label** | `name` | Required display label; also used as the result group label. |
+| **Storage** | `storage` | `inline` (default) keeps children in `suite.json`; `external` stores them in `<suite-dir>/blocks/<ref>.block.json`. |
+| **Block Ref** | `blockRef` | External file reference. `setup`, `setup.block.json`, and `blocks/setup.block.json` all resolve to `blocks/setup.block.json`. |
+| Children | `nodes` | Child flow nodes. Empty in `suite.json` for an unexpanded external block. |
+
+```json
+{
+  "id": "b-setup",
+  "type": "block",
+  "name": "Setup",
+  "nodes": [
+    { "type": "script", "name": "Seed variables", "script": "pm.variables.set('step', 'setup');" }
+  ]
+}
+```
+
+```json
+{
+  "id": "b-setup",
+  "type": "block",
+  "name": "Setup",
+  "storage": "external",
+  "blockRef": "blocks/setup.block.json",
+  "nodes": []
+}
+```
+
+An external block file is `{ "id": "setup", "name": "Setup", "nodes": […] }`.
+External blocks are lazy-loaded: they are collapsed by default, load when
+expanded or executed, and the **Open** button opens the block file in its own
+Test Suite panel. Saving there writes the block file and refreshes the parent
+panel. Switching back to Inline moves the children into `suite.json` and
+deletes the block file on save.
+
+### `if` / `elseif` / `else` — branch
+
+Type picker: **If / Else** — “Conditional branch on a JS expression”.
+
+The `if` expression is evaluated once. The first truthy branch runs:
+`if` → each `elseif` in order → `else`. Only one branch runs; if none match,
+execution continues after the node.
+
+| Field | JSON | Notes |
+|---|---|---|
+| **Condition** | `if` | JS expression for the main branch. Required. |
+| Then branch | `then` | Nodes run when the condition is true. Required. |
+| Else-if branches | `elseif` | Array of `{ "condition": "…", "nodes": […] }`. Add with **+ Add Else If**. |
+| Else branch | `else` | Nodes run when no branch matches. Add with **+ Add Else**. |
+
+```json
+{
+  "id": "if-login",
+  "type": "if",
+  "name": "Login succeeded?",
+  "if": "pm.variables.get('loginStatus') === '200'",
+  "then": [
+    { "type": "request", "request": { "collectionId": "content", "collectionName": "content", "requestId": "get_favorites", "name": "Get favorites", "method": "GET" } }
+  ],
+  "elseif": [
+    { "condition": "pm.variables.get('loginStatus') === '401'", "nodes": [] }
+  ],
+  "else": [
+    { "type": "script", "name": "Mark login failed", "script": "pm.variables.set('loginFailed', 'true');" }
+  ]
+}
+```
+
+The node-level **Guard Condition** is evaluated before the `if` node; if it is
+false, the whole `if`/`elseif`/`else` structure is skipped.
+
+Flow conditions are evaluated against suite variables, the environment, globals,
+and the `pm`/`ctx`/`hf` aliases. `pm.response` is only available inside a
+request's post-response script — to branch on a response, store the value first
+(for example `pm.variables.set('loginStatus', String(pm.response.status));` in
+the login request's post-response script) and compare that variable in `if`,
+`switch`, `for`, `while`, or a guard condition.
+
+### `switch` — multi-branch
+
+Type picker: **Switch** — “Multi-branch switch on a JS expression”.
+
+The switch expression is evaluated once, then cases are checked in order.
+A case matches when:
+
+- it has `equals`, and the expression result is strictly equal to it; or
+- it has no `equals`, and its `condition` expression is truthy.
+
+The first matching case runs; otherwise `default` runs; otherwise execution
+continues after the node.
+
+| Field | JSON | Notes |
+|---|---|---|
+| **Switch Expression** | `expression` | JS expression evaluated once. Required. |
+| Cases | `cases` | Array of `{ "equals"?: …, "condition"?: "…", "nodes": […] }`. Add with **+ Add Case**. |
+| Default branch | `default` | Nodes run when no case matches. Add with **+ Add Default**. |
+
+```json
+{
+  "id": "sw-role",
+  "type": "switch",
+  "name": "Role routing",
+  "expression": "pm.variables.get('role')",
+  "cases": [
+    { "equals": "admin", "nodes": [] },
+    { "condition": "pm.variables.get('isEditor') === 'true'", "nodes": [] }
+  ],
+  "default": []
+}
+```
+
+### `for` — counted loop
+
+Type picker: **For Loop** — “Init / condition / update loop”.
+
+| Field | JSON | Notes |
+|---|---|---|
+| **Init Script** | `init` | Runs once before the loop. String or string array. |
+| **Loop Condition** | `loopCondition` | JS expression evaluated before each iteration. |
+| **Update** | `update` | Runs after each loop body. String or string array. |
+| **Max Iterations** | `maxIterations` | Safety cap. Default `100`, clamped to 1–10,000. |
+| Body | `nodes` | Nodes executed on each iteration. |
+
+```json
+{
+  "id": "for-retry",
+  "type": "for",
+  "name": "Retry 3 times",
+  "init": ["pm.variables.set('i', 0);"],
+  "loopCondition": "Number(pm.variables.get('i')) < 3",
+  "update": ["pm.variables.set('i', Number(pm.variables.get('i')) + 1);"],
+  "maxIterations": 100,
+  "nodes": [
+    { "type": "script", "name": "Attempt", "script": "pm.variables.set('attempt', pm.variables.get('i'));" }
+  ]
+}
+```
+
+There is no implicit loop counter: set and update your own variable in
+`init`/`update`. Prefer **Loop Condition** (`loopCondition`); for legacy suites
+the executor falls back to the node's `condition` when `loopCondition` is empty,
+but the UI’s Guard Condition and Loop Condition are different fields. The loop
+stops when it exceeds `maxIterations` (the headless runner reports an error).
+
+### `while` — conditional loop
+
+Type picker: **While Loop** — “Loop while a JS expression is true”.
+
+| Field | JSON | Notes |
+|---|---|---|
+| **Loop While** | `while` | JS expression evaluated before each iteration. Required. |
+| **Max Iterations** | `maxIterations` | Safety cap. Default `100`, clamped to 1–10,000. |
+| Body | `nodes` | Nodes executed on each iteration. |
+
+```json
+{
+  "id": "while-ready",
+  "type": "while",
+  "name": "Poll until ready",
+  "while": "pm.variables.get('status') !== 'READY'",
+  "maxIterations": 20,
+  "nodes": []
+}
+```
+
+A loop that exceeds `maxIterations` stops (the headless runner reports an
+error). Use a `script` node inside the body (or a request’s post-response
+script) to update the variable the condition reads.
+
+### Execution order and skipping
+
+- `enabled: false` → the node and its children are skipped.
+- Guard `condition` false → the node and its children are skipped.
+- `block` → runs its children once, in order.
+- `if` / `switch` → evaluates the expression and runs only the selected branch.
+- `for` / `while` → runs the body repeatedly, subject to `maxIterations`.
+- `request` → runs the referenced collection request.
+- `script` → runs the inline or external script.
 
 ## Run a suite
 1. Select a suite.
@@ -147,6 +491,11 @@ suites/<suite-id>/<request-slug>/
     |-- pre-request.js
     `-- post-response.js
 ```
+
+These `scripts/pre-request.js` and `scripts/post-response.js` files are the
+request's own scripts (`request.scripts`). The separate node-level
+`preRequestScript`/`postResponseScript` fields, when present, stay in
+`suite.json` on the request node and are not written here.
 
 Suite requests are hydrated from their source collection when the suite runs.
 This includes body content stored in an external `body.json`, so a request body
@@ -291,7 +640,11 @@ pm.setNextRequest(null);
 pm.execution.skipRequest();
 ```
 
-These APIs affect suite runs only.
+These APIs affect suite runs only. A jump targets the first `request` node
+with that name in the nearest enclosing list (a block, branch, or the top
+level) and searches outward if it is not found there. `pm.setNextRequest(null)`
+stops the run; if the named request cannot be found, the run stops and a
+warning is written to the Test Suite output channel.
 
 ## Data-driven testing
 
@@ -327,9 +680,10 @@ Postman-style intent: run login, branch on response status, run recovery step on
 
 HTTP Forge pattern:
 1. `request` node: Login
-2. `if` node condition: `pm.response && pm.response.status === 200`
-3. `then` branch: next happy-path request nodes
-4. `else` branch: fallback request or script node
+2. In the login request's post-response script: `pm.variables.set('loginStatus', String(pm.response.status));`
+3. `if` node condition: `pm.variables.get('loginStatus') === '200'`
+4. `then` branch: next happy-path request nodes
+5. `else` branch: fallback request or script node
 
 ### Example: Switch branch by role
 

@@ -147,27 +147,8 @@ export class SuiteRunHandler implements IMessageHandler, FlowRunRuntime {
         }
 
         const topLevelNodes = Array.isArray(suite.nodes) ? suite.nodes : [];
-        const isFlatRequestSuite = topLevelNodes.every((node: any) => node?.type === 'request');
-        const flatRequests: SuiteRequestEntry[] = [];
 
-        if (isFlatRequestSuite) {
-            getServiceContainer().console.info(`[SuiteRunHandler] suite.nodes count: ${suite.nodes.length}`, 'Test Suite');
-            for (const node of topLevelNodes) {
-                if ((node as any).enabled === false) continue;
-                const req = (node as any).request;
-                getServiceContainer().console.info(`[SuiteRunHandler] resolving node: collectionId=${req?.collectionId} requestId=${req?.requestId} name=${req?.name}`, 'Test Suite');
-                const entry = this.suiteStore.resolveRequestEntry(req);
-                if (entry) {
-                    flatRequests.push(entry);
-                } else {
-                    vscode.window.showWarningMessage(`Could not resolve request "${req?.name}" — check that its collection is loaded.`);
-                }
-            }
-        }
-
-        const totalRequestsPerIteration = isFlatRequestSuite
-            ? flatRequests.length
-            : this.flowExecutor.estimateEnabledRequestNodes(topLevelNodes, config);
+        const totalRequestsPerIteration = this.flowExecutor.estimateEnabledRequestNodes(topLevelNodes, config);
 
         if (totalRequestsPerIteration === 0) {
             vscode.window.showErrorMessage('No executable requests found in this suite.');
@@ -272,72 +253,33 @@ export class SuiteRunHandler implements IMessageHandler, FlowRunRuntime {
                 this.currentIterationData = { ...dataRow };
                 let iterationVariables = { ...accumulatedVariables, ...dataRow };
 
-                if (isFlatRequestSuite) {
-                    for (let i = 0; i < flatRequests.length; i++) {
-                        if (this.abortController.signal.aborted) {
-                            break;
-                        }
+                const flowResult = await this.flowExecutor.executeFlowNodes(
+                    suite,
+                    topLevelNodes,
+                    iterationVariables,
+                    cookieJar,
+                    environmentId,
+                    iteration + 1,
+                    config.iterations,
+                    totalRequests,
+                    completedCount,
+                    messenger,
+                    config
+                );
+                completedCount = flowResult.completedCount;
+                iterationVariables = flowResult.variables;
 
-                        const entry = flatRequests[i];
-                        const result = await this.executeRequest(
-                            entry,
-                            iterationVariables,
-                            cookieJar,
-                            environmentId,
-                            (entry as any).folderAuthChain,
-                            (entry as any).collectionAuth,
-                            iteration + 1,
-                            config.iterations
+                // `pm.setNextRequest(null)` stops the run. An unresolved target
+                // is reported and also stops it so a jump is never silently
+                // ignored.
+                if (flowResult.jumpTo !== undefined) {
+                    if (typeof flowResult.jumpTo === 'string') {
+                        getServiceContainer().console.warn(
+                            `pm.setNextRequest target "${flowResult.jumpTo}" was not found; stopping run at iteration ${iteration + 1}`,
+                            'Test Suite'
                         );
-
-                        const handled = await this.handleRequestExecutionResult(
-                            entry,
-                            result,
-                            iteration + 1,
-                            totalRequests,
-                            completedCount,
-                            messenger,
-                            config.stopOnError
-                        );
-                        completedCount = handled.completedCount;
-                        iterationVariables = handled.variables;
-
-                        if (this.abortController.signal.aborted) {
-                            break;
-                        }
-
-                        if (result.nextRequest !== undefined) {
-                            if (result.nextRequest === null) {
-                                break;
-                            }
-                            const targetIndex = flatRequests.findIndex(
-                                (r: any) => (r.suiteRequest.name || r.request.name) === result.nextRequest
-                            );
-                            if (targetIndex !== -1) {
-                                i = targetIndex - 1;
-                            }
-                        }
-
-                        if (config.delay > 0) {
-                            await this.delay(config.delay);
-                        }
                     }
-                } else {
-                    const flowResult = await this.flowExecutor.executeFlowNodes(
-                        suite,
-                        topLevelNodes,
-                        iterationVariables,
-                        cookieJar,
-                        environmentId,
-                        iteration + 1,
-                        config.iterations,
-                        totalRequests,
-                        completedCount,
-                        messenger,
-                        config
-                    );
-                    completedCount = flowResult.completedCount;
-                    iterationVariables = flowResult.variables;
+                    break;
                 }
 
                 accumulatedVariables = { ...iterationVariables };
