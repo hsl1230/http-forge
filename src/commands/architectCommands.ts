@@ -70,7 +70,7 @@ export function registerArchitectCommands(ctx: CommandContext): void {
         const importer = container.resolve<OpenApiImporter>(ServiceIdentifiers.OpenApiImporter);
         const exporter = container.resolve<OpenApiExporter>(ServiceIdentifiers.OpenApiExporter);
         const inference = container.resolve<SchemaInferenceService>(ServiceIdentifiers.SchemaInferenceService);
-        const architect = new ApiArchitectService(importer, exporter, provider);
+        const architect = new ApiArchitectService(importer, exporter, provider, container.collection);
 
         const result = await vscode.window.withProgress(
           {

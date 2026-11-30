@@ -119,30 +119,26 @@ source collection request.
 
 #### Request scripts
 
-A suite request has two independent script layers:
+Per-request scripts live with the request itself. Edit the request via
+**Open Request Tester Editor** and click **Save to Suite**. HTTP Forge writes
+the customized request to `<suite-dir>/<slug>/request.json` and its scripts to:
 
-1. **The request's own scripts (normal path).** Edit the request via
-   **Open Request Tester Editor** and click **Save to Suite**. HTTP Forge writes
-   the customized request to `<suite-dir>/<slug>/request.json` and its scripts to:
+```
+<suite-dir>/<slug>/scripts/
+|-- pre-request.js
+`-- post-response.js
+```
 
-   ```
-   <suite-dir>/<slug>/scripts/
-   |-- pre-request.js
-   `-- post-response.js
-   ```
+On load, these files are read back into the request as `request.scripts`, so
+every runner executes them exactly like a collection request's scripts
+(`pm.request` in pre-request, `pm.response` in post-response). This is the only
+per-request script location; suite request nodes do not carry inline script
+fields.
 
-   On load, these files are read back into the request as `request.scripts`, so
-   every runner executes them exactly like a collection request's scripts
-   (`pm.request` in pre-request, `pm.response` in post-response). This is the
-   normal way to add per-request scripts to a suite. See
-   [Suite storage layout for customized requests](#suite-storage-layout-for-customized-requests).
-
-2. **Node-level inline scripts (advanced JSON).** A request node can also carry
-   `preRequestScript` and `postResponseScript` (string or string array) directly
-   in `suite.json`. These are separate from the `{slug}/scripts/*.js` files.
-   Every runner (VS Code, CLI, and MCP) executes them around the request: the
-   pre script can mutate `pm.request`, and the post script sees `pm.response`.
-   Generated suites use them.
+Use a `script` node for suite-level setup, teardown, or variable capture (for
+example, a `phase: "post"` script that reads `pm.response` after the preceding
+request). Put response assertions in the request's own post-response script so
+they count toward the request result. See the `script` node section below.
 
 Where suite files live:
 
@@ -492,9 +488,8 @@ suites/<suite-id>/<request-slug>/
 ```
 
 These `scripts/pre-request.js` and `scripts/post-response.js` files are the
-request's own scripts (`request.scripts`). The separate node-level
-`preRequestScript`/`postResponseScript` fields, when present, stay in
-`suite.json` on the request node and are not written here.
+request's own scripts (`request.scripts`). Suite request nodes do not carry
+separate inline script fields; use a `script` node for suite-level logic.
 
 Suite requests execute the suite's embedded request copy (URL, params,
 headers, auth, and request scripts), not the live collection version. The body

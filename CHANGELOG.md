@@ -14,7 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Upgraded `@http-forge/core` to `^1.1.1`.
-- Test Suite runs now execute through the shared core `SuiteExecutor`; the extension-only flow executor was removed. Node-level scripts, `pm.iterationData`, `pm.setNextRequest`, cookies, abort handling, and data-driven iterations now behave identically in VS Code, the CLI, and MCP.
+- Test Suite runs now execute through the shared core `SuiteExecutor`; the extension-only flow executor was removed. Request-level scripts, `pm.iterationData`, `pm.setNextRequest`, cookies, abort handling, and data-driven iterations now behave identically in VS Code, the CLI, and MCP.
+- Removed the advanced request-node `preRequestScript`/`postResponseScript` fields from the suite model, schema, and docs. Per-request scripts (including generated assertions) live in the request's own `scripts/`; suite-level setup/teardown uses `script` nodes.
+
+### Removed
+
+- `preRequestScript` / `postResponseScript` properties on suite request nodes. Legacy suites are migrated to adjacent `script` nodes when loaded or saved.
 
 ### Fixed
 

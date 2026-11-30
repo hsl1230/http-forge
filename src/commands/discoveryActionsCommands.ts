@@ -19,6 +19,7 @@
 import {
   computeProjectFreshness,
   detectProjectDrift,
+  buildStatusAssertionScript,
   generateFlowFromEndpoints,
   generateSuiteFromEndpoints,
   endpointToCreateRequestOptions,
@@ -97,9 +98,11 @@ export function registerDiscoveryActionCommands(ctx: CommandContext): void {
         // Create a request for every endpoint so suite nodes reference real ids.
         const endpointsWithIds: DiscoveredApi[] = [];
         for (const ep of endpoints) {
-          const req = await collectionService.createRequest(
-            endpointToCreateRequestOptions(ep, collection.id, baseUrl)
-          ) as any;
+          const opts = endpointToCreateRequestOptions(ep, collection.id, baseUrl);
+          const req = await collectionService.createRequest({
+            ...opts,
+            scripts: { postResponse: buildStatusAssertionScript(ep, false) },
+          }) as any;
           endpointsWithIds.push({ ...ep, id: req?.id });
         }
 

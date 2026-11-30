@@ -5,31 +5,36 @@
   "requests": [],
   "nodes": [
     {
-      "type": "request",
+      "type": "block",
       "name": "Login - Get JWT",
       "condition": "!pm.variables.get('token')",
-      "preRequestScript": [
-        "pm.variables.set('loginAttempted', true);"
-      ],
-      "postResponseScript": [
-        "const status = lastResult?.response?.status || 0;",
-        "pm.variables.set('loginStatus', status);",
-        "if (status >= 200 && status < 300) {",
-        "  const body = (() => {",
-        "    try { return JSON.parse(lastResult?.response?.body || '{}'); } catch { return {}; }",
-        "  })();",
-        "  if (body.token) pm.variables.set('token', body.token);",
-        "}"
-      ],
-      "request": {
-        "collectionId": "http_forge_showcase_mqshowcasecol",
-        "requestId": "login_get_jwt_mqshowcase0203",
-        "name": "Login - Get JWT",
-        "collectionName": "HTTP Forge Showcase",
-        "method": "POST",
-        "folderPath": "02 - Authentication",
-        "enabled": true
-      }
+      "nodes": [
+        {
+          "type": "script",
+          "name": "Login - Get JWT pre",
+          "phase": "pre",
+          "script": "pm.variables.set('loginAttempted', true);"
+        },
+        {
+          "type": "request",
+          "name": "Login - Get JWT",
+          "request": {
+            "collectionId": "http_forge_showcase_mqshowcasecol",
+            "requestId": "login_get_jwt_mqshowcase0203",
+            "name": "Login - Get JWT",
+            "collectionName": "HTTP Forge Showcase",
+            "method": "POST",
+            "folderPath": "02 - Authentication",
+            "enabled": true
+          }
+        },
+        {
+          "type": "script",
+          "name": "Login - Get JWT post",
+          "phase": "post",
+          "script": "const status = pm.response.code || 0;\npm.variables.set('loginStatus', status);\nif (status >= 200 && status < 300) {\n  const body = (() => {\n    try { return pm.response.json() || {}; } catch { return {}; }\n  })();\n  if (body.token) pm.variables.set('token', body.token);\n}"
+        }
+      ]
     },
     {
       "type": "if",
@@ -46,11 +51,13 @@
             "method": "GET",
             "folderPath": "02 - Authentication",
             "enabled": true
-          },
-          "postResponseScript": [
-            "const code = lastResult?.response?.status || 0;",
-            "pm.variables.set('userStatus', code);"
-          ]
+          }
+        },
+        {
+          "type": "script",
+          "name": "Get Current User (uses JWT) post",
+          "phase": "post",
+          "script": "const code = pm.response.code || 0;\npm.variables.set('userStatus', code);"
         }
       ],
       "elseif": [
@@ -108,12 +115,13 @@
             "method": "GET",
             "folderPath": "01 - HTTP Methods",
             "enabled": true
-          },
-          "postResponseScript": [
-            "const code = lastResult?.response?.status || 0;",
-            "if (code === 200) pm.variables.set('foundPost', true);",
-            "pm.variables.set('lastStatus', code);"
-          ]
+          }
+        },
+        {
+          "type": "script",
+          "name": "GET Post by ID post",
+          "phase": "post",
+          "script": "const code = pm.response.code || 0;\nif (code === 200) pm.variables.set('foundPost', true);\npm.variables.set('lastStatus', code);"
         }
       ]
     },
@@ -192,11 +200,13 @@
             "method": "GET",
             "folderPath": "05 - Advanced Features",
             "enabled": true
-          },
-          "postResponseScript": [
-            "pm.variables.set('pollCount', Number(pm.variables.get('pollCount') || 0) + 1);",
-            "pm.variables.set('lastStatus', lastResult?.response?.status || 0);"
-          ]
+          }
+        },
+        {
+          "type": "script",
+          "name": "Delay Response (timeout demo) post",
+          "phase": "post",
+          "script": "pm.variables.set('pollCount', Number(pm.variables.get('pollCount') || 0) + 1);\npm.variables.set('lastStatus', pm.response.code || 0);"
         }
       ]
     }

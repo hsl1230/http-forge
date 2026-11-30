@@ -194,34 +194,6 @@
             },
             "request": {
               "$ref": "#/definitions/SuiteRequest"
-            },
-            "preRequestScript": {
-              "description": "Node-level inline pre-request script (string or array). Separate from the request's own scripts in <slug>/scripts/pre-request.js.",
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
-            },
-            "postResponseScript": {
-              "description": "Node-level inline post-response script (string or array). Separate from the request's own scripts in <slug>/scripts/post-response.js.",
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
             }
           }
         }
