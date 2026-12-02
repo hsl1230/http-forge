@@ -176,7 +176,7 @@ Key features:
 - Monaco inline script editor with `pm`/`hf` API and `{{variable}}` IntelliSense
 - Lazy external block loading, with an independent block editor panel that refreshes its parent on save
 
-See: test-suites.md
+See: [test-suites.md](test-suites.md) — including the [node reference](test-suites.md#node-reference) for each node type, its fields, and when to use it.
 
 ## 10) Import/Export
 Import and export Postman‑compatible collections.

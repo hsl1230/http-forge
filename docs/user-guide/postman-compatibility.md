@@ -8,7 +8,7 @@ The same API is available through three interchangeable aliases in both script b
 - `ctx` — HTTP Forge idiomatic
 - `hf` — HTTP Forge shorthand
 
-> Only `pm`, `ctx`, and `hf` are supported. The Test Suite flow executor (`FlowRunExecutor`) and core `SuiteExecutor` both resolve `pm`/`ctx`/`hf` to the same runtime API.
+> Only `pm`, `ctx`, and `hf` are supported. Test suite runs use the core `SuiteExecutor`, which resolves `pm`/`ctx`/`hf` to the same runtime API.
 
 ## Pre‑request: request API
 | Postman | HTTP Forge | Notes |

@@ -214,13 +214,10 @@ export class TestSuitePanel {
         TestSuitePanel.openPanels.add(this);
         
         const suiteRunHandler = new SuiteRunHandler(
-            envConfigService,
-            container.httpRequest,
-            container.scriptExecutor,
-            container.requestPreparer,
             dataFileParser,
             this._suiteStore,
-            configService
+            configService,
+            envConfigService
         );
         
         const saveHandler = new SaveHandler(

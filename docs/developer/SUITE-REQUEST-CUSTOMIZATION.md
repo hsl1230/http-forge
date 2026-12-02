@@ -4,15 +4,16 @@
 >
 > This document is **historical planning material** for making suite requests
 > self-contained snapshots. The suite model has since evolved in
-> `@http-forge/core`: suites store request nodes (`SuiteRequestNode`) that can
-> carry per-request `postResponseScript` and are tagged `ai_generated` /
-> `derived_from` when produced by API discovery or the **API Architect** flow
-> (`httpForge.architect`). Suites also now persist as `{suite-id}/suite.json`
-> with optional external `scripts/` and `blocks/` content; legacy flat
+> `@http-forge/core`: suites store request nodes (`SuiteRequestNode`) tagged
+> `ai_generated` / `derived_from` when produced by API discovery or the **API
+> Architect** flow (`httpForge.architect`). Generated assertions are emitted as
+> `script` nodes, and per-request scripts live in the request's own
+> `scripts/` directory. Suites also now persist as `{suite-id}/suite.json` with
+> optional external `scripts/` and `blocks/` content; legacy flat
 > `*.suite.json` files migrate on save. See `docs/user-guide/test-suites.md` and
 > [TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md](TEST-SUITE-INLINE-EXTERNAL-REQUIREMENTS.md)
 > for the current capabilities, and [`README.md`](../../README.md) for the
-> platform overview (extension **1.1.1**).
+> platform overview (extension **1.1.3**).
 
 ## Overview
 
