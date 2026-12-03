@@ -11,6 +11,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { getServiceContainer } from '../../../../infrastructure/services/service-container';
 import { IWebviewMessenger, WebviewMessageRouter, WebviewMessenger } from '../../shared-interfaces';
+import { ScriptFormatHandler } from '../../shared/script-format-handler';
 import { ReadyHandler, SaveHandler } from './handlers';
 
 export class FolderEditorPanel implements IWebviewMessenger {
@@ -55,9 +56,10 @@ export class FolderEditorPanel implements IWebviewMessenger {
 
         const readyHandler = new ReadyHandler(this.collectionService, collectionId, folderId, envConfigService);
         const saveHandler = new SaveHandler(this.collectionService, collectionId, folderId, onNameChange);
+        const formatHandler = new ScriptFormatHandler();
 
         // Register handlers
-        this.router.registerHandlers([readyHandler, saveHandler]);
+        this.router.registerHandlers([readyHandler, saveHandler, formatHandler]);
 
         this.panel.webview.html = this.getHtmlContent();
         this.setupMessageHandlers();

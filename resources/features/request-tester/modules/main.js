@@ -59,6 +59,7 @@ import { createWebSocketManager } from './websocket-manager.js';
 // VS Code API
 // ========================================
 const vscode = acquireVsCodeApi();
+window.vscode = vscode;
 
 // ========================================
 // Application Class

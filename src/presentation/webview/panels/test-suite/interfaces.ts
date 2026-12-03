@@ -101,7 +101,8 @@ export type WebviewToExtensionMessage =
     | { type: 'getAvailableRequests' }
     | { type: 'getRunHistory' }
     | { type: 'loadHistoryRun'; runId: string }
-    | { type: 'deleteHistoryRun'; runId: string };
+    | { type: 'deleteHistoryRun'; runId: string }
+    | { type: 'formatScript'; code: string; requestId?: string };
 
 /**
  * Messages from extension to webview
@@ -120,7 +121,8 @@ export type ExtensionToWebviewMessage =
     | { type: 'suiteSaved'; suite: any }
     | { type: 'runHistory'; runs: RunHistoryEntry[] }
     | { type: 'historyRunLoaded'; manifest: any; summaries: any[] }
-    | { type: 'historyRunDeleted'; runId: string };
+    | { type: 'historyRunDeleted'; runId: string }
+    | { type: 'formatResult'; requestId?: string; formatted: string };
 
 /**
  * Available request for Add Request modal

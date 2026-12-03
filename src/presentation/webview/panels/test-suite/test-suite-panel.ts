@@ -11,6 +11,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { getServiceContainer } from '../../../../infrastructure/services/service-container';
 import { WebviewMessageRouter, WebviewMessenger } from '../../shared-interfaces';
+import { ScriptFormatHandler } from '../../shared/script-format-handler';
 import {
     BrowseDataHandler,
     EditRequestHandler,
@@ -254,7 +255,8 @@ export class TestSuitePanel {
             historyHandler,
             editRequestHandler,
             suiteFileHandler,
-            new FlowNodesHandler(this._suiteStore)
+            new FlowNodesHandler(this._suiteStore),
+            new ScriptFormatHandler()
         ]);
 
         // Set the webview's initial HTML content
