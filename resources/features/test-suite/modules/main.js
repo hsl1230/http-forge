@@ -100,11 +100,14 @@ function initialize() {
         progressText: document.getElementById('progress-text'),
         passedCount: document.getElementById('passed-count'),
         failedCount: document.getElementById('failed-count'),
+        warnedCount: document.getElementById('warned-count'),
         skippedCount: document.getElementById('skipped-count'),
+        suiteStatusIcon: document.getElementById('suite-status-icon'),
         // Real-time summary cards (above tabs)
         resultsSummary: document.getElementById('results-summary'),
         summaryPassed: document.getElementById('summary-passed'),
         summaryFailed: document.getElementById('summary-failed'),
+        summaryWarned: document.getElementById('summary-warned'),
         summarySkipped: document.getElementById('summary-skipped'),
         summaryPassRate: document.getElementById('summary-pass-rate'),
         summaryDuration: document.getElementById('summary-duration'),
@@ -381,7 +384,7 @@ function handleMessage(event) {
             handleRunStarted(message.runId, message.suiteId, message.totalRequests, message.iterations);
             break;
         case 'runProgress':
-            handleRunProgress(message.current, message.total, message.passed, message.failed, message.skipped);
+            handleRunProgress(message.current, message.total, message.passed, message.failed, message.skipped, message.warned);
             break;
         case 'requestResult':
             handleRequestResult(message.result);

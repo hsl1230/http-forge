@@ -55,6 +55,8 @@ export interface SuiteRequestResult {
     groupType?: 'folder' | 'block';
     /** Whether request passed */
     passed: boolean;
+    /** Whether request passed with warnings but no failures */
+    warned?: boolean;
     /** Whether request was skipped */
     skipped: boolean;
     /** HTTP status code */
@@ -69,6 +71,7 @@ export interface SuiteRequestResult {
     testResults?: Array<{
         name: string;
         passed: boolean;
+        status?: 'passed' | 'failed' | 'warned' | 'skipped';
         error?: string;
     }>;
     /** Full response for detail view */
@@ -108,7 +111,7 @@ export type ExtensionToWebviewMessage =
     | { type: 'availableRequests'; requests: Array<AvailableRequest> }
     | { type: 'runStarted'; totalRequests: number; iterations: number }
     | { type: 'requestResult'; result: SuiteRequestResult }
-    | { type: 'runProgress'; current: number; total: number; passed: number; failed: number; skipped: number }
+    | { type: 'runProgress'; current: number; total: number; passed: number; failed: number; warned: number; skipped: number }
     | { type: 'statisticsUpdate'; statistics: any }
     | { type: 'runComplete'; summary: any; reportPath?: string }
     | { type: 'runStopped' }
@@ -143,6 +146,7 @@ export interface RunHistoryEntry {
     stats: {
         totalRequests: number;
         passed: number;
+        warned?: number;
         failed: number;
         totalDuration: number;
     };

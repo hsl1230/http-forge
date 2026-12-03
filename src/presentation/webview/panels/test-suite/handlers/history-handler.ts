@@ -58,6 +58,7 @@ export class HistoryHandler implements IMessageHandler {
                     stats: {
                         totalRequests: m.stats.totalRequests,
                         passed: m.stats.passed,
+                        warned: m.stats.warned,
                         failed: m.stats.failed,
                         totalDuration: m.stats.totalDuration,
                     },

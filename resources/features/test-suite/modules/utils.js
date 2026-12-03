@@ -50,8 +50,11 @@ export function expandSummary(s) {
             status: s.s,
             duration: s.d,
             passed: s.p,
+            warned: s.w === true,
             assertionsPassed: s.ap,
             assertionsFailed: s.af,
+            assertionsWarned: s.aw ?? 0,
+            assertionsSkipped: s.as ?? 0,
             requestId: requestId,
             folderPath: s.fp ?? '',
             groupPath: s.gp ?? (s.fp ?? ''),
@@ -70,8 +73,11 @@ export function expandSummary(s) {
         status: s.status,
         duration: s.duration,
         passed: s.passed,
+        warned: s.warned === true,
         assertionsPassed: s.assertionsPassed || 0,
         assertionsFailed: s.assertionsFailed || 0,
+        assertionsWarned: s.assertionsWarned || 0,
+        assertionsSkipped: s.assertionsSkipped || 0,
         requestId: s.requestId || s.r,
         folderPath: s.folderPath ?? s.fp ?? '',
         groupPath: s.groupPath ?? s.gp ?? s.folderPath ?? s.fp ?? '',
@@ -101,20 +107,23 @@ export function escapeHtml(text) {
 
 /**
  * Render the test-suite progress bar as full-width segments.
- * Green = passed, red = failed, blue = remaining/skipped.
+ * Green = passed, amber = warned, red = failed, blue = remaining/skipped.
  * @param {HTMLElement | null | undefined} progressBar
- * @param {{ total?: number, passed?: number, failed?: number }} stats
+ * @param {{ total?: number, passed?: number, warned?: number, failed?: number }} stats
  */
 export function renderProgressBar(progressBar, stats = {}) {
     if (!progressBar) return;
 
     const total = Math.max(0, Number(stats.total) || 0);
     const passed = Math.max(0, Math.min(total, Number(stats.passed) || 0));
-    const failed = Math.max(0, Math.min(total - passed, Number(stats.failed) || 0));
+    const warned = Math.max(0, Math.min(total - passed, Number(stats.warned) || 0));
+    const failed = Math.max(0, Math.min(total - passed - warned, Number(stats.failed) || 0));
     const passEnd = total > 0 ? (passed / total) * 100 : 0;
-    const failEnd = total > 0 ? ((passed + failed) / total) * 100 : 0;
+    const warnEnd = total > 0 ? ((passed + warned) / total) * 100 : 0;
+    const failEnd = total > 0 ? ((passed + warned + failed) / total) * 100 : 0;
 
     progressBar.style.width = total > 0 ? '100%' : '0%';
     progressBar.style.setProperty('--pass-end', `${passEnd}%`);
+    progressBar.style.setProperty('--warn-end', `${warnEnd}%`);
     progressBar.style.setProperty('--fail-end', `${failEnd}%`);
 }

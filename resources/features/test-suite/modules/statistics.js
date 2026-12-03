@@ -12,6 +12,7 @@ export function resetStatistics() {
     // Reset summary cards
     if (elements.summaryPassed) elements.summaryPassed.textContent = '0';
     if (elements.summaryFailed) elements.summaryFailed.textContent = '0';
+    if (elements.summaryWarned) elements.summaryWarned.textContent = '0';
     if (elements.summaryPassRate) elements.summaryPassRate.textContent = '0%';
     if (elements.summaryDuration) elements.summaryDuration.textContent = '0s';
     

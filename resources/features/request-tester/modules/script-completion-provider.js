@@ -399,6 +399,7 @@ const URL_QUERY_MEMBERS = [
 const TEST_MEMBERS = [
     { label: 'skip', detail: 'Record a skipped test', insertText: 'skip(\'${1:Test name}\', () => { ${2} })', snippet: true, doc: 'Record a skipped test. The callback is not executed.' },
     { label: 'fail', detail: 'Record an immediate failure', insertText: 'fail(\'${1:Test name}\')', snippet: true, doc: 'Record an immediate test failure.' },
+    { label: 'warn', detail: 'Record a warning', insertText: 'warn(\'${1:Test name}\', () => { ${2} })', snippet: true, doc: 'Record a warning. Thrown callback errors become warning details and never fail the request.' },
     { label: 'index', detail: 'Next test index', insertText: 'index()', doc: 'Zero-based index of the next test in execution order.' },
 ];
 

@@ -84,6 +84,7 @@ This document compares HTTP Forge (VS Code‑native) with Postman (standalone ap
 
 ## Compatibility notes
 - HTTP Forge provides full Postman‑compatible scripting including the complete `pm.*` API (variables, assertions, execution flow, visualizer, CryptoJS, sandbox globals).
+- HTTP Forge extends Postman's pass/fail assertions with a fourth **warned** outcome via `pm.test.warn(name, fn?)`; warnings are tracked separately, never fail requests or runs, and appear as amber indicators in reports and manifests.
 - HTTP Forge's filter syntax is compatible with Thunder Client's filter pipes.
 - HTTP Forge supports Postman collection import and round-trip with OpenAPI 3.0.
 - Some Postman platform features (monitors, mock servers, cloud workspaces) are not in HTTP Forge — by design, HTTP Forge focuses on git‑based developer workflows.

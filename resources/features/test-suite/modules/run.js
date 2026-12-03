@@ -53,6 +53,7 @@ export async function startRun() {
     state.statistics = null;
     state.passed = 0;
     state.failed = 0;
+    state.warned = 0;
     state.skipped = 0;
     state.currentRunId = null;
     state.autoScroll = true;
@@ -155,10 +156,12 @@ export function handleRunStarted(runId, suiteId, totalRequests, iterations) {
  * Handle run progress update
  * @param {number} current
  * @param {number} total
- * @param {number} currentIteration
- * @param {number} totalIterations
+ * @param {number} passed
+ * @param {number} failed
+ * @param {number} skipped
+ * @param {number} warned
  */
-export function handleRunProgress(current, total, passed, failed, skipped) {
+export function handleRunProgress(current, total, passed, failed, skipped, warned) {
     state.completedRequests = Number(current) || 0;
     state.totalRequests = Number(total) || 0;
 
@@ -167,6 +170,9 @@ export function handleRunProgress(current, total, passed, failed, skipped) {
     }
     if (typeof failed === 'number') {
         state.failed = failed;
+    }
+    if (typeof warned === 'number') {
+        state.warned = warned;
     }
     if (typeof skipped === 'number') {
         state.skipped = skipped;
@@ -217,13 +223,22 @@ export function updateProgress() {
     renderProgressBar(elements.progressBar, {
         total,
         passed: state.passed,
+        warned: state.warned,
         failed: state.failed
     });
 
     elements.progressText.textContent = `${completed} / ${total}`;
     elements.passedCount.textContent = state.passed;
     elements.failedCount.textContent = state.failed;
+    if (elements.warnedCount) elements.warnedCount.textContent = state.warned;
     elements.skippedCount.textContent = state.skipped;
+
+    if (elements.suiteStatusIcon) {
+        const showWarn = state.failed === 0 && state.warned > 0;
+        elements.suiteStatusIcon.textContent = showWarn ? '⚠' : '';
+        elements.suiteStatusIcon.className = `suite-status-icon${showWarn ? ' warned' : ''}`;
+        elements.suiteStatusIcon.title = showWarn ? `${state.warned} warned request(s)` : '';
+    }
 
     // Update stats summary in real-time (both in progress section and Statistics tab)
     updateRealTimeStats();
@@ -234,13 +249,14 @@ export function updateProgress() {
  * Updates the summary cards above tabs (in progress section)
  */
 export function updateRealTimeStats() {
-    const total = state.passed + state.failed;
-    const passRate = total > 0 ? (state.passed / total) * 100 : 0;
+    const total = state.passed + state.warned + state.failed + state.skipped;
+    const passRate = total > 0 ? ((state.passed + state.warned) / total) * 100 : 0;
     const duration = state.runStartTime ? (Date.now() - state.runStartTime) / 1000 : 0;
     
     // Update summary cards above tabs (in progress section)
     if (elements.summaryPassed) elements.summaryPassed.textContent = state.passed;
     if (elements.summaryFailed) elements.summaryFailed.textContent = state.failed;
+    if (elements.summaryWarned) elements.summaryWarned.textContent = state.warned;
     if (elements.summarySkipped) elements.summarySkipped.textContent = state.skipped;
     if (elements.summaryPassRate) elements.summaryPassRate.textContent = `${passRate.toFixed(1)}%`;
     if (elements.summaryDuration) elements.summaryDuration.textContent = `${duration.toFixed(2)}s`;
@@ -262,13 +278,15 @@ export function handleRunComplete(summary, reportPath) {
     if (summary) {
         state.passed = summary.passed || 0;
         state.failed = summary.failed || 0;
+        state.warned = summary.warned || 0;
         state.skipped = summary.skipped || 0;
-        state.completedRequests = state.totalRequests || (state.passed + state.failed + state.skipped);
+        state.completedRequests = state.totalRequests || (state.passed + state.warned + state.failed + state.skipped);
 
         state.statistics = {
             ...state.statistics,
             passed: summary.passed,
             failed: summary.failed,
+            warned: summary.warned,
             skipped: summary.skipped,
             passRate: summary.passRate,
             duration: finalDuration  // Use calculated duration
