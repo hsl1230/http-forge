@@ -5,7 +5,7 @@
  * (create, open, run, rename, duplicate, delete, refresh).
  */
 
-import { materializeExternalContent, resolveSuiteDirectory, type TestSuite } from '@http-forge/core';
+import { buildCompositeSuiteId, materializeExternalContent, resolveSuiteDirectory, type TestSuite } from '@http-forge/core';
 import * as vscode from 'vscode';
 import { TestSuitePanel } from '../presentation/webview/panels/test-suite';
 import { TestSuiteFolderTreeItem, TestSuiteTreeItem } from '../presentation/components/tree-providers/test-suites-tree-provider';
@@ -20,7 +20,7 @@ import type { CommandContext } from './command-context';
  */
 function buildCompositeSuite(suites: TestSuite[], name: string, suitesDir?: string): TestSuite {
     return {
-        id: `composite-${Date.now()}`,
+        id: buildCompositeSuiteId(suites.map((suite) => suite.id)),
         name,
         nodes: suites.map(suite => ({
             type: 'block' as any,
