@@ -5,6 +5,19 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.4 - 2026-12-03
+
+### Added
+
+- Stable, deterministic IDs for dynamically generated composite test suites so run history is reusable.
+- Nested block labels are preserved in suite result grouping.
+- `ensure-workspace --apply` overwrites `AGENTS.md`, `llms.txt`, and `http-forge-globals.d.ts`, and merges missing items into `jsconfig.json` and `lib/package.json`.
+- AGENTS.md template documents `.http-forge/skills/` and `llms.txt`.
+
+### Changed
+
+- Version bump to 1.1.4.
+
 ## 1.1.3 - 2026-12-02
 
 ### Added
