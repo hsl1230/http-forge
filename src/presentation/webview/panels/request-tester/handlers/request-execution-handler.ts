@@ -1,4 +1,4 @@
-import { CollectionRequestExecutor, type ConsoleOutputSource, type ExecutionRequest, type IAsyncCookieService, IEnvironmentConfigService, type IHttpRequestService, type IRequestHistoryService, IRequestPreparer, type IScriptExecutor, type PreparedRequest, type RequestAuth, getSecretValues } from '@http-forge/core';
+import { type ConsoleOutputSource, type ExecutionRequest, type IAsyncCookieService, IEnvironmentConfigService, type IHttpRequestService, type IRequestHistoryService, IRequestPreparer, type IScriptExecutor, type PreparedRequest, type RequestAuth, getSecretValues } from '@http-forge/core';
 import * as vscode from 'vscode';
 import { getServiceContainer } from '../../../../../infrastructure/services/service-container';
 import { trackRequestAndPromptReview } from '../../../../../commands/notices';
@@ -144,18 +144,15 @@ export class RequestExecutionHandler implements IMessageHandler {
 
     // Provide collection name so scripts can access pm.info.collectionName
     // (collection object was available earlier in this scope)
-    const executorWithCollectionName = new CollectionRequestExecutor(
-      this.httpService,
-      this.scriptExecutor,
-      this.envConfigService,
-      this.requestPreparer,
+    const executorWithCollectionName = getServiceContainer().collectionRequestExecutorFactory.create({
       environment,
-      cookieJar,
       collectionScripts,
       folderScriptsChain,
       onConsoleOutput,
-      collection?.name || context.collectionName || 'standalone'
-    );
+      collectionName: collection?.name || context.collectionName || 'standalone',
+      collectionAuth,
+      cookieJar,
+    });
 
     if (collection) {
       executorWithCollectionName.setCollectionVariables({

@@ -5,6 +5,20 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.5 - 2026-12-04
+
+### Added
+
+- Inline JavaScript formatting support for Monaco script editors in Request Tester, Collection Editor, Folder Editor, and Test Suite flows.
+- Shared `ScriptFormatHandler` for formatting requests across webview panels.
+- Documentation for warned status and formatter support.
+- Refactored `buildCompositeSuite` to use the core implementation.
+
+### Changed
+
+- `request-execution-handler` updated for the shared formatting/runtime flow.
+- Version bump to 1.1.5.
+
 ## 1.1.4 - 2026-12-03
 
 ### Added
