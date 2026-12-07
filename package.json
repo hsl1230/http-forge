@@ -543,6 +543,12 @@
         "icon": "$(search)"
       },
       {
+        "command": "httpForge.filterDiscoveredApisBySource",
+        "title": "Filter Discovered APIs by Source",
+        "category": "HTTP Forge",
+        "icon": "$(filter)"
+      },
+      {
         "command": "httpForge.discoverRequestFromEndpoint",
         "title": "Discover Request from Endpoint",
         "category": "HTTP Forge",
@@ -722,6 +728,11 @@
           "command": "httpForge.discoverApis",
           "when": "view == httpForge.discoveredApis",
           "group": "navigation@1"
+        },
+        {
+          "command": "httpForge.filterDiscoveredApisBySource",
+          "when": "view == httpForge.discoveredApis",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [

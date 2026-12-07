@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Discovered APIs view merges CLI-written `.http-forge/inventory.json` snapshots with live source-code discovery, shows source-kind badges and full inventory provenance (source refs), and adds a source filter command.
 - Inline JavaScript formatting support for Monaco script editors in Request Tester, Collection Editor, Folder Editor, and Test Suite flows.
 - Shared `ScriptFormatHandler` for formatting requests across webview panels.
 - Documentation for warned status and formatter support.
