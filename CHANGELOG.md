@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Discovered APIs view merges CLI-written `.http-forge/inventory.json` snapshots with live source-code discovery, shows source-kind badges and full inventory provenance, and adds a source filter command.
+- **Heal Suite Assertions** now selects a suite, a saved run, and a failed request, generates a validated AI repair proposal from the recorded response, previews the rewritten post-response script, and applies it only after explicit approval.
 
 ### Fixed
 
