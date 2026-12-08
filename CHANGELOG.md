@@ -5,11 +5,25 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.6 - 2026-12-07
+
+### Added
+
+- Discovered APIs view merges CLI-written `.http-forge/inventory.json` snapshots with live source-code discovery, shows source-kind badges and full inventory provenance, and adds a source filter command.
+
+### Fixed
+
+- Composite suite runs no longer stop after a suite with a script error; the failing suite is reported and the remaining suites run unless `stopOnError` is set.
+- HTML reports now include URL, headers, assertions, and response body for non-auth collections.
+
+### Changed
+
+- Version bump to 1.1.6.
+
 ## 1.1.5 - 2026-12-04
 
 ### Added
 
-- Discovered APIs view merges CLI-written `.http-forge/inventory.json` snapshots with live source-code discovery, shows source-kind badges and full inventory provenance (source refs), and adds a source filter command.
 - Inline JavaScript formatting support for Monaco script editors in Request Tester, Collection Editor, Folder Editor, and Test Suite flows.
 - Shared `ScriptFormatHandler` for formatting requests across webview panels.
 - Documentation for warned status and formatter support.
