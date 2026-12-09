@@ -54,7 +54,8 @@ export function showModalWithSummary(result) {
         elements.modalRequestName.textContent = result.name;
     }
     if (elements.modalRequestMeta) {
-        elements.modalRequestMeta.textContent = `${result.method} ${result.status} • ${result.duration}ms`;
+        const displayDuration = result.httpDuration != null ? result.httpDuration : result.duration;
+        elements.modalRequestMeta.textContent = `${result.method} ${result.status} • ${displayDuration}ms`;
     }
     
     // Reset tabs
@@ -115,7 +116,8 @@ export function populateModalWithDetails(result) {
     if (elements.requestUrl) elements.requestUrl.textContent = result.url || '';
     if (elements.requestMethodDuration) {
         const methodText = result.method || '';
-        const durationText = result.duration != null ? `${result.duration}ms` : '';
+        const displayDuration = result.httpDuration != null ? result.httpDuration : result.duration;
+        const durationText = displayDuration != null ? `${displayDuration}ms` : '';
         elements.requestMethodDuration.textContent = [methodText, durationText].filter(Boolean).join(' • ');
     }
     
@@ -880,7 +882,7 @@ export function createResultItemElement(compactResult, index, preExpanded) {
             </div>` : ''}
         </div>
         <span class="result-status ${statusClass}">${result.status || '-'}</span>
-        <span class="result-duration">${result.duration}ms</span>
+        <span class="result-duration">${(result.httpDuration != null ? result.httpDuration : result.duration)}ms</span>
     `;
 
     // Add click handler for viewing details
