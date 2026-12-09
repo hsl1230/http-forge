@@ -23,11 +23,12 @@ export const NODE_TYPES = [
     { type: 'while',   label: 'While Loop', icon: '↺',  color: '#ff5722', description: 'Loop while a JS expression is true' },
     { type: 'switch',  label: 'Switch',     icon: '⇌',  color: '#009688', description: 'Multi-branch switch on a JS expression' },
     { type: 'block',   label: 'Block',      icon: '▣',  color: '#607d8b', description: 'Group nodes together' },
+    { type: 'suite',   label: 'Suite',      icon: '📄', color: '#795548', description: 'Execute an external suite by path' },
 ];
 
 const NODE_COLOR = {
     script: '#9c27b0', if: '#2196f3', for: '#ff9800',
-    while: '#ff5722', switch: '#009688', block: '#607d8b', request: '#4caf50'
+    while: '#ff5722', switch: '#009688', block: '#607d8b', request: '#4caf50', suite: '#795548'
 };
 
 function _normalizeType(type) {
@@ -159,6 +160,7 @@ function _nodeSummary(node) {
         case 'block':   return node.storage === 'external'
             ? `external: ${node.blockRef || 'block'}`
             : `${(node.nodes || []).length} node(s)`;
+        case 'suite':   return node.suitePath || '(no path)';
         case 'request': {
             const req = node.request || {};
             const parts = [_decodePathSegment(req.collectionName), _decodePathSegment(req.folderPath)].filter(Boolean);
@@ -938,6 +940,7 @@ function _defaultNode(type) {
         case 'while':  return { type: 'while',  name: 'While',  while: 'false',    nodes: [], maxIterations: 100 };
         case 'switch': return { type: 'switch', name: 'Switch', expression: '',    cases: [] };
         case 'block':  return { type: 'block',  name: 'Block',  nodes: [] };
+        case 'suite':  return { type: 'suite',  name: 'Suite',  suitePath: '' };
         default:       return { type };
     }
 }
@@ -1318,10 +1321,7 @@ export function saveNodeEditor() {
                 if (storageSel.value === 'external') {
                     const refValue = g('nef-block-ref')?.value.trim();
                     node.blockRef = refValue || (node.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                    // node.nodes keeps inline children when switching inline → external.
                 }
-                // Switching external → inline: keep blockRef so the core can move
-                // file content back on save; it removes the ref afterwards.
             }
             break;
         }
@@ -1344,6 +1344,10 @@ export function saveNodeEditor() {
         }
         case 'switch': {
             node.expression = g('nef-switch-expr')?.value.trim() || '';
+            break;
+        }
+        case 'suite': {
+            node.suitePath = g('nef-suite-path')?.value.trim() || '';
             break;
         }
     }
@@ -1492,6 +1496,15 @@ function _buildForm(node) {
                     </div>
                 </div>
                 <p class="nef-info">Group node – add children in the flow tree. When External, children are stored in a separate file.</p>`;
+            break;
+        }
+        case 'suite': {
+            extra = `
+                <div class="nef-field">
+                    <label>Suite Path <span class="nef-hint-text">(path to external suite file)</span></label>
+                    ${inp('nef-suite-path', node.suitePath, 'e.g. sanity/page-composition/setup.suite.json')}
+                </div>
+                <p class="nef-info">Executes the referenced suite's nodes inline.</p>`;
             break;
         }
         case 'request': {
