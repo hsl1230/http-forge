@@ -306,15 +306,54 @@ function _branch(label, nodes, parentPathKey, branch, actionsHtml = '') {
     </div>`;
 }
 
+/** Child lists for a read-only preview card (branches are labelled). */
+function _previewBranchLists(node) {
+    const lists = [];
+    if (Array.isArray(node.then)) lists.push({ label: 'then', items: node.then });
+    if (Array.isArray(node.elseif)) {
+        node.elseif.forEach((branch) => {
+            if (branch && Array.isArray(branch.nodes)) {
+                lists.push({ label: `else if: ${branch.condition || 'true'}`, items: branch.nodes });
+            }
+        });
+    }
+    if (Array.isArray(node.else)) lists.push({ label: 'else', items: node.else });
+    if (Array.isArray(node.cases)) {
+        node.cases.forEach((entry, index) => {
+            if (entry && Array.isArray(entry.nodes)) {
+                const matcher = entry.equals !== undefined ? String(entry.equals) : (entry.condition || `case ${index}`);
+                lists.push({ label: `case ${matcher}`, items: entry.nodes });
+            }
+        });
+    }
+    if (Array.isArray(node.default)) lists.push({ label: 'default', items: node.default });
+    if (Array.isArray(node.nodes)) lists.push({ label: '', items: node.nodes });
+    return lists;
+}
+
 /** Read-only preview cards for a referenced suite (no actions, no drag). */
 function _renderPreviewList(nodes) {
-    return nodes.map((node) => {
-        const type = _normalizeType(node?.type) || 'unknown';
-        const color = NODE_COLOR[type] || '#888';
-        const icon = (NODE_TYPES.find(t => t.type === type) || {}).icon || '?';
-        const label = node?.name && node.name !== type ? escapeHtml(node.name) : '';
-        const summary = _nodeSummary(node);
-        return `
+    return nodes.map((node) => _renderPreviewNode(node)).join('');
+}
+
+/** Render one previewed node and all of its foldable children (expanded). */
+function _renderPreviewNode(node) {
+    const type = _normalizeType(node?.type) || 'unknown';
+    const color = NODE_COLOR[type] || '#888';
+    const icon = (NODE_TYPES.find(t => t.type === type) || {}).icon || '?';
+    const label = node?.name && node.name !== type ? escapeHtml(node.name) : '';
+    const summary = _nodeSummary(node);
+
+    let children = '';
+    // Nested suite refs stay leaves: expanding them would require another fetch.
+    if (type !== 'suite') {
+        for (const list of _previewBranchLists(node)) {
+            if (!list.items.length) continue;
+            children += `<div class="flow-node-children">${list.label ? `<div class="branch-label">${escapeHtml(list.label)}</div>` : ''}${_renderPreviewList(list.items)}</div>`;
+        }
+    }
+
+    return `
         <div class="flow-node preview" data-preview="1" data-type="${type}">
             <div class="flow-node-header">
                 <span class="collapse-node-spacer"></span>
@@ -322,8 +361,8 @@ function _renderPreviewList(nodes) {
                 ${label ? `<span class="node-label">${label}</span>` : ''}
                 <span class="node-summary" title="${escapeHtml(summary)}">${escapeHtml(summary)}</span>
             </div>
+            ${children}
         </div>`;
-    }).join('');
 }
 
 /** Store a loaded suite preview and re-render. Called from the message router. */
