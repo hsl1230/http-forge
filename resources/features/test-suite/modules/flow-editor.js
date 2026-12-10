@@ -51,6 +51,11 @@ const _collapsedBranchKeys = new Set();
 const _suitePreviews = new Map();
 const _expandedSuiteKeys = new Set();
 let _previewSuiteId = null;
+// Suite Ref autocomplete + validity for the node editor.
+let _availableSuiteRefs = [];
+const _suiteRefStatus = new Map();
+const _pendingSuiteRefChecks = new Map();
+let _suiteRefRequestSeq = 0;
 
 function _normalizeScriptRef(ref) {
     if (!ref) return '';
@@ -77,6 +82,7 @@ export function renderFlowNodes() {
         _previewSuiteId = currentSuiteId;
         _suitePreviews.clear();
         _expandedSuiteKeys.clear();
+        _suiteRefStatus.clear();
     }
 
     const nodes = state.suite?.nodes || [];
@@ -177,7 +183,11 @@ function _nodeSummary(node) {
         case 'block':   return node.storage === 'external'
             ? `external: ${node.blockRef || 'block'}`
             : `${(node.nodes || []).length} node(s)`;
-        case 'suite':   return node.suiteRef || '(no ref)';
+        case 'suite': {
+            const suiteRef = node.suiteRef || '(no ref)';
+            const status = node.suiteRef ? _suiteRefStatus.get(node.suiteRef) : null;
+            return status && status.valid === false ? `${suiteRef} ⚠` : suiteRef;
+        }
         case 'request': {
             const req = node.request || {};
             const parts = [_decodePathSegment(req.collectionName), _decodePathSegment(req.folderPath)].filter(Boolean);
@@ -1368,6 +1378,12 @@ export function openNodeEditor(pathKey) {
             _ensureScriptEditor(node);
         }
     }
+
+    // Suite Ref autocomplete, validity and Open action.
+    if (_normalizeType(node.type) === 'suite') {
+        _pendingSuiteRefChecks.clear();
+        _wireSuiteRefEditor();
+    }
 }
 
 export function closeNodeEditor() {
@@ -1495,6 +1511,118 @@ export function saveNodeEditor() {
     _set(_editingPathKey, node);
     closeNodeEditor();
     _commit();
+}
+
+/** Collect unique Suite Refs from a node tree (planner hook wrappers skipped). */
+function _collectSuiteRefs(nodes, out = new Set()) {
+    for (const node of nodes || []) {
+        if (!node || typeof node !== 'object') continue;
+        if (_normalizeType(node.type) === 'suite'
+            && node.hook !== true
+            && typeof node.suiteRef === 'string'
+            && node.suiteRef.trim()) {
+            out.add(node.suiteRef.trim());
+        }
+        for (const key of ['nodes', 'then', 'else', 'default']) {
+            if (Array.isArray(node[key])) _collectSuiteRefs(node[key], out);
+        }
+        if (Array.isArray(node.elseif)) {
+            for (const branch of node.elseif) if (branch && Array.isArray(branch.nodes)) _collectSuiteRefs(branch.nodes, out);
+        }
+        if (Array.isArray(node.cases)) {
+            for (const entry of node.cases) if (entry && Array.isArray(entry.nodes)) _collectSuiteRefs(entry.nodes, out);
+        }
+    }
+    return out;
+}
+
+/** Ask the host for the available suite list and validity of the suite's refs. */
+export function requestSuiteRefContext() {
+    const refs = Array.from(_collectSuiteRefs(state.suite?.nodes || []));
+    vscode.postMessage({ command: 'getSuiteRefContext', refs });
+}
+
+/** Apply the host's suite list + validity map. */
+export function applySuiteRefContext(payload) {
+    _availableSuiteRefs = Array.isArray(payload?.available) ? payload.available : [];
+    _suiteRefStatus.clear();
+    const status = payload?.status && typeof payload.status === 'object' ? payload.status : {};
+    for (const ref of Object.keys(status)) _suiteRefStatus.set(ref, status[ref]);
+    renderFlowNodes();
+}
+
+/** Apply a one-off validation result for the open node editor. */
+export function applyValidatedSuiteRef(payload) {
+    if (payload?.ref) _suiteRefStatus.set(payload.ref, payload);
+    const callback = payload?.requestId ? _pendingSuiteRefChecks.get(payload.requestId) : undefined;
+    if (callback) {
+        _pendingSuiteRefChecks.delete(payload.requestId);
+        callback(payload);
+    }
+    if (payload?.ref) renderFlowNodes();
+}
+
+/**
+ * Wire Suite Ref autocomplete, validity and the Open action in the node editor.
+ * Called from openNodeEditor() after the form is rendered.
+ */
+function _wireSuiteRefEditor() {
+    const input = document.getElementById('nef-suite-ref');
+    const statusEl = document.getElementById('nef-suite-ref-status');
+    const openBtn = document.getElementById('nef-open-suite-ref');
+    if (!input) return;
+
+    const applyStatus = (ref, result) => {
+        if (input.value.trim() !== ref) return;
+        if (result && result.valid) {
+            if (statusEl) statusEl.textContent = `✓ ${result.name || result.ref || ref}`;
+            if (openBtn) openBtn.disabled = false;
+        } else {
+            if (statusEl) statusEl.textContent = `⚠ ${(result && result.error) || 'Suite not found'}`;
+            if (openBtn) openBtn.disabled = true;
+        }
+    };
+    let timer = null;
+    const validate = () => {
+        const ref = input.value.trim();
+        if (!ref) {
+            if (statusEl) statusEl.textContent = 'No Suite Ref set.';
+            if (openBtn) openBtn.disabled = true;
+            return;
+        }
+        const cached = _suiteRefStatus.get(ref);
+        if (cached) applyStatus(ref, cached);
+        const requestId = `suite-ref-${++_suiteRefRequestSeq}`;
+        _pendingSuiteRefChecks.set(requestId, (payload) => applyStatus(ref, payload));
+        vscode.postMessage({ command: 'validateSuiteRef', requestId, ref });
+    };
+
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(validate, 300);
+    });
+    if (openBtn) {
+        openBtn.addEventListener('click', () => {
+            vscode.postMessage({ command: 'openSuiteRef', suiteRef: input.value.trim() });
+        });
+    }
+    validate();
+}
+
+/** Refresh previews and ref validity when the panel regains focus. */
+if (typeof window !== 'undefined') {
+    window.addEventListener('focus', () => {
+        if (!state.suite) return;
+        for (const key of Array.from(_expandedSuiteKeys)) {
+            const node = _get(key);
+            if (node && _normalizeType(node.type) === 'suite') {
+                _suitePreviews.set(key, { ref: node.suiteRef || '', status: 'loading' });
+                vscode.postMessage({ command: 'loadSuiteRef', suiteRef: node.suiteRef || '', pathKey: key });
+            }
+        }
+        if (_expandedSuiteKeys.size) renderFlowNodes();
+        requestSuiteRefContext();
+    });
 }
 
 function _buildForm(node) {
@@ -1639,12 +1767,20 @@ function _buildForm(node) {
             break;
         }
         case 'suite': {
+            const suiteRefOptions = _availableSuiteRefs
+                .map((entry) => `<option value="${v(entry.ref)}" label="${v(entry.name)}"></option>`)
+                .join('');
             extra = `
                 <div class="nef-field">
                     <label>Suite Ref <span class="nef-hint-text">(path relative to assets/suites, without extension)</span></label>
-                    ${inp('nef-suite-ref', node.suiteRef, 'e.g. sanity/page-composition/sanity-pc-menu')}
+                    <input type="text" id="nef-suite-ref" value="${v(node.suiteRef)}" placeholder="e.g. sanity/page-composition/sanity-pc-menu" list="nef-suite-ref-list">
+                    <datalist id="nef-suite-ref-list">${suiteRefOptions}</datalist>
                 </div>
-                <p class="nef-info">Executes the referenced suite's nodes inline.</p>`;
+                <div class="nef-field">
+                    <p id="nef-suite-ref-status" class="nef-info">Resolving…</p>
+                    <button type="button" id="nef-open-suite-ref" class="btn secondary" disabled>Open Referenced Suite</button>
+                </div>
+                <p class="nef-info">Runs inline with this suite's config; the referenced suite's iterations, delay and stopOnError are ignored.</p>`;
             break;
         }
         case 'request': {

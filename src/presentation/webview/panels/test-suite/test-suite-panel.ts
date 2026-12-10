@@ -5,7 +5,7 @@
  * Supports multi-collection requests.
  */
 
-import { ITestSuiteStore, ResultStorageService, TestSuite, TestSuiteService, TestSuiteStore, loadSuiteReferencePreview, migrateLegacyNodeScripts } from '@http-forge/core';
+import { ITestSuiteStore, ResultStorageService, TestSuite, TestSuiteService, TestSuiteStore, isHookSuiteRef, loadSuiteReferencePreview, migrateLegacyNodeScripts, resolveSuiteRef, suiteRefForSuite } from '@http-forge/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -82,6 +82,25 @@ export class TestSuitePanel {
             type: 'refreshExternalBlocks',
             blockRefs: Array.from(blockRefs)
         });
+    }
+
+    /** Resolve a Suite Ref for editor validation without materializing content. */
+    private validateSuiteRefValue(ref: string): { valid: boolean; ref?: string; name?: string; error?: string } {
+        const trimmed = String(ref ?? '').trim();
+        if (!trimmed) return { valid: false, error: 'Suite Ref is required' };
+        const resolved = resolveSuiteRef(this._configService.getSuitesPath(), trimmed);
+        if (!resolved) return { valid: false, error: `Suite not found: "${trimmed}"` };
+        if (isHookSuiteRef(resolved.ref)) {
+            return { valid: false, error: 'Hook suites cannot be referenced by a suite node' };
+        }
+        let name = resolved.ref;
+        try {
+            const data = JSON.parse(fs.readFileSync(resolved.filePath, 'utf-8'));
+            if (typeof data?.name === 'string' && data.name) name = data.name;
+        } catch {
+            // keep the ref as the display name
+        }
+        return { valid: true, ref: resolved.ref, name };
     }
 
     /**
@@ -308,6 +327,43 @@ export class TestSuitePanel {
                     } catch (err: any) {
                         this._messenger.postMessage({ type: 'suiteBlockCreated', blockRef: message.blockRef, error: err?.message });
                     }
+                    return;
+                }
+
+                // Suite Ref autocomplete + validity for the node editor.
+                if (message.command === 'getSuiteRefContext') {
+                    try {
+                        const suites = (await this._testSuiteService.getAllSuites())
+                            .filter((suite: any) => !suite.isTemporary);
+                        const available = suites.map((suite: any) => ({
+                            ref: suiteRefForSuite(suite),
+                            name: suite.name,
+                        }));
+                        const status: Record<string, unknown> = {};
+                        for (const ref of (Array.isArray(message.refs) ? message.refs : [])) {
+                            const trimmed = String(ref ?? '').trim();
+                            if (trimmed) status[trimmed] = this.validateSuiteRefValue(trimmed);
+                        }
+                        this._messenger.postMessage({ type: 'suiteRefContext', available, status });
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            type: 'suiteRefContext',
+                            available: [],
+                            status: {},
+                            error: err?.message,
+                        });
+                    }
+                    return;
+                }
+
+                // Validate a Suite Ref while the user edits it.
+                if (message.command === 'validateSuiteRef') {
+                    this._messenger.postMessage({
+                        type: 'suiteRefValidated',
+                        requestId: message.requestId,
+                        ref: message.ref,
+                        ...this.validateSuiteRefValue(message.ref || ''),
+                    });
                     return;
                 }
 

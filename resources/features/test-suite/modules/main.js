@@ -10,6 +10,9 @@ import {
     applyLoadedBlockNodes,
     applyLoadedScriptContent,
     applyLoadedSuiteRef,
+    applySuiteRefContext,
+    applyValidatedSuiteRef,
+    requestSuiteRefContext,
     closeNodeEditor,
     closeTypePicker,
     onTypePicked,
@@ -369,6 +372,13 @@ function handleMessage(event) {
             if (message.scripts !== undefined) state.externalScripts = message.scripts;
             if (message.blocks !== undefined) state.externalBlocks = message.blocks;
             applyIncomingFlowNodes(message.suite?.nodes || []);
+            requestSuiteRefContext();
+            break;
+        case 'suiteRefContext':
+            applySuiteRefContext(message);
+            break;
+        case 'suiteRefValidated':
+            applyValidatedSuiteRef(message);
             break;
         case 'setEnvironments':
             setEnvironments(message.environments);
