@@ -124,9 +124,9 @@ export class TestSuitePanel {
      * Create or show the Test Suite panel
      */
     private static panelTitle(suite: TestSuite): string {
-        return suite.externalBlockPath
-            ? `Block: ${suite.name}`
-            : `Test Suite: ${suite.name}`;
+        if (suite.externalBlockPath) return `Block: ${suite.name}`;
+        if (suite.isTemporary) return `Generated Plan: ${suite.name}`;
+        return `Test Suite: ${suite.name}`;
     }
 
     public static createOrShow(

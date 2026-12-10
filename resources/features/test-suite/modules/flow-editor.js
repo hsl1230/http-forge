@@ -50,6 +50,11 @@ const _collapsedBranchKeys = new Set();
 // Read-only previews of referenced suites, keyed by node path. Never saved.
 const _suitePreviews = new Map();
 const _expandedSuiteKeys = new Set();
+// Nested suite previews inside a referenced suite preview (read-only).
+const _nestedSuitePreviews = new Map();
+const _expandedNestedSuiteKeys = new Set();
+const PREVIEW_KEY_PREFIX = 'preview:';
+const PREVIEW_MAX_DEPTH = 5;
 let _previewSuiteId = null;
 // Suite Ref autocomplete + validity for the node editor.
 let _availableSuiteRefs = [];
@@ -82,6 +87,8 @@ export function renderFlowNodes() {
         _previewSuiteId = currentSuiteId;
         _suitePreviews.clear();
         _expandedSuiteKeys.clear();
+        _nestedSuitePreviews.clear();
+        _expandedNestedSuiteKeys.clear();
         _suiteRefStatus.clear();
     }
 
@@ -217,7 +224,7 @@ function _renderChildren(node, pathKey) {
         } else {
             html += `<p class="nef-info">Referenced suite “${escapeHtml(preview.name || nodeRef)}” — read-only preview. Use ⋯ → Open Referenced Suite to edit.</p>`;
             html += Array.isArray(preview.nodes) && preview.nodes.length
-                ? _renderPreviewList(preview.nodes)
+                ? _renderPreviewList(preview.nodes, pathKey, [nodeRef])
                 : '<span class="empty-branch">This suite has no nodes.</span>';
         }
         return html + '</div>';
@@ -347,36 +354,87 @@ function _previewBranchLists(node) {
 }
 
 /** Read-only preview cards for a referenced suite (no actions, no drag). */
-function _renderPreviewList(nodes) {
-    return nodes.map((node) => _renderPreviewNode(node)).join('');
+function _renderPreviewList(nodes, keyPrefix, chain) {
+    return nodes.map((node, index) =>
+        _renderPreviewNode(node, `${keyPrefix}/${index}`, chain)).join('');
+}
+
+/**
+ * State for a suite node inside a preview: whether it can be expanded and why
+ * not. Nested refs are followed one level at a time on demand; cycles and
+ * excessive depth stay leaves.
+ */
+function _nestedSuiteState(node, key, chain) {
+    const ref = typeof node?.suiteRef === 'string' ? node.suiteRef.trim() : '';
+    const nestedKey = key.startsWith(PREVIEW_KEY_PREFIX) ? key : `${PREVIEW_KEY_PREFIX}${key}`;
+    if (!ref) return { key: nestedKey, ref, reason: 'This suite node has no Suite Ref yet.' };
+    if (chain.includes(ref)) {
+        return { key: nestedKey, ref, reason: `Cycle: “${ref}” already appears above.` };
+    }
+    if (chain.length >= PREVIEW_MAX_DEPTH) {
+        return { key: nestedKey, ref, reason: `Nested suite previews stop at depth ${PREVIEW_MAX_DEPTH}.` };
+    }
+    return {
+        key: nestedKey,
+        ref,
+        expandable: true,
+        expanded: _expandedNestedSuiteKeys.has(nestedKey),
+    };
 }
 
 /** Render one previewed node and all of its foldable children (expanded). */
-function _renderPreviewNode(node) {
+function _renderPreviewNode(node, key, chain) {
     const type = _normalizeType(node?.type) || 'unknown';
     const color = NODE_COLOR[type] || '#888';
     const icon = (NODE_TYPES.find(t => t.type === type) || {}).icon || '?';
     const label = node?.name && node.name !== type ? escapeHtml(node.name) : '';
     const summary = _nodeSummary(node);
-    const summaryTitle = type === 'suite' && node?.suiteRef ? node.suiteRef : summary;
+    const nested = type === 'suite' ? _nestedSuiteState(node, key, chain) : null;
+    const summaryText = nested?.reason ? `${summary} ⚠` : summary;
+    const summaryTitle = nested?.reason
+        ? nested.reason
+        : (type === 'suite' && node?.suiteRef ? node.suiteRef : summary);
     const disabled = node?.enabled === false ? ' disabled' : '';
 
     let children = '';
-    // Nested suite refs stay leaves: expanding them would require another fetch.
-    if (type !== 'suite') {
-        for (const list of _previewBranchLists(node)) {
-            if (!list.items.length) continue;
-            children += `<div class="flow-node-children">${list.label ? `<div class="branch-label">${escapeHtml(list.label)}</div>` : ''}${_renderPreviewList(list.items)}</div>`;
+    if (nested) {
+        if (nested.reason) {
+            children = `<div class="flow-node-children"><p class="nef-info">${escapeHtml(nested.reason)}</p></div>`;
+        } else if (nested.expanded) {
+            const preview = _nestedSuitePreviews.get(nested.key);
+            let body;
+            if (!preview || preview.status === 'loading') {
+                body = '<p class="nef-info">Loading referenced suite…</p>';
+            } else if (preview.status === 'error') {
+                body = `<p class="nef-info">Could not load referenced suite: ${escapeHtml(preview.error || 'unknown error')}</p>`;
+            } else {
+                body = `<p class="nef-info">Referenced suite “${escapeHtml(preview.name || nested.ref)}” — read-only preview.</p>`;
+                body += Array.isArray(preview.nodes) && preview.nodes.length
+                    ? _renderPreviewList(preview.nodes, nested.key, chain.concat(nested.ref))
+                    : '<span class="empty-branch">This suite has no nodes.</span>';
+            }
+            children = `<div class="flow-node-children">${body}</div>`;
         }
+    } else {
+        _previewBranchLists(node).forEach((list, index) => {
+            if (!list.items.length) return;
+            children += `<div class="flow-node-children">${list.label ? `<div class="branch-label">${escapeHtml(list.label)}</div>` : ''}${_renderPreviewList(list.items, `${key}/${index}`, chain)}</div>`;
+        });
     }
+
+    const twisty = nested
+        ? (nested.expandable
+            ? `<button class="btn-icon preview-suite-toggle" data-key="${escapeHtml(nested.key)}" data-ref="${escapeHtml(nested.ref)}" title="${nested.expanded ? 'Collapse nested suite' : 'Preview nested suite'}">${nested.expanded ? '▾' : '▸'}</button>`
+            : '<span class="collapse-node-spacer"></span>')
+        : '<span class="collapse-node-spacer"></span>';
 
     return `
         <div class="flow-node preview${disabled}" data-preview="1" data-type="${type}">
             <div class="flow-node-header">
-                <span class="collapse-node-spacer"></span>
+                ${twisty}
                 <span class="node-badge" style="background:${color}" title="${type}">${icon}</span>
                 ${label ? `<span class="node-label">${label}</span>` : ''}
-                <span class="node-summary" title="${escapeHtml(summaryTitle)}">${escapeHtml(summary)}</span>
+                <span class="node-summary" title="${escapeHtml(summaryTitle)}">${escapeHtml(summaryText)}</span>
             </div>
             ${children}
         </div>`;
@@ -386,10 +444,11 @@ function _renderPreviewNode(node) {
 export function applyLoadedSuiteRef(pathKey, payload) {
     if (!pathKey) return;
     const suiteRef = typeof payload?.suiteRef === 'string' ? payload.suiteRef : '';
+    const target = pathKey.startsWith(PREVIEW_KEY_PREFIX) ? _nestedSuitePreviews : _suitePreviews;
     if (payload?.error) {
-        _suitePreviews.set(pathKey, { ref: suiteRef, status: 'error', error: payload.error });
+        target.set(pathKey, { ref: suiteRef, status: 'error', error: payload.error });
     } else {
-        _suitePreviews.set(pathKey, {
+        target.set(pathKey, {
             ref: suiteRef,
             status: 'loaded',
             name: payload?.name,
@@ -442,6 +501,22 @@ function _bindEvents(container) {
                     && node.blockRef) {
                     vscode.postMessage({ command: 'loadSuiteBlock', blockRef: node.blockRef, pathKey: key });
                 }
+            }
+            renderFlowNodes();
+        })
+    );
+    container.querySelectorAll('.preview-suite-toggle').forEach(btn =>
+        btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const key = btn.dataset.key;
+            const ref = btn.dataset.ref;
+            if (!key || !ref) return;
+            if (_expandedNestedSuiteKeys.has(key)) {
+                _expandedNestedSuiteKeys.delete(key);
+            } else {
+                _expandedNestedSuiteKeys.add(key);
+                _nestedSuitePreviews.set(key, { ref, status: 'loading' });
+                vscode.postMessage({ command: 'loadSuiteRef', suiteRef: ref, pathKey: key });
             }
             renderFlowNodes();
         })
@@ -1627,7 +1702,14 @@ if (typeof window !== 'undefined') {
                 vscode.postMessage({ command: 'loadSuiteRef', suiteRef: node.suiteRef || '', pathKey: key });
             }
         }
-        if (_expandedSuiteKeys.size) renderFlowNodes();
+        // Refresh expanded nested previews too (they are not reachable by path).
+        for (const key of Array.from(_expandedNestedSuiteKeys)) {
+            const entry = _nestedSuitePreviews.get(key);
+            if (!entry || !entry.ref || entry.status === 'loading') continue;
+            _nestedSuitePreviews.set(key, { ref: entry.ref, status: 'loading' });
+            vscode.postMessage({ command: 'loadSuiteRef', suiteRef: entry.ref, pathKey: key });
+        }
+        if (_expandedSuiteKeys.size || _expandedNestedSuiteKeys.size) renderFlowNodes();
         requestSuiteRefContext();
     });
 }

@@ -38,6 +38,33 @@ body {
     overflow: hidden;
 }
 
+.runner-top {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* Generated (temporary) composite plans are in-memory only. */
+.composite-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: var(--vscode-editorInfo-background, rgba(55, 148, 255, 0.1));
+    border-bottom: 1px solid var(--vscode-editorInfo-foreground, #3794ff);
+    font-size: 12px;
+    color: var(--vscode-foreground);
+}
+
+.composite-banner.hidden {
+    display: none;
+}
+
+.composite-banner-icon {
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
 /* ============================================
    Header
    ============================================ */

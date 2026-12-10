@@ -167,7 +167,10 @@ function initialize() {
         refreshHistoryBtn: document.getElementById('refresh-history-btn'),
         historyBanner: document.getElementById('history-banner'),
         historyBannerText: document.getElementById('history-banner-text'),
-        backToLatestBtn: document.getElementById('back-to-latest-btn')
+        backToLatestBtn: document.getElementById('back-to-latest-btn'),
+        // Generated composite plan banner
+        compositeBanner: document.getElementById('composite-banner'),
+        compositeBannerText: document.getElementById('composite-banner-text')
     });
 
     // Initialize Monaco editor for response body
