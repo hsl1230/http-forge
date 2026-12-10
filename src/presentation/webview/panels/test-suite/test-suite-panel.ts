@@ -5,7 +5,7 @@
  * Supports multi-collection requests.
  */
 
-import { ITestSuiteStore, ResultStorageService, TestSuite, TestSuiteService, TestSuiteStore } from '@http-forge/core';
+import { ITestSuiteStore, ResultStorageService, TestSuite, TestSuiteService, TestSuiteStore, migrateLegacyNodeScripts } from '@http-forge/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -334,7 +334,7 @@ export class TestSuitePanel {
                                 type: 'suiteBlockLoaded',
                                 blockRef: message.blockRef,
                                 pathKey: message.pathKey,
-                                nodes: blockData.nodes || [],
+                                nodes: migrateLegacyNodeScripts(blockData.nodes),
                             });
                         } else {
                             this._messenger.postMessage({
@@ -433,7 +433,7 @@ export class TestSuitePanel {
                             const blockSuite: TestSuite = {
                                 id: blockData.id || path.basename(blockRef, '.block.json'),
                                 name: blockData.name || path.basename(blockRef, '.block.json'),
-                                nodes: blockData.nodes || [],
+                                nodes: migrateLegacyNodeScripts(blockData.nodes),
                                 scripts: suite.scripts,
                                 config: suite.config,
                                 isTemporary: true,

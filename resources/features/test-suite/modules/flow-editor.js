@@ -160,7 +160,7 @@ function _nodeSummary(node) {
         case 'block':   return node.storage === 'external'
             ? `external: ${node.blockRef || 'block'}`
             : `${(node.nodes || []).length} node(s)`;
-        case 'suite':   return node.suiteRef || node.suitePath || '(no ref)';
+        case 'suite':   return node.suiteRef || '(no ref)';
         case 'request': {
             const req = node.request || {};
             const parts = [_decodePathSegment(req.collectionName), _decodePathSegment(req.folderPath)].filter(Boolean);
@@ -1348,7 +1348,6 @@ export function saveNodeEditor() {
         }
         case 'suite': {
             node.suiteRef = g('nef-suite-ref')?.value.trim() || '';
-            delete node.suitePath;
             break;
         }
     }
@@ -1503,7 +1502,7 @@ function _buildForm(node) {
             extra = `
                 <div class="nef-field">
                     <label>Suite Ref <span class="nef-hint-text">(path relative to assets/suites, without extension)</span></label>
-                    ${inp('nef-suite-ref', node.suiteRef ?? node.suitePath, 'e.g. sanity/page-composition/sanity-pc-menu')}
+                    ${inp('nef-suite-ref', node.suiteRef, 'e.g. sanity/page-composition/sanity-pc-menu')}
                 </div>
                 <p class="nef-info">Executes the referenced suite's nodes inline.</p>`;
             break;
