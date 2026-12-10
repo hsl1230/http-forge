@@ -15,8 +15,8 @@ import type { CommandContext } from './command-context';
 
 /**
  * Build a virtual composite suite from multiple suites.
- * Each suite's nodes are wrapped in a block node named after the suite.
- * This reuses the existing TestSuitePanel rendering and run logic.
+ * Each suite becomes an external suite block (`type: "suite"`) and folder-level
+ * hooks bracket the plan exactly once per folder.
  */
 function buildCompositeSuite(suites: TestSuite[], name: string, suitesDir?: string): TestSuite {
     return buildCompositeSuiteCore(suites, name, suitesDir);

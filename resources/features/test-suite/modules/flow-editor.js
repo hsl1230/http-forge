@@ -160,7 +160,7 @@ function _nodeSummary(node) {
         case 'block':   return node.storage === 'external'
             ? `external: ${node.blockRef || 'block'}`
             : `${(node.nodes || []).length} node(s)`;
-        case 'suite':   return node.suitePath || '(no path)';
+        case 'suite':   return node.suiteRef || node.suitePath || '(no ref)';
         case 'request': {
             const req = node.request || {};
             const parts = [_decodePathSegment(req.collectionName), _decodePathSegment(req.folderPath)].filter(Boolean);
@@ -940,7 +940,7 @@ function _defaultNode(type) {
         case 'while':  return { type: 'while',  name: 'While',  while: 'false',    nodes: [], maxIterations: 100 };
         case 'switch': return { type: 'switch', name: 'Switch', expression: '',    cases: [] };
         case 'block':  return { type: 'block',  name: 'Block',  nodes: [] };
-        case 'suite':  return { type: 'suite',  name: 'Suite',  suitePath: '' };
+        case 'suite':  return { type: 'suite',  name: 'Suite',  suiteRef: '' };
         default:       return { type };
     }
 }
@@ -1347,7 +1347,8 @@ export function saveNodeEditor() {
             break;
         }
         case 'suite': {
-            node.suitePath = g('nef-suite-path')?.value.trim() || '';
+            node.suiteRef = g('nef-suite-ref')?.value.trim() || '';
+            delete node.suitePath;
             break;
         }
     }
@@ -1501,8 +1502,8 @@ function _buildForm(node) {
         case 'suite': {
             extra = `
                 <div class="nef-field">
-                    <label>Suite Path <span class="nef-hint-text">(path to external suite file)</span></label>
-                    ${inp('nef-suite-path', node.suitePath, 'e.g. sanity/page-composition/setup.suite.json')}
+                    <label>Suite Ref <span class="nef-hint-text">(path relative to assets/suites, without extension)</span></label>
+                    ${inp('nef-suite-ref', node.suiteRef ?? node.suitePath, 'e.g. sanity/page-composition/sanity-pc-menu')}
                 </div>
                 <p class="nef-info">Executes the referenced suite's nodes inline.</p>`;
             break;
