@@ -5,7 +5,7 @@
  * Supports multi-collection requests.
  */
 
-import { ITestSuiteStore, ResultStorageService, TestSuite, TestSuiteService, TestSuiteStore, migrateLegacyNodeScripts } from '@http-forge/core';
+import { ITestSuiteStore, ResultStorageService, TestSuite, TestSuiteService, TestSuiteStore, loadSuiteReferencePreview, migrateLegacyNodeScripts } from '@http-forge/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -307,6 +307,67 @@ export class TestSuitePanel {
                         this._messenger.postMessage({ type: 'suiteBlockCreated', blockRef });
                     } catch (err: any) {
                         this._messenger.postMessage({ type: 'suiteBlockCreated', blockRef: message.blockRef, error: err?.message });
+                    }
+                    return;
+                }
+
+                // Read-only preview of a referenced suite (`type: "suite"` node).
+                if (message.command === 'loadSuiteRef') {
+                    try {
+                        const preview = loadSuiteReferencePreview(
+                            this._configService.getSuitesPath(),
+                            message.suiteRef || ''
+                        );
+                        if (!preview) {
+                            this._messenger.postMessage({
+                                type: 'suiteRefLoaded',
+                                pathKey: message.pathKey,
+                                suiteRef: message.suiteRef,
+                                error: `Suite reference not found: "${message.suiteRef || ''}"`,
+                            });
+                        } else {
+                            this._messenger.postMessage({
+                                type: 'suiteRefLoaded',
+                                pathKey: message.pathKey,
+                                suiteRef: message.suiteRef,
+                                ref: preview.ref,
+                                name: preview.name,
+                                nodes: preview.nodes,
+                            });
+                        }
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            type: 'suiteRefLoaded',
+                            pathKey: message.pathKey,
+                            suiteRef: message.suiteRef,
+                            error: err?.message || 'Failed to load the referenced suite',
+                        });
+                    }
+                    return;
+                }
+
+                // Open a referenced suite in its own panel.
+                if (message.command === 'openSuiteRef') {
+                    try {
+                        const preview = loadSuiteReferencePreview(
+                            this._configService.getSuitesPath(),
+                            message.suiteRef || ''
+                        );
+                        if (!preview) {
+                            vscode.window.showErrorMessage(`Suite reference not found: "${message.suiteRef || ''}"`);
+                            return;
+                        }
+                        const suiteId = preview.filePath.endsWith('suite.json')
+                            ? path.basename(path.dirname(preview.filePath))
+                            : path.basename(preview.filePath).replace(/\.suite\.json$/, '');
+                        const target = await this._testSuiteService.getSuite(suiteId);
+                        if (!target) {
+                            vscode.window.showErrorMessage(`Referenced suite "${suiteId}" was not found`);
+                            return;
+                        }
+                        TestSuitePanel.createOrShow(this._extensionUri, target, this._testSuiteService, { forceNew: true });
+                    } catch (err: any) {
+                        vscode.window.showErrorMessage(err?.message || 'Failed to open the referenced suite');
                     }
                     return;
                 }

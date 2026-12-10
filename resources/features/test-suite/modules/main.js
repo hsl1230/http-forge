@@ -9,6 +9,7 @@ import {
     applyIncomingFlowNodes,
     applyLoadedBlockNodes,
     applyLoadedScriptContent,
+    applyLoadedSuiteRef,
     closeNodeEditor,
     closeTypePicker,
     onTypePicked,
@@ -486,6 +487,9 @@ function handleMessage(event) {
                     window.__nefBlockNodes = message.nodes;
                 }
             }
+            break;
+        case 'suiteRefLoaded':
+            applyLoadedSuiteRef(message.pathKey, message);
             break;
         case 'refreshExternalBlocks':
             refreshExternalBlocks(message.blockRefs || []);

@@ -47,6 +47,10 @@ let _scriptEditorNodePath = null; // path of the node the Monaco editor belongs 
 let _completionsRegistered = false; // Monaco completion providers are global per language
 const _collapsedNodeKeys = new Set();
 const _collapsedBranchKeys = new Set();
+// Read-only previews of referenced suites, keyed by node path. Never saved.
+const _suitePreviews = new Map();
+const _expandedSuiteKeys = new Set();
+let _previewSuiteId = null;
 
 function _normalizeScriptRef(ref) {
     if (!ref) return '';
@@ -67,6 +71,13 @@ function _normalizeBlockRef(ref) {
 export function renderFlowNodes() {
     const container = document.getElementById('flow-nodes-list');
     if (!container) return;
+
+    const currentSuiteId = state.suite?.id;
+    if (currentSuiteId !== _previewSuiteId) {
+        _previewSuiteId = currentSuiteId;
+        _suitePreviews.clear();
+        _expandedSuiteKeys.clear();
+    }
 
     const nodes = state.suite?.nodes || [];
 
@@ -98,7 +109,9 @@ function _renderNode(node, pathKey, depth) {
     const summary = _nodeSummary(node);
     const enabled = node.enabled !== false;
     const canCollapse = _isBlockNode(type);
-    const isCollapsed = canCollapse && _collapsedNodeKeys.has(pathKey);
+    const isCollapsed = type === 'suite'
+        ? !_expandedSuiteKeys.has(pathKey)
+        : (canCollapse && _collapsedNodeKeys.has(pathKey));
 
     const children = isCollapsed ? '' : _renderChildren(node, pathKey);
     const actionsMenu = _renderNodeActionsMenu(node, pathKey);
@@ -108,7 +121,7 @@ function _renderNode(node, pathKey, depth) {
         <div class="flow-node-header" style="--node-depth:0">
             <span class="drag-handle" title="Drag to reorder">☰</span>
             ${canCollapse
-                ? `<button class="btn-icon collapse-node-btn" data-path="${pathKey}" title="${isCollapsed ? 'Expand block' : 'Collapse block'}">${isCollapsed ? '▸' : '▾'}</button>`
+                ? `<button class="btn-icon collapse-node-btn" data-path="${pathKey}" title="${isCollapsed ? (type === 'suite' ? 'Preview referenced suite' : 'Expand block') : 'Collapse'}">${isCollapsed ? '▸' : '▾'}</button>`
                 : '<span class="collapse-node-spacer"></span>'}
             <span class="node-badge" style="background:${color}" title="${type}">${icon}</span>
             ${label ? `<span class="node-label">${label}</span>` : ''}
@@ -134,12 +147,16 @@ function _renderNodeActionsMenu(node, pathKey) {
         <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="open-original">↗ Open Original</button>
         <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="reset">↺ Reset to Collection</button>
     ` : '';
+    const suiteItems = _normalizeType(node?.type) === 'suite' ? `
+        <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="open-suite-ref">↗ Open Referenced Suite</button>
+    ` : '';
 
     return `
         <div class="request-actions-menu node-actions-menu">
             <button class="menu-trigger node-menu-trigger" title="Actions">⋯</button>
             <div class="menu-dropdown node-menu-dropdown">
                 <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="edit">✎ Edit</button>
+                ${suiteItems}
                 ${requestItems}
                 <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="toggle">${enabled ? '○ Disable' : '● Enable'}</button>
                 <button class="menu-item node-action-btn danger" data-path="${pathKey}" data-action="remove">× Remove</button>
@@ -172,6 +189,24 @@ function _nodeSummary(node) {
 
 function _renderChildren(node, pathKey) {
     const type = _normalizeType(node?.type);
+    if (type === 'suite') {
+        const nodeRef = typeof node?.suiteRef === 'string' ? node.suiteRef : '';
+        const preview = _suitePreviews.get(pathKey);
+        let html = '<div class="flow-node-children">';
+        if (!nodeRef.trim()) {
+            html += '<p class="nef-info">This suite node has no Suite Ref yet.</p>';
+        } else if (!preview || preview.ref !== nodeRef || preview.status === 'loading') {
+            html += '<p class="nef-info">Loading referenced suite…</p>';
+        } else if (preview.status === 'error') {
+            html += `<p class="nef-info">Could not load referenced suite: ${escapeHtml(preview.error || 'unknown error')}</p>`;
+        } else {
+            html += `<p class="nef-info">Referenced suite “${escapeHtml(preview.name || nodeRef)}” — read-only preview. Use ⋯ → Open Referenced Suite to edit.</p>`;
+            html += Array.isArray(preview.nodes) && preview.nodes.length
+                ? _renderPreviewList(preview.nodes)
+                : '<span class="empty-branch">This suite has no nodes.</span>';
+        }
+        return html + '</div>';
+    }
     if (!['if', 'for', 'while', 'switch', 'block'].includes(type)) return '';
 
     let html = '<div class="flow-node-children">';
@@ -271,8 +306,45 @@ function _branch(label, nodes, parentPathKey, branch, actionsHtml = '') {
     </div>`;
 }
 
+/** Read-only preview cards for a referenced suite (no actions, no drag). */
+function _renderPreviewList(nodes) {
+    return nodes.map((node) => {
+        const type = _normalizeType(node?.type) || 'unknown';
+        const color = NODE_COLOR[type] || '#888';
+        const icon = (NODE_TYPES.find(t => t.type === type) || {}).icon || '?';
+        const label = node?.name && node.name !== type ? escapeHtml(node.name) : '';
+        const summary = _nodeSummary(node);
+        return `
+        <div class="flow-node preview" data-preview="1" data-type="${type}">
+            <div class="flow-node-header">
+                <span class="collapse-node-spacer"></span>
+                <span class="node-badge" style="background:${color}" title="${type}">${icon}</span>
+                ${label ? `<span class="node-label">${label}</span>` : ''}
+                <span class="node-summary" title="${escapeHtml(summary)}">${escapeHtml(summary)}</span>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+/** Store a loaded suite preview and re-render. Called from the message router. */
+export function applyLoadedSuiteRef(pathKey, payload) {
+    if (!pathKey) return;
+    const suiteRef = typeof payload?.suiteRef === 'string' ? payload.suiteRef : '';
+    if (payload?.error) {
+        _suitePreviews.set(pathKey, { ref: suiteRef, status: 'error', error: payload.error });
+    } else {
+        _suitePreviews.set(pathKey, {
+            ref: suiteRef,
+            status: 'loaded',
+            name: payload?.name,
+            nodes: Array.isArray(payload?.nodes) ? payload.nodes : [],
+        });
+    }
+    renderFlowNodes();
+}
+
 function _isBlockNode(type) {
-    return ['if', 'for', 'while', 'switch', 'block'].includes(_normalizeType(type));
+    return ['if', 'for', 'while', 'switch', 'block', 'suite'].includes(_normalizeType(type));
 }
 
 // ─── Event binding ──────────────────────────────────────────────────────────
@@ -283,6 +355,24 @@ function _bindEvents(container) {
             e.stopPropagation();
             const key = btn.dataset.path;
             if (!key) return;
+
+            const clickedNode = _get(key);
+            if (clickedNode && _normalizeType(clickedNode.type) === 'suite') {
+                if (_expandedSuiteKeys.has(key)) {
+                    _expandedSuiteKeys.delete(key);
+                } else {
+                    _expandedSuiteKeys.add(key);
+                    _suitePreviews.set(key, { ref: clickedNode.suiteRef || '', status: 'loading' });
+                    vscode.postMessage({
+                        command: 'loadSuiteRef',
+                        suiteRef: clickedNode.suiteRef || '',
+                        pathKey: key,
+                    });
+                }
+                renderFlowNodes();
+                return;
+            }
+
             const isExpanding = _collapsedNodeKeys.has(key);
             if (isExpanding) _collapsedNodeKeys.delete(key);
             else _collapsedNodeKeys.add(key);
@@ -341,6 +431,15 @@ function _bindEvents(container) {
 
             if (action === 'remove') {
                 removeNode(path);
+                return;
+            }
+
+            if (action === 'open-suite-ref') {
+                const clicked = _get(path);
+                vscode.postMessage({
+                    command: 'openSuiteRef',
+                    suiteRef: clicked?.suiteRef || ''
+                });
                 return;
             }
 
@@ -574,6 +673,8 @@ function _bindDragAndDrop(container) {
 
     container.querySelectorAll('.flow-node').forEach(el => {
         const pathKey = el.dataset.path;
+        // Read-only preview cards have no path; skip drag/drop wiring.
+        if (!pathKey) return;
         // Dragging is disabled by default; mousedown on the handle enables it for that gesture.
         el.draggable = false;
 
