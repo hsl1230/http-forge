@@ -41,6 +41,7 @@ export class TestSuitePanel {
     private readonly _readyHandler: ReadyHandler;
     private readonly _envConfigService: any;
     private readonly _configService: any;
+    private readonly _resultStorage: ResultStorageService;
     private _disposables: vscode.Disposable[] = [];
     private _isDirty: boolean = false;
     private _cachedSuiteState: any = null;
@@ -84,10 +85,39 @@ export class TestSuitePanel {
         });
     }
 
-    /** Resolve a Suite Ref for editor validation without materializing content. */
+    /** Latest completed run start time (ms) for the panel's suite, if any. */
+    private async latestRunTime(): Promise<number | undefined> {
+        const suite = this._suiteStore.getSuite();
+        if (!suite?.id) return undefined;
+        try {
+            const runs = await this._resultStorage.listRuns(suite.id);
+            const times = runs
+                .filter((run) => run.status !== 'running')
+                .map((run) => Date.parse(run.startTime))
+                .filter((time) => Number.isFinite(time));
+            return times.length ? Math.max(...times) : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /**
+     * Resolve a Suite Ref for editor validation without materializing content.
+     * `lastRunAt` enables the "changed since the last run" marker; per-keystroke
+     * validation omits it to avoid listing run manifests on every edit.
+     */
     private async validateSuiteRefValue(
-        ref: string
-    ): Promise<{ valid: boolean; ref?: string; suiteId?: string; name?: string; error?: string }> {
+        ref: string,
+        lastRunAt?: number
+    ): Promise<{
+        valid: boolean;
+        ref?: string;
+        suiteId?: string;
+        name?: string;
+        modifiedAt?: number;
+        stale?: boolean;
+        error?: string;
+    }> {
         const trimmed = String(ref ?? '').trim();
         if (!trimmed) return { valid: false, error: 'Suite Ref is required' };
         const resolved = resolveSuiteRef(this._configService.getSuitesPath(), trimmed);
@@ -102,9 +132,16 @@ export class TestSuitePanel {
         } catch {
             // keep the ref as the display name
         }
+        let modifiedAt: number | undefined;
+        try {
+            modifiedAt = fs.statSync(resolved.filePath).mtimeMs;
+        } catch {
+            // mtime is best-effort
+        }
         const suites = await this._testSuiteService.getAllSuites();
         const suite = suites.find((entry) => suiteRefForSuite(entry) === resolved.ref);
-        return { valid: true, ref: resolved.ref, suiteId: suite?.id, name };
+        const stale = lastRunAt !== undefined && modifiedAt !== undefined && modifiedAt > lastRunAt;
+        return { valid: true, ref: resolved.ref, suiteId: suite?.id, name, modifiedAt, stale };
     }
 
     /**
@@ -216,6 +253,7 @@ export class TestSuitePanel {
         const dataFileParser = container.dataFileParser;
         const configService = container.config;
         this._configService = configService;
+        this._resultStorage = new ResultStorageService(configService);
         
         // Create handlers
         this._readyHandler = new ReadyHandler(
@@ -254,7 +292,7 @@ export class TestSuitePanel {
         const browseDataHandler = new BrowseDataHandler();
         const exportHandler = new ExportHandler();
         const historyHandler = new HistoryHandler(
-            new ResultStorageService(configService),
+            this._resultStorage,
             this._suiteStore
         );
         const editRequestHandler = new EditRequestHandler(
@@ -343,10 +381,11 @@ export class TestSuitePanel {
                             ref: suiteRefForSuite(suite),
                             name: suite.name,
                         }));
+                        const lastRunAt = await this.latestRunTime();
                         const status: Record<string, unknown> = {};
                         for (const ref of (Array.isArray(message.refs) ? message.refs : [])) {
                             const trimmed = String(ref ?? '').trim();
-                            if (trimmed) status[trimmed] = await this.validateSuiteRefValue(trimmed);
+                            if (trimmed) status[trimmed] = await this.validateSuiteRefValue(trimmed, lastRunAt);
                         }
                         this._messenger.postMessage({ type: 'suiteRefContext', available, status });
                     } catch (err: any) {

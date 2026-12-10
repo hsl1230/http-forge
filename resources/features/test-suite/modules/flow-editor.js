@@ -120,7 +120,9 @@ function _renderNode(node, pathKey, depth) {
     const icon   = (NODE_TYPES.find(t => t.type === type) || {}).icon || '?';
     const label  = node.name && node.name !== type ? escapeHtml(node.name) : '';
     const summary = _nodeSummary(node);
-    const summaryTitle = type === 'suite' && node.suiteRef ? node.suiteRef : summary;
+    const summaryTitle = type === 'suite' && node.suiteRef
+        ? _suiteRefTitle(node.suiteRef, summary)
+        : summary;
     const enabled = node.enabled !== false;
     const canCollapse = _isBlockNode(type);
     const isCollapsed = type === 'suite'
@@ -178,6 +180,15 @@ function _renderNodeActionsMenu(node, pathKey) {
         </div>`;
 }
 
+/** Tooltip for a suite-ref summary: the ref, plus staleness context. */
+function _suiteRefTitle(ref, fallback) {
+    if (!ref) return fallback;
+    const status = _suiteRefStatus.get(ref);
+    return status && status.valid && status.stale === true
+        ? `${ref} — changed since the last run`
+        : ref;
+}
+
 function _nodeSummary(node) {
     switch (_normalizeType(node?.type)) {
         case 'script':
@@ -198,7 +209,8 @@ function _nodeSummary(node) {
             const label = status && status.valid && status.name && status.name !== status.ref
                 ? `${status.name} — ${suiteRef}`
                 : suiteRef;
-            return node.hook === true ? `${label} (hook)` : label;
+            const changed = status && status.valid && status.stale === true ? ' · changed' : '';
+            return `${label}${changed}${node.hook === true ? ' (hook)' : ''}`;
         }
         case 'request': {
             const req = node.request || {};
@@ -393,7 +405,7 @@ function _renderPreviewNode(node, key, chain) {
     const summaryText = nested?.reason ? `${summary} ⚠` : summary;
     const summaryTitle = nested?.reason
         ? nested.reason
-        : (type === 'suite' && node?.suiteRef ? node.suiteRef : summary);
+        : (type === 'suite' && node?.suiteRef ? _suiteRefTitle(node.suiteRef, summary) : summary);
     const disabled = node?.enabled === false ? ' disabled' : '';
 
     let children = '';

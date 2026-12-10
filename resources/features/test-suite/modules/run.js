@@ -3,6 +3,7 @@
  * results, real-time statistics, and completion messages from the extension.
  */
 
+import { requestSuiteRefContext } from './flow-editor.js';
 import { requestRunHistory } from './history.js';
 import { buildDisplayItems, renderVirtualResults } from './results-view.js';
 import { elements, state, VIRTUAL_SCROLL, virtualScrollState, vscode } from './state.js';
@@ -310,6 +311,8 @@ export function handleRunComplete(summary, reportPath) {
     if (state.historyRuns.length > 0) {
         requestRunHistory();
     }
+    // A completed run becomes the new baseline for suite-ref staleness.
+    requestSuiteRefContext();
 }
 
 /**
