@@ -19,6 +19,13 @@ export class RequestExecutionHandler implements IMessageHandler {
   private currentAbortController?: AbortController;
   private readonly scriptExecutor: IScriptExecutor;
   private readonly requestPreparer: IRequestPreparer;
+  /**
+   * Session-scoped variables written by scripts (`pm.variables.set`) in this
+   * panel. Kept host-side so a value set by one request survives the panel
+   * re-initializing for the next request (the webview's own copy is reset when
+   * a different request is opened).
+   */
+  private sessionVariables: Record<string, string> = {};
 
   constructor(
     private envConfigService: IEnvironmentConfigService,
@@ -42,7 +49,13 @@ export class RequestExecutionHandler implements IMessageHandler {
   async handle(command: string, message: any, messenger: IWebviewMessenger): Promise<boolean> {
     switch (command) {
       case 'sendRequest':
-        await this.handleSendRequest(message.request, messenger);
+        await this.handleSendRequest(
+          message.request,
+          messenger,
+          (message.sessionVariables && typeof message.sessionVariables === 'object')
+            ? message.sessionVariables as Record<string, string>
+            : {}
+        );
         return true;
 
       case 'cancelRequest':
@@ -58,7 +71,11 @@ export class RequestExecutionHandler implements IMessageHandler {
     }
   }
 
-  private async handleSendRequest(request: UIRequest, messenger: IWebviewMessenger): Promise<void> {
+  private async handleSendRequest(
+    request: UIRequest,
+    messenger: IWebviewMessenger,
+    sessionVariables: Record<string, string> = {}
+  ): Promise<void> {
     if (request.requestType === 'websocket') {
       messenger.postMessage({
         command: 'requestError',
@@ -80,9 +97,13 @@ export class RequestExecutionHandler implements IMessageHandler {
       return;
     }
 
+    // Host-side session store wins over the webview copy, which is reset when
+    // the panel switches to another request.
+    const effectiveSessionVariables = { ...this.sessionVariables, ...sessionVariables };
+
     this.scriptExecutor?.beginRun?.();
     try {
-      await this.executeWithCollectionContext(request, context!, environment, messenger);
+      await this.executeWithCollectionContext(request, context!, environment, messenger, effectiveSessionVariables);
     } catch (error: any) {
       this.handleRequestError(error, messenger);
     } finally {
@@ -109,7 +130,8 @@ export class RequestExecutionHandler implements IMessageHandler {
     uiRequest: UIRequest,
     context: RequestContext,
     environment: string,
-    messenger: IWebviewMessenger
+    messenger: IWebviewMessenger,
+    sessionVariables: Record<string, string> = {}
   ): Promise<void> {
 
     const collectionService = getServiceContainer().collection;
@@ -201,14 +223,24 @@ export class RequestExecutionHandler implements IMessageHandler {
       auth: effectiveAuth
     };
 
-    // Execute the request
+    // Execute the request, forwarding session variables (e.g. values written by
+    // a previous request's post-response script via pm.variables.set) so that
+    // {{variable}} tokens in the URL/headers/body resolve the same way they do
+    // in the URL preview and in the CLI runner.
     const result = await executorWithCollectionName.execute(
       request,
-      {}, // variables - can be extended
+      sessionVariables,
       this.currentAbortController.signal
     );
 
     this.syncCollectionVariables(result.modifiedCollectionVariables, collection?.id);
+    // Persist script-written session variables host-side so the next request in
+    // this panel session can resolve them (e.g. {{actionURL}} from a login
+    // request's post-response script).
+    if (result.requestLocalWrites && typeof result.requestLocalWrites === 'object') {
+      this.sessionVariables = { ...this.sessionVariables, ...result.requestLocalWrites };
+    }
+
     this.postVariablesUpdated(result, environment, collection?.id, messenger);
 
     // Extract cookies from response headers (only if headers exist)
@@ -327,7 +359,9 @@ export class RequestExecutionHandler implements IMessageHandler {
       environmentVariables: this.envConfigService.getResolvedEnvironment(environment)?.variables || {},
       collectionVariables,
       globalVariables: this.envConfigService.getGlobalVariables(),
-      sessionVariables: result.requestLocalWrites || {}
+      // Post the merged host-side store, not just this run's writes, so the
+      // webview refills a panel that was re-initialized for another request.
+      sessionVariables: { ...this.sessionVariables }
     });
   }
 

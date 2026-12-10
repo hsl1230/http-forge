@@ -722,7 +722,9 @@ class RequestTesterApp {
                 this.state.disableHistory = msg.disableHistory || false;
                 this.state.resolvedEnvironment = msg.resolvedEnvironment || {};
                 this.state.globalVariables = msg.globalVariables || {};
-                this.state.sessionVariables = msg.sessionVariables || {};
+                // Merge rather than replace: script-written session variables
+                // must survive switching to another request in the same panel.
+                this.state.sessionVariables = { ...(this.state.sessionVariables || {}), ...(msg.sessionVariables || {}) };
                 this.state.collectionVariables = msg.collectionVariables || {};
                 this.state.selectedEnvironment = msg.selectedEnvironment || this.state.selectedEnvironment;
 
@@ -929,7 +931,10 @@ class RequestTesterApp {
         this.state.selectedEnvironment = data.selectedEnvironment || 'dev';
         this.state.resolvedEnvironment = data.resolvedEnvironment || {};
         this.state.globalVariables = data.globalVariables || {};
-        this.state.sessionVariables = data.sessionVariables || {};
+        // Session variables are written by scripts (pm.variables.set) and must
+        // survive the panel being re-initialized for another request. Merge the
+        // incoming payload over the live values instead of replacing them.
+        this.state.sessionVariables = { ...(this.state.sessionVariables || {}), ...(data.sessionVariables || {}) };
         this.state.collectionVariables = data.collectionVariables || {};
         this.state.collectionId = data.collectionId || null;
         this.state.collectionName = data.collectionName || null;
