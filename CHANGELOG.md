@@ -11,11 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Discovered APIs view merges CLI-written `.http-forge/inventory.json` snapshots with live source-code discovery, shows source-kind badges and full inventory provenance, and adds a source filter command.
 - **Heal Suite Assertions** now selects a suite, a saved run, and a failed request, generates a validated AI repair proposal from the recorded response, previews the rewritten post-response script, and applies it only after explicit approval.
+- Suite flow editor supports external-suite nodes (`type: "suite"`) with a Suite Path field, and the suite tree honours folder-level `_setup` / `_teardown` hook suites.
 
 ### Fixed
 
 - Composite suite runs no longer stop after a suite with a script error; the failing suite is reported and the remaining suites run unless `stopOnError` is set.
 - HTML reports now include URL, headers, assertions, and response body for non-auth collections.
+- Suite statistics, result rows/modal, and HTML/JUnit reports now show HTTP round-trip time instead of total duration including pre/post script execution.
 
 ### Changed
 
