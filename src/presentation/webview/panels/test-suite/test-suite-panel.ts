@@ -85,7 +85,9 @@ export class TestSuitePanel {
     }
 
     /** Resolve a Suite Ref for editor validation without materializing content. */
-    private validateSuiteRefValue(ref: string): { valid: boolean; ref?: string; name?: string; error?: string } {
+    private async validateSuiteRefValue(
+        ref: string
+    ): Promise<{ valid: boolean; ref?: string; suiteId?: string; name?: string; error?: string }> {
         const trimmed = String(ref ?? '').trim();
         if (!trimmed) return { valid: false, error: 'Suite Ref is required' };
         const resolved = resolveSuiteRef(this._configService.getSuitesPath(), trimmed);
@@ -100,7 +102,9 @@ export class TestSuitePanel {
         } catch {
             // keep the ref as the display name
         }
-        return { valid: true, ref: resolved.ref, name };
+        const suites = await this._testSuiteService.getAllSuites();
+        const suite = suites.find((entry) => suiteRefForSuite(entry) === resolved.ref);
+        return { valid: true, ref: resolved.ref, suiteId: suite?.id, name };
     }
 
     /**
@@ -342,7 +346,7 @@ export class TestSuitePanel {
                         const status: Record<string, unknown> = {};
                         for (const ref of (Array.isArray(message.refs) ? message.refs : [])) {
                             const trimmed = String(ref ?? '').trim();
-                            if (trimmed) status[trimmed] = this.validateSuiteRefValue(trimmed);
+                            if (trimmed) status[trimmed] = await this.validateSuiteRefValue(trimmed);
                         }
                         this._messenger.postMessage({ type: 'suiteRefContext', available, status });
                     } catch (err: any) {
@@ -362,7 +366,7 @@ export class TestSuitePanel {
                         type: 'suiteRefValidated',
                         requestId: message.requestId,
                         ref: message.ref,
-                        ...this.validateSuiteRefValue(message.ref || ''),
+                        ...(await this.validateSuiteRefValue(message.ref || '')),
                     });
                     return;
                 }
@@ -402,23 +406,19 @@ export class TestSuitePanel {
                     return;
                 }
 
-                // Open a referenced suite in its own panel.
+                // Open a referenced suite in its own panel (exact ref resolution).
                 if (message.command === 'openSuiteRef') {
                     try {
-                        const preview = loadSuiteReferencePreview(
-                            this._configService.getSuitesPath(),
-                            message.suiteRef || ''
-                        );
-                        if (!preview) {
-                            vscode.window.showErrorMessage(`Suite reference not found: "${message.suiteRef || ''}"`);
+                        const result = await this.validateSuiteRefValue(message.suiteRef || '');
+                        if (!result.valid) {
+                            vscode.window.showErrorMessage(result.error || 'Suite reference not found');
                             return;
                         }
-                        const suiteId = preview.filePath.endsWith('suite.json')
-                            ? path.basename(path.dirname(preview.filePath))
-                            : path.basename(preview.filePath).replace(/\.suite\.json$/, '');
-                        const target = await this._testSuiteService.getSuite(suiteId);
+                        const target = result.suiteId
+                            ? await this._testSuiteService.getSuite(result.suiteId)
+                            : undefined;
                         if (!target) {
-                            vscode.window.showErrorMessage(`Referenced suite "${suiteId}" was not found`);
+                            vscode.window.showErrorMessage(`Referenced suite "${message.suiteRef}" was not found`);
                             return;
                         }
                         TestSuitePanel.createOrShow(this._extensionUri, target, this._testSuiteService, { forceNew: true });

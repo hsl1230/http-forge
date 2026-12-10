@@ -113,6 +113,7 @@ function _renderNode(node, pathKey, depth) {
     const icon   = (NODE_TYPES.find(t => t.type === type) || {}).icon || '?';
     const label  = node.name && node.name !== type ? escapeHtml(node.name) : '';
     const summary = _nodeSummary(node);
+    const summaryTitle = type === 'suite' && node.suiteRef ? node.suiteRef : summary;
     const enabled = node.enabled !== false;
     const canCollapse = _isBlockNode(type);
     const isCollapsed = type === 'suite'
@@ -131,7 +132,7 @@ function _renderNode(node, pathKey, depth) {
                 : '<span class="collapse-node-spacer"></span>'}
             <span class="node-badge" style="background:${color}" title="${type}">${icon}</span>
             ${label ? `<span class="node-label">${label}</span>` : ''}
-            <span class="node-summary" title="${escapeHtml(summary)}">${escapeHtml(summary)}</span>
+            <span class="node-summary" title="${escapeHtml(summaryTitle)}">${escapeHtml(summary)}</span>
             ${actionsMenu}
         </div>
         ${children}
@@ -186,7 +187,11 @@ function _nodeSummary(node) {
         case 'suite': {
             const suiteRef = node.suiteRef || '(no ref)';
             const status = node.suiteRef ? _suiteRefStatus.get(node.suiteRef) : null;
-            return status && status.valid === false ? `${suiteRef} ⚠` : suiteRef;
+            if (status && status.valid === false) return `${suiteRef} ⚠`;
+            const label = status && status.valid && status.name && status.name !== status.ref
+                ? `${status.name} — ${suiteRef}`
+                : suiteRef;
+            return node.hook === true ? `${label} (hook)` : label;
         }
         case 'request': {
             const req = node.request || {};
@@ -353,6 +358,8 @@ function _renderPreviewNode(node) {
     const icon = (NODE_TYPES.find(t => t.type === type) || {}).icon || '?';
     const label = node?.name && node.name !== type ? escapeHtml(node.name) : '';
     const summary = _nodeSummary(node);
+    const summaryTitle = type === 'suite' && node?.suiteRef ? node.suiteRef : summary;
+    const disabled = node?.enabled === false ? ' disabled' : '';
 
     let children = '';
     // Nested suite refs stay leaves: expanding them would require another fetch.
@@ -364,12 +371,12 @@ function _renderPreviewNode(node) {
     }
 
     return `
-        <div class="flow-node preview" data-preview="1" data-type="${type}">
+        <div class="flow-node preview${disabled}" data-preview="1" data-type="${type}">
             <div class="flow-node-header">
                 <span class="collapse-node-spacer"></span>
                 <span class="node-badge" style="background:${color}" title="${type}">${icon}</span>
                 ${label ? `<span class="node-label">${label}</span>` : ''}
-                <span class="node-summary" title="${escapeHtml(summary)}">${escapeHtml(summary)}</span>
+                <span class="node-summary" title="${escapeHtml(summaryTitle)}">${escapeHtml(summary)}</span>
             </div>
             ${children}
         </div>`;
