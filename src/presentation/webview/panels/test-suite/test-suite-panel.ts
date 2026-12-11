@@ -5,12 +5,13 @@
  * Supports multi-collection requests.
  */
 
-import { ITestSuiteStore, ResultStorageService, TestSuite, TestSuiteService, TestSuiteStore } from '@http-forge/core';
+import { ITestSuiteStore, ResultStorageService, TestSuite, TestSuiteService, TestSuiteStore, isHookSuiteRef, loadSuiteReferencePreview, migrateLegacyNodeScripts, resolveSuiteRef, suiteRefForSuite } from '@http-forge/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { getServiceContainer } from '../../../../infrastructure/services/service-container';
 import { WebviewMessageRouter, WebviewMessenger } from '../../shared-interfaces';
+import { ScriptFormatHandler } from '../../shared/script-format-handler';
 import {
     BrowseDataHandler,
     EditRequestHandler,
@@ -40,6 +41,7 @@ export class TestSuitePanel {
     private readonly _readyHandler: ReadyHandler;
     private readonly _envConfigService: any;
     private readonly _configService: any;
+    private readonly _resultStorage: ResultStorageService;
     private _disposables: vscode.Disposable[] = [];
     private _isDirty: boolean = false;
     private _cachedSuiteState: any = null;
@@ -83,6 +85,65 @@ export class TestSuitePanel {
         });
     }
 
+    /** Latest completed run start time (ms) for the panel's suite, if any. */
+    private async latestRunTime(): Promise<number | undefined> {
+        const suite = this._suiteStore.getSuite();
+        if (!suite?.id) return undefined;
+        try {
+            const runs = await this._resultStorage.listRuns(suite.id);
+            const times = runs
+                .filter((run) => run.status !== 'running')
+                .map((run) => Date.parse(run.startTime))
+                .filter((time) => Number.isFinite(time));
+            return times.length ? Math.max(...times) : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /**
+     * Resolve a Suite Ref for editor validation without materializing content.
+     * `lastRunAt` enables the "changed since the last run" marker; per-keystroke
+     * validation omits it to avoid listing run manifests on every edit.
+     */
+    private async validateSuiteRefValue(
+        ref: string,
+        lastRunAt?: number
+    ): Promise<{
+        valid: boolean;
+        ref?: string;
+        suiteId?: string;
+        name?: string;
+        modifiedAt?: number;
+        stale?: boolean;
+        error?: string;
+    }> {
+        const trimmed = String(ref ?? '').trim();
+        if (!trimmed) return { valid: false, error: 'Suite Ref is required' };
+        const resolved = resolveSuiteRef(this._configService.getSuitesPath(), trimmed);
+        if (!resolved) return { valid: false, error: `Suite not found: "${trimmed}"` };
+        if (isHookSuiteRef(resolved.ref)) {
+            return { valid: false, error: 'Hook suites cannot be referenced by a suite node' };
+        }
+        let name = resolved.ref;
+        try {
+            const data = JSON.parse(fs.readFileSync(resolved.filePath, 'utf-8'));
+            if (typeof data?.name === 'string' && data.name) name = data.name;
+        } catch {
+            // keep the ref as the display name
+        }
+        let modifiedAt: number | undefined;
+        try {
+            modifiedAt = fs.statSync(resolved.filePath).mtimeMs;
+        } catch {
+            // mtime is best-effort
+        }
+        const suites = await this._testSuiteService.getAllSuites();
+        const suite = suites.find((entry) => suiteRefForSuite(entry) === resolved.ref);
+        const stale = lastRunAt !== undefined && modifiedAt !== undefined && modifiedAt > lastRunAt;
+        return { valid: true, ref: resolved.ref, suiteId: suite?.id, name, modifiedAt, stale };
+    }
+
     /**
      * Resolve the owning suite directory from a block file path. Block files may
      * be nested (`blocks/sub/x.block.json`), so strip at the `blocks` segment
@@ -100,9 +161,9 @@ export class TestSuitePanel {
      * Create or show the Test Suite panel
      */
     private static panelTitle(suite: TestSuite): string {
-        return suite.externalBlockPath
-            ? `Block: ${suite.name}`
-            : `Test Suite: ${suite.name}`;
+        if (suite.externalBlockPath) return `Block: ${suite.name}`;
+        if (suite.isTemporary) return `Generated Plan: ${suite.name}`;
+        return `Test Suite: ${suite.name}`;
     }
 
     public static createOrShow(
@@ -192,6 +253,7 @@ export class TestSuitePanel {
         const dataFileParser = container.dataFileParser;
         const configService = container.config;
         this._configService = configService;
+        this._resultStorage = new ResultStorageService(configService);
         
         // Create handlers
         this._readyHandler = new ReadyHandler(
@@ -230,7 +292,7 @@ export class TestSuitePanel {
         const browseDataHandler = new BrowseDataHandler();
         const exportHandler = new ExportHandler();
         const historyHandler = new HistoryHandler(
-            new ResultStorageService(configService),
+            this._resultStorage,
             this._suiteStore
         );
         const editRequestHandler = new EditRequestHandler(
@@ -254,7 +316,8 @@ export class TestSuitePanel {
             historyHandler,
             editRequestHandler,
             suiteFileHandler,
-            new FlowNodesHandler(this._suiteStore)
+            new FlowNodesHandler(this._suiteStore),
+            new ScriptFormatHandler()
         ]);
 
         // Set the webview's initial HTML content
@@ -309,6 +372,101 @@ export class TestSuitePanel {
                     return;
                 }
 
+                // Suite Ref autocomplete + validity for the node editor.
+                if (message.command === 'getSuiteRefContext') {
+                    try {
+                        const suites = (await this._testSuiteService.getAllSuites())
+                            .filter((suite: any) => !suite.isTemporary);
+                        const available = suites.map((suite: any) => ({
+                            ref: suiteRefForSuite(suite),
+                            name: suite.name,
+                        }));
+                        const lastRunAt = await this.latestRunTime();
+                        const status: Record<string, unknown> = {};
+                        for (const ref of (Array.isArray(message.refs) ? message.refs : [])) {
+                            const trimmed = String(ref ?? '').trim();
+                            if (trimmed) status[trimmed] = await this.validateSuiteRefValue(trimmed, lastRunAt);
+                        }
+                        this._messenger.postMessage({ type: 'suiteRefContext', available, status });
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            type: 'suiteRefContext',
+                            available: [],
+                            status: {},
+                            error: err?.message,
+                        });
+                    }
+                    return;
+                }
+
+                // Validate a Suite Ref while the user edits it.
+                if (message.command === 'validateSuiteRef') {
+                    this._messenger.postMessage({
+                        type: 'suiteRefValidated',
+                        requestId: message.requestId,
+                        ref: message.ref,
+                        ...(await this.validateSuiteRefValue(message.ref || '')),
+                    });
+                    return;
+                }
+
+                // Read-only preview of a referenced suite (`type: "suite"` node).
+                if (message.command === 'loadSuiteRef') {
+                    try {
+                        const preview = loadSuiteReferencePreview(
+                            this._configService.getSuitesPath(),
+                            message.suiteRef || ''
+                        );
+                        if (!preview) {
+                            this._messenger.postMessage({
+                                type: 'suiteRefLoaded',
+                                pathKey: message.pathKey,
+                                suiteRef: message.suiteRef,
+                                error: `Suite reference not found: "${message.suiteRef || ''}"`,
+                            });
+                        } else {
+                            this._messenger.postMessage({
+                                type: 'suiteRefLoaded',
+                                pathKey: message.pathKey,
+                                suiteRef: message.suiteRef,
+                                ref: preview.ref,
+                                name: preview.name,
+                                nodes: preview.nodes,
+                            });
+                        }
+                    } catch (err: any) {
+                        this._messenger.postMessage({
+                            type: 'suiteRefLoaded',
+                            pathKey: message.pathKey,
+                            suiteRef: message.suiteRef,
+                            error: err?.message || 'Failed to load the referenced suite',
+                        });
+                    }
+                    return;
+                }
+
+                // Open a referenced suite in its own panel (exact ref resolution).
+                if (message.command === 'openSuiteRef') {
+                    try {
+                        const result = await this.validateSuiteRefValue(message.suiteRef || '');
+                        if (!result.valid) {
+                            vscode.window.showErrorMessage(result.error || 'Suite reference not found');
+                            return;
+                        }
+                        const target = result.suiteId
+                            ? await this._testSuiteService.getSuite(result.suiteId)
+                            : undefined;
+                        if (!target) {
+                            vscode.window.showErrorMessage(`Referenced suite "${message.suiteRef}" was not found`);
+                            return;
+                        }
+                        TestSuitePanel.createOrShow(this._extensionUri, target, this._testSuiteService, { forceNew: true });
+                    } catch (err: any) {
+                        vscode.window.showErrorMessage(err?.message || 'Failed to open the referenced suite');
+                    }
+                    return;
+                }
+
                 // Load external block file
                 if (message.command === 'loadSuiteBlock') {
                     try {
@@ -332,7 +490,7 @@ export class TestSuitePanel {
                                 type: 'suiteBlockLoaded',
                                 blockRef: message.blockRef,
                                 pathKey: message.pathKey,
-                                nodes: blockData.nodes || [],
+                                nodes: migrateLegacyNodeScripts(blockData.nodes),
                             });
                         } else {
                             this._messenger.postMessage({
@@ -431,7 +589,7 @@ export class TestSuitePanel {
                             const blockSuite: TestSuite = {
                                 id: blockData.id || path.basename(blockRef, '.block.json'),
                                 name: blockData.name || path.basename(blockRef, '.block.json'),
-                                nodes: blockData.nodes || [],
+                                nodes: migrateLegacyNodeScripts(blockData.nodes),
                                 scripts: suite.scripts,
                                 config: suite.config,
                                 isTemporary: true,

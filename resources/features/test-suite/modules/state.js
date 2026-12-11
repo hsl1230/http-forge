@@ -43,6 +43,7 @@ export const state = {
     statistics: null,
     passed: 0,
     failed: 0,
+    warned: 0,
     skipped: 0,
     selectedResultIndex: -1,
     currentRunId: null,

@@ -150,7 +150,32 @@ export function setSuite(suite, requests) {
     
     // Clear statistics display
     renderStatistics();
-    
+
+    updateCompositeBanner(suite);
+}
+
+/**
+ * Show a banner for generated composite plans (temporary, in-memory).
+ * External block panels are also temporary but are edited in place, so they
+ * are excluded.
+ * @param {Object} suite
+ */
+function updateCompositeBanner(suite) {
+    const banner = elements.compositeBanner;
+    if (!banner) return;
+    if (!suite || !suite.isTemporary || suite.externalBlockPath) {
+        banner.classList.add('hidden');
+        return;
+    }
+    const count = Array.isArray(suite.nodes) ? suite.nodes.length : 0;
+    const steps = `${count} step${count === 1 ? '' : 's'}`;
+    if (elements.compositeBannerText) {
+        elements.compositeBannerText.textContent =
+            `Generated composite plan — ${steps}, in-memory only. ` +
+            'Suite steps run as referenced suites; folder hooks wrap each run. ' +
+            'Saving prompts for a name and creates a real suite.';
+    }
+    banner.classList.remove('hidden');
 }
 
 /**
@@ -228,6 +253,7 @@ export function handleSuiteSaved(suite) {
         state.suite = suite;
         state.suiteId = suite.id;
         setDirty(false);
+        updateCompositeBanner(suite);
         
         // Show success feedback on button
         if (saveBtn) {

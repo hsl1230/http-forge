@@ -8,7 +8,7 @@
  */
 
 import type { CollectionService, ConfigService, CookieService, EnvironmentConfigService, IEnvironmentConfigService, HttpRequestService, RequestHistoryService } from '@http-forge/core';
-import { TestSuiteService } from '@http-forge/core';
+
 import * as vscode from 'vscode';
 import { ScriptInlineCompletionProvider } from './infrastructure/script-inline-completion-provider';
 import { HttpForgeApi, HttpForgeApiImpl } from './api';
@@ -27,6 +27,7 @@ import { CollectionTreeItem, CollectionsTreeProvider } from './presentation/comp
 import { DiscoveredApisTreeProvider } from './presentation/components/tree-providers/discovered-apis-tree-provider';
 import { EnvironmentsTreeProvider } from './presentation/components/tree-providers/environments-tree-provider';
 import { RequestGitHistoryProvider } from './presentation/components/tree-providers/request-git-history-provider';
+import { TestSuiteService } from '@http-forge/core';
 import { TestSuitesTreeProvider } from './presentation/components/tree-providers/test-suites-tree-provider';
 import { RequestTesterPanelManager } from './presentation/webview/panels/request-tester/request-tester-panel-manager';
 import { COMMAND_IDS, EXTENSION_ID } from './shared/constants';

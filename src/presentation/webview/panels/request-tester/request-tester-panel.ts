@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { getServiceContainer } from '../../../../infrastructure/services/service-container';
 import { RequestContext } from '../../../../shared/utils';
 import { WebviewMessageRouter, WebviewMessenger } from '../../shared-interfaces';
+import { ScriptFormatHandler } from '../../shared/script-format-handler';
 import {
   CookieHandler,
   EnvironmentSelectionHandler,
@@ -196,7 +197,8 @@ export class RequestTesterPanel implements vscode.Disposable {
       suggestAssertionsHandler,
       oauth2Handler,
       graphqlHandler,
-      this.webSocketHandler
+      this.webSocketHandler,
+      new ScriptFormatHandler()
     ]);
   }
 

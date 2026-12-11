@@ -5,6 +5,38 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.6 - 2026-12-07
+
+### Added
+
+- Discovered APIs view merges CLI-written `.http-forge/inventory.json` snapshots with live source-code discovery, shows source-kind badges and full inventory provenance, and adds a source filter command.
+- **Heal Suite Assertions** now selects a suite, a saved run, and a failed request, generates a validated AI repair proposal from the recorded response, previews the rewritten post-response script, and applies it only after explicit approval.
+- Suite flow editor supports external-suite nodes (`type: "suite"`) with a Suite Ref field (path relative to the suites root, no extension), and the suite tree honours folder-level `_setup` / `_teardown` hook suites. "Run All Suites in Folder" and multi-select runs now build the composite from external suite blocks instead of block-wrapped inlined suites, so each suite appears as a `suite` node (and a named collapsible section in results). Suite nodes also expand to a read-only preview of the referenced suite (loaded fresh from disk) with an "Open Referenced Suite" action; preview content is never saved. The Suite Ref field autocompletes from the workspace suites, validates live as you type, and has an **Open Referenced Suite** button; unresolved refs show a warning on the node card. The tree shows the resolved suite name (ref as tooltip), hook wrappers are marked `(hook)`, preview cards render disabled nodes as disabled, and Open resolves the exact suite from the ref. Nested suite refs inside a preview expand on demand with cycle and depth guards. Generated composite plans (temporary, in-memory) show a banner explaining that suite steps run as referenced suites, hooks wrap each run, and saving creates a real suite. Suite nodes whose referenced suite changed after the suite's last run are marked `· changed` with a tooltip; the marker is refreshed when a run completes.
+
+### Fixed
+
+- Composite suite runs no longer stop after a suite with a script error; the failing suite is reported and the remaining suites run unless `stopOnError` is set.
+- HTML reports now include URL, headers, assertions, and response body for non-auth collections.
+- Suite statistics, result rows/modal, and HTML/JUnit reports now show HTTP round-trip time instead of total duration including pre/post script execution.
+
+### Changed
+
+- Version bump to 1.1.6.
+
+## 1.1.5 - 2026-12-04
+
+### Added
+
+- Inline JavaScript formatting support for Monaco script editors in Request Tester, Collection Editor, Folder Editor, and Test Suite flows.
+- Shared `ScriptFormatHandler` for formatting requests across webview panels.
+- Documentation for warned status and formatter support.
+- Refactored `buildCompositeSuite` to use the core implementation.
+
+### Changed
+
+- `request-execution-handler` updated for the shared formatting/runtime flow.
+- Version bump to 1.1.5.
+
 ## 1.1.4 - 2026-12-03
 
 ### Added
@@ -13,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nested block labels are preserved in suite result grouping.
 - `ensure-workspace --apply` overwrites `AGENTS.md`, `llms.txt`, and `http-forge-globals.d.ts`, and merges missing items into `jsconfig.json` and `lib/package.json`.
 - AGENTS.md template documents `.http-forge/skills/` and `llms.txt`.
+- Test Suite runs show amber warned counts and a warning suite icon when a run has warnings but no failures; the statistics export includes a Warned card.
 
 ### Changed
 

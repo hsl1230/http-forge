@@ -203,6 +203,32 @@ function initEditors() {
         postResponseEditor.onDidChangeModelContent(() => markDirty());
     }
 
+    if (!window.__httpForgeJsFormatterRegistered && typeof monaco !== 'undefined' && monaco.languages?.registerDocumentFormattingEditProvider) {
+        window.__httpForgeJsFormatterRegistered = true;
+        monaco.languages.registerDocumentFormattingEditProvider('javascript', {
+            async provideDocumentFormattingEdits(model) {
+                const requestId = `fmt-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                const code = model.getValue();
+                return new Promise((resolve) => {
+                    const timeout = setTimeout(() => resolve([]), 5000);
+                    const handler = (event) => {
+                        if (event.data?.type === 'formatResult' && event.data.requestId === requestId) {
+                            clearTimeout(timeout);
+                            window.removeEventListener('message', handler);
+                            if (typeof event.data.formatted === 'string') {
+                                resolve([{ range: model.getFullModelRange(), text: event.data.formatted }]);
+                            } else {
+                                resolve([]);
+                            }
+                        }
+                    };
+                    window.addEventListener('message', handler);
+                    vscode.postMessage({ type: 'formatScript', requestId, code });
+                });
+            },
+        });
+    }
+
     setTimeout(registerCompletions, 0);
 }
 

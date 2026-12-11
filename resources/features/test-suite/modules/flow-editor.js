@@ -23,11 +23,12 @@ export const NODE_TYPES = [
     { type: 'while',   label: 'While Loop', icon: '↺',  color: '#ff5722', description: 'Loop while a JS expression is true' },
     { type: 'switch',  label: 'Switch',     icon: '⇌',  color: '#009688', description: 'Multi-branch switch on a JS expression' },
     { type: 'block',   label: 'Block',      icon: '▣',  color: '#607d8b', description: 'Group nodes together' },
+    { type: 'suite',   label: 'Suite',      icon: '📄', color: '#795548', description: 'Execute an external suite by path' },
 ];
 
 const NODE_COLOR = {
     script: '#9c27b0', if: '#2196f3', for: '#ff9800',
-    while: '#ff5722', switch: '#009688', block: '#607d8b', request: '#4caf50'
+    while: '#ff5722', switch: '#009688', block: '#607d8b', request: '#4caf50', suite: '#795548'
 };
 
 function _normalizeType(type) {
@@ -46,6 +47,20 @@ let _scriptEditorNodePath = null; // path of the node the Monaco editor belongs 
 let _completionsRegistered = false; // Monaco completion providers are global per language
 const _collapsedNodeKeys = new Set();
 const _collapsedBranchKeys = new Set();
+// Read-only previews of referenced suites, keyed by node path. Never saved.
+const _suitePreviews = new Map();
+const _expandedSuiteKeys = new Set();
+// Nested suite previews inside a referenced suite preview (read-only).
+const _nestedSuitePreviews = new Map();
+const _expandedNestedSuiteKeys = new Set();
+const PREVIEW_KEY_PREFIX = 'preview:';
+const PREVIEW_MAX_DEPTH = 5;
+let _previewSuiteId = null;
+// Suite Ref autocomplete + validity for the node editor.
+let _availableSuiteRefs = [];
+const _suiteRefStatus = new Map();
+const _pendingSuiteRefChecks = new Map();
+let _suiteRefRequestSeq = 0;
 
 function _normalizeScriptRef(ref) {
     if (!ref) return '';
@@ -66,6 +81,16 @@ function _normalizeBlockRef(ref) {
 export function renderFlowNodes() {
     const container = document.getElementById('flow-nodes-list');
     if (!container) return;
+
+    const currentSuiteId = state.suite?.id;
+    if (currentSuiteId !== _previewSuiteId) {
+        _previewSuiteId = currentSuiteId;
+        _suitePreviews.clear();
+        _expandedSuiteKeys.clear();
+        _nestedSuitePreviews.clear();
+        _expandedNestedSuiteKeys.clear();
+        _suiteRefStatus.clear();
+    }
 
     const nodes = state.suite?.nodes || [];
 
@@ -95,9 +120,14 @@ function _renderNode(node, pathKey, depth) {
     const icon   = (NODE_TYPES.find(t => t.type === type) || {}).icon || '?';
     const label  = node.name && node.name !== type ? escapeHtml(node.name) : '';
     const summary = _nodeSummary(node);
+    const summaryTitle = type === 'suite' && node.suiteRef
+        ? _suiteRefTitle(node.suiteRef, summary)
+        : summary;
     const enabled = node.enabled !== false;
     const canCollapse = _isBlockNode(type);
-    const isCollapsed = canCollapse && _collapsedNodeKeys.has(pathKey);
+    const isCollapsed = type === 'suite'
+        ? !_expandedSuiteKeys.has(pathKey)
+        : (canCollapse && _collapsedNodeKeys.has(pathKey));
 
     const children = isCollapsed ? '' : _renderChildren(node, pathKey);
     const actionsMenu = _renderNodeActionsMenu(node, pathKey);
@@ -107,11 +137,11 @@ function _renderNode(node, pathKey, depth) {
         <div class="flow-node-header" style="--node-depth:0">
             <span class="drag-handle" title="Drag to reorder">☰</span>
             ${canCollapse
-                ? `<button class="btn-icon collapse-node-btn" data-path="${pathKey}" title="${isCollapsed ? 'Expand block' : 'Collapse block'}">${isCollapsed ? '▸' : '▾'}</button>`
+                ? `<button class="btn-icon collapse-node-btn" data-path="${pathKey}" title="${isCollapsed ? (type === 'suite' ? 'Preview referenced suite' : 'Expand block') : 'Collapse'}">${isCollapsed ? '▸' : '▾'}</button>`
                 : '<span class="collapse-node-spacer"></span>'}
             <span class="node-badge" style="background:${color}" title="${type}">${icon}</span>
             ${label ? `<span class="node-label">${label}</span>` : ''}
-            <span class="node-summary" title="${escapeHtml(summary)}">${escapeHtml(summary)}</span>
+            <span class="node-summary" title="${escapeHtml(summaryTitle)}">${escapeHtml(summary)}</span>
             ${actionsMenu}
         </div>
         ${children}
@@ -133,17 +163,30 @@ function _renderNodeActionsMenu(node, pathKey) {
         <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="open-original">↗ Open Original</button>
         <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="reset">↺ Reset to Collection</button>
     ` : '';
+    const suiteItems = _normalizeType(node?.type) === 'suite' ? `
+        <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="open-suite-ref">↗ Open Referenced Suite</button>
+    ` : '';
 
     return `
         <div class="request-actions-menu node-actions-menu">
             <button class="menu-trigger node-menu-trigger" title="Actions">⋯</button>
             <div class="menu-dropdown node-menu-dropdown">
                 <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="edit">✎ Edit</button>
+                ${suiteItems}
                 ${requestItems}
                 <button class="menu-item node-action-btn" data-path="${pathKey}" data-action="toggle">${enabled ? '○ Disable' : '● Enable'}</button>
                 <button class="menu-item node-action-btn danger" data-path="${pathKey}" data-action="remove">× Remove</button>
             </div>
         </div>`;
+}
+
+/** Tooltip for a suite-ref summary: the ref, plus staleness context. */
+function _suiteRefTitle(ref, fallback) {
+    if (!ref) return fallback;
+    const status = _suiteRefStatus.get(ref);
+    return status && status.valid && status.stale === true
+        ? `${ref} — changed since the last run`
+        : ref;
 }
 
 function _nodeSummary(node) {
@@ -159,6 +202,16 @@ function _nodeSummary(node) {
         case 'block':   return node.storage === 'external'
             ? `external: ${node.blockRef || 'block'}`
             : `${(node.nodes || []).length} node(s)`;
+        case 'suite': {
+            const suiteRef = node.suiteRef || '(no ref)';
+            const status = node.suiteRef ? _suiteRefStatus.get(node.suiteRef) : null;
+            if (status && status.valid === false) return `${suiteRef} ⚠`;
+            const label = status && status.valid && status.name && status.name !== status.ref
+                ? `${status.name} — ${suiteRef}`
+                : suiteRef;
+            const changed = status && status.valid && status.stale === true ? ' · changed' : '';
+            return `${label}${changed}${node.hook === true ? ' (hook)' : ''}`;
+        }
         case 'request': {
             const req = node.request || {};
             const parts = [_decodePathSegment(req.collectionName), _decodePathSegment(req.folderPath)].filter(Boolean);
@@ -170,6 +223,24 @@ function _nodeSummary(node) {
 
 function _renderChildren(node, pathKey) {
     const type = _normalizeType(node?.type);
+    if (type === 'suite') {
+        const nodeRef = typeof node?.suiteRef === 'string' ? node.suiteRef : '';
+        const preview = _suitePreviews.get(pathKey);
+        let html = '<div class="flow-node-children">';
+        if (!nodeRef.trim()) {
+            html += '<p class="nef-info">This suite node has no Suite Ref yet.</p>';
+        } else if (!preview || preview.ref !== nodeRef || preview.status === 'loading') {
+            html += '<p class="nef-info">Loading referenced suite…</p>';
+        } else if (preview.status === 'error') {
+            html += `<p class="nef-info">Could not load referenced suite: ${escapeHtml(preview.error || 'unknown error')}</p>`;
+        } else {
+            html += `<p class="nef-info">Referenced suite “${escapeHtml(preview.name || nodeRef)}” — read-only preview. Use ⋯ → Open Referenced Suite to edit.</p>`;
+            html += Array.isArray(preview.nodes) && preview.nodes.length
+                ? _renderPreviewList(preview.nodes, pathKey, [nodeRef])
+                : '<span class="empty-branch">This suite has no nodes.</span>';
+        }
+        return html + '</div>';
+    }
     if (!['if', 'for', 'while', 'switch', 'block'].includes(type)) return '';
 
     let html = '<div class="flow-node-children">';
@@ -269,8 +340,138 @@ function _branch(label, nodes, parentPathKey, branch, actionsHtml = '') {
     </div>`;
 }
 
+/** Child lists for a read-only preview card (branches are labelled). */
+function _previewBranchLists(node) {
+    const lists = [];
+    if (Array.isArray(node.then)) lists.push({ label: 'then', items: node.then });
+    if (Array.isArray(node.elseif)) {
+        node.elseif.forEach((branch) => {
+            if (branch && Array.isArray(branch.nodes)) {
+                lists.push({ label: `else if: ${branch.condition || 'true'}`, items: branch.nodes });
+            }
+        });
+    }
+    if (Array.isArray(node.else)) lists.push({ label: 'else', items: node.else });
+    if (Array.isArray(node.cases)) {
+        node.cases.forEach((entry, index) => {
+            if (entry && Array.isArray(entry.nodes)) {
+                const matcher = entry.equals !== undefined ? String(entry.equals) : (entry.condition || `case ${index}`);
+                lists.push({ label: `case ${matcher}`, items: entry.nodes });
+            }
+        });
+    }
+    if (Array.isArray(node.default)) lists.push({ label: 'default', items: node.default });
+    if (Array.isArray(node.nodes)) lists.push({ label: '', items: node.nodes });
+    return lists;
+}
+
+/** Read-only preview cards for a referenced suite (no actions, no drag). */
+function _renderPreviewList(nodes, keyPrefix, chain) {
+    return nodes.map((node, index) =>
+        _renderPreviewNode(node, `${keyPrefix}/${index}`, chain)).join('');
+}
+
+/**
+ * State for a suite node inside a preview: whether it can be expanded and why
+ * not. Nested refs are followed one level at a time on demand; cycles and
+ * excessive depth stay leaves.
+ */
+function _nestedSuiteState(node, key, chain) {
+    const ref = typeof node?.suiteRef === 'string' ? node.suiteRef.trim() : '';
+    const nestedKey = key.startsWith(PREVIEW_KEY_PREFIX) ? key : `${PREVIEW_KEY_PREFIX}${key}`;
+    if (!ref) return { key: nestedKey, ref, reason: 'This suite node has no Suite Ref yet.' };
+    if (chain.includes(ref)) {
+        return { key: nestedKey, ref, reason: `Cycle: “${ref}” already appears above.` };
+    }
+    if (chain.length >= PREVIEW_MAX_DEPTH) {
+        return { key: nestedKey, ref, reason: `Nested suite previews stop at depth ${PREVIEW_MAX_DEPTH}.` };
+    }
+    return {
+        key: nestedKey,
+        ref,
+        expandable: true,
+        expanded: _expandedNestedSuiteKeys.has(nestedKey),
+    };
+}
+
+/** Render one previewed node and all of its foldable children (expanded). */
+function _renderPreviewNode(node, key, chain) {
+    const type = _normalizeType(node?.type) || 'unknown';
+    const color = NODE_COLOR[type] || '#888';
+    const icon = (NODE_TYPES.find(t => t.type === type) || {}).icon || '?';
+    const label = node?.name && node.name !== type ? escapeHtml(node.name) : '';
+    const summary = _nodeSummary(node);
+    const nested = type === 'suite' ? _nestedSuiteState(node, key, chain) : null;
+    const summaryText = nested?.reason ? `${summary} ⚠` : summary;
+    const summaryTitle = nested?.reason
+        ? nested.reason
+        : (type === 'suite' && node?.suiteRef ? _suiteRefTitle(node.suiteRef, summary) : summary);
+    const disabled = node?.enabled === false ? ' disabled' : '';
+
+    let children = '';
+    if (nested) {
+        if (nested.reason) {
+            children = `<div class="flow-node-children"><p class="nef-info">${escapeHtml(nested.reason)}</p></div>`;
+        } else if (nested.expanded) {
+            const preview = _nestedSuitePreviews.get(nested.key);
+            let body;
+            if (!preview || preview.status === 'loading') {
+                body = '<p class="nef-info">Loading referenced suite…</p>';
+            } else if (preview.status === 'error') {
+                body = `<p class="nef-info">Could not load referenced suite: ${escapeHtml(preview.error || 'unknown error')}</p>`;
+            } else {
+                body = `<p class="nef-info">Referenced suite “${escapeHtml(preview.name || nested.ref)}” — read-only preview.</p>`;
+                body += Array.isArray(preview.nodes) && preview.nodes.length
+                    ? _renderPreviewList(preview.nodes, nested.key, chain.concat(nested.ref))
+                    : '<span class="empty-branch">This suite has no nodes.</span>';
+            }
+            children = `<div class="flow-node-children">${body}</div>`;
+        }
+    } else {
+        _previewBranchLists(node).forEach((list, index) => {
+            if (!list.items.length) return;
+            children += `<div class="flow-node-children">${list.label ? `<div class="branch-label">${escapeHtml(list.label)}</div>` : ''}${_renderPreviewList(list.items, `${key}/${index}`, chain)}</div>`;
+        });
+    }
+
+    const twisty = nested
+        ? (nested.expandable
+            ? `<button class="btn-icon preview-suite-toggle" data-key="${escapeHtml(nested.key)}" data-ref="${escapeHtml(nested.ref)}" title="${nested.expanded ? 'Collapse nested suite' : 'Preview nested suite'}">${nested.expanded ? '▾' : '▸'}</button>`
+            : '<span class="collapse-node-spacer"></span>')
+        : '<span class="collapse-node-spacer"></span>';
+
+    return `
+        <div class="flow-node preview${disabled}" data-preview="1" data-type="${type}">
+            <div class="flow-node-header">
+                ${twisty}
+                <span class="node-badge" style="background:${color}" title="${type}">${icon}</span>
+                ${label ? `<span class="node-label">${label}</span>` : ''}
+                <span class="node-summary" title="${escapeHtml(summaryTitle)}">${escapeHtml(summaryText)}</span>
+            </div>
+            ${children}
+        </div>`;
+}
+
+/** Store a loaded suite preview and re-render. Called from the message router. */
+export function applyLoadedSuiteRef(pathKey, payload) {
+    if (!pathKey) return;
+    const suiteRef = typeof payload?.suiteRef === 'string' ? payload.suiteRef : '';
+    const target = pathKey.startsWith(PREVIEW_KEY_PREFIX) ? _nestedSuitePreviews : _suitePreviews;
+    if (payload?.error) {
+        target.set(pathKey, { ref: suiteRef, status: 'error', error: payload.error });
+    } else {
+        target.set(pathKey, {
+            ref: suiteRef,
+            status: 'loaded',
+            name: payload?.name,
+            nodes: Array.isArray(payload?.nodes) ? payload.nodes : [],
+        });
+    }
+    renderFlowNodes();
+}
+
 function _isBlockNode(type) {
-    return ['if', 'for', 'while', 'switch', 'block'].includes(_normalizeType(type));
+    return ['if', 'for', 'while', 'switch', 'block', 'suite'].includes(_normalizeType(type));
 }
 
 // ─── Event binding ──────────────────────────────────────────────────────────
@@ -281,6 +482,24 @@ function _bindEvents(container) {
             e.stopPropagation();
             const key = btn.dataset.path;
             if (!key) return;
+
+            const clickedNode = _get(key);
+            if (clickedNode && _normalizeType(clickedNode.type) === 'suite') {
+                if (_expandedSuiteKeys.has(key)) {
+                    _expandedSuiteKeys.delete(key);
+                } else {
+                    _expandedSuiteKeys.add(key);
+                    _suitePreviews.set(key, { ref: clickedNode.suiteRef || '', status: 'loading' });
+                    vscode.postMessage({
+                        command: 'loadSuiteRef',
+                        suiteRef: clickedNode.suiteRef || '',
+                        pathKey: key,
+                    });
+                }
+                renderFlowNodes();
+                return;
+            }
+
             const isExpanding = _collapsedNodeKeys.has(key);
             if (isExpanding) _collapsedNodeKeys.delete(key);
             else _collapsedNodeKeys.add(key);
@@ -294,6 +513,22 @@ function _bindEvents(container) {
                     && node.blockRef) {
                     vscode.postMessage({ command: 'loadSuiteBlock', blockRef: node.blockRef, pathKey: key });
                 }
+            }
+            renderFlowNodes();
+        })
+    );
+    container.querySelectorAll('.preview-suite-toggle').forEach(btn =>
+        btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const key = btn.dataset.key;
+            const ref = btn.dataset.ref;
+            if (!key || !ref) return;
+            if (_expandedNestedSuiteKeys.has(key)) {
+                _expandedNestedSuiteKeys.delete(key);
+            } else {
+                _expandedNestedSuiteKeys.add(key);
+                _nestedSuitePreviews.set(key, { ref, status: 'loading' });
+                vscode.postMessage({ command: 'loadSuiteRef', suiteRef: ref, pathKey: key });
             }
             renderFlowNodes();
         })
@@ -339,6 +574,15 @@ function _bindEvents(container) {
 
             if (action === 'remove') {
                 removeNode(path);
+                return;
+            }
+
+            if (action === 'open-suite-ref') {
+                const clicked = _get(path);
+                vscode.postMessage({
+                    command: 'openSuiteRef',
+                    suiteRef: clicked?.suiteRef || ''
+                });
                 return;
             }
 
@@ -572,6 +816,8 @@ function _bindDragAndDrop(container) {
 
     container.querySelectorAll('.flow-node').forEach(el => {
         const pathKey = el.dataset.path;
+        // Read-only preview cards have no path; skip drag/drop wiring.
+        if (!pathKey) return;
         // Dragging is disabled by default; mousedown on the handle enables it for that gesture.
         el.draggable = false;
 
@@ -938,6 +1184,7 @@ function _defaultNode(type) {
         case 'while':  return { type: 'while',  name: 'While',  while: 'false',    nodes: [], maxIterations: 100 };
         case 'switch': return { type: 'switch', name: 'Switch', expression: '',    cases: [] };
         case 'block':  return { type: 'block',  name: 'Block',  nodes: [] };
+        case 'suite':  return { type: 'suite',  name: 'Suite',  suiteRef: '' };
         default:       return { type };
     }
 }
@@ -994,6 +1241,37 @@ function _ensureScriptEditor(node) {
         });
         window.__nefScriptEditor = editor;
         _scriptEditorNodePath = nodePath;
+
+        // Register a JavaScript formatter so Monaco's "Format Document"
+        // command works in inline script editors.
+        if (!window.__nefJsFormatterRegistered && window.monaco?.languages?.registerDocumentFormattingEditProvider) {
+            window.__nefJsFormatterRegistered = true;
+            (window.monaco || monaco).languages.registerDocumentFormattingEditProvider('javascript', {
+                async provideDocumentFormattingEdits(model) {
+                    const requestId = `fmt-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                    const code = model.getValue();
+                    return new Promise((resolve) => {
+                        const timeout = setTimeout(() => resolve([]), 5000);
+                        const handler = (event) => {
+                            if (event.data?.type === 'formatResult' && event.data.requestId === requestId) {
+                                clearTimeout(timeout);
+                                window.removeEventListener('message', handler);
+                                if (typeof event.data.formatted === 'string') {
+                                    resolve([{
+                                        range: model.getFullModelRange(),
+                                        text: event.data.formatted,
+                                    }]);
+                                } else {
+                                    resolve([]);
+                                }
+                            }
+                        };
+                        window.addEventListener('message', handler);
+                        vscode.postMessage({ type: 'formatScript', requestId, code });
+                    });
+                },
+            });
+        }
 
         // Force layout
         setTimeout(() => editor.layout(), 100);
@@ -1194,6 +1472,12 @@ export function openNodeEditor(pathKey) {
             _ensureScriptEditor(node);
         }
     }
+
+    // Suite Ref autocomplete, validity and Open action.
+    if (_normalizeType(node.type) === 'suite') {
+        _pendingSuiteRefChecks.clear();
+        _wireSuiteRefEditor();
+    }
 }
 
 export function closeNodeEditor() {
@@ -1287,10 +1571,7 @@ export function saveNodeEditor() {
                 if (storageSel.value === 'external') {
                     const refValue = g('nef-block-ref')?.value.trim();
                     node.blockRef = refValue || (node.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                    // node.nodes keeps inline children when switching inline → external.
                 }
-                // Switching external → inline: keep blockRef so the core can move
-                // file content back on save; it removes the ref afterwards.
             }
             break;
         }
@@ -1315,11 +1596,134 @@ export function saveNodeEditor() {
             node.expression = g('nef-switch-expr')?.value.trim() || '';
             break;
         }
+        case 'suite': {
+            node.suiteRef = g('nef-suite-ref')?.value.trim() || '';
+            break;
+        }
     }
 
     _set(_editingPathKey, node);
     closeNodeEditor();
     _commit();
+}
+
+/** Collect unique Suite Refs from a node tree (planner hook wrappers skipped). */
+function _collectSuiteRefs(nodes, out = new Set()) {
+    for (const node of nodes || []) {
+        if (!node || typeof node !== 'object') continue;
+        if (_normalizeType(node.type) === 'suite'
+            && node.hook !== true
+            && typeof node.suiteRef === 'string'
+            && node.suiteRef.trim()) {
+            out.add(node.suiteRef.trim());
+        }
+        for (const key of ['nodes', 'then', 'else', 'default']) {
+            if (Array.isArray(node[key])) _collectSuiteRefs(node[key], out);
+        }
+        if (Array.isArray(node.elseif)) {
+            for (const branch of node.elseif) if (branch && Array.isArray(branch.nodes)) _collectSuiteRefs(branch.nodes, out);
+        }
+        if (Array.isArray(node.cases)) {
+            for (const entry of node.cases) if (entry && Array.isArray(entry.nodes)) _collectSuiteRefs(entry.nodes, out);
+        }
+    }
+    return out;
+}
+
+/** Ask the host for the available suite list and validity of the suite's refs. */
+export function requestSuiteRefContext() {
+    const refs = Array.from(_collectSuiteRefs(state.suite?.nodes || []));
+    vscode.postMessage({ command: 'getSuiteRefContext', refs });
+}
+
+/** Apply the host's suite list + validity map. */
+export function applySuiteRefContext(payload) {
+    _availableSuiteRefs = Array.isArray(payload?.available) ? payload.available : [];
+    _suiteRefStatus.clear();
+    const status = payload?.status && typeof payload.status === 'object' ? payload.status : {};
+    for (const ref of Object.keys(status)) _suiteRefStatus.set(ref, status[ref]);
+    renderFlowNodes();
+}
+
+/** Apply a one-off validation result for the open node editor. */
+export function applyValidatedSuiteRef(payload) {
+    if (payload?.ref) _suiteRefStatus.set(payload.ref, payload);
+    const callback = payload?.requestId ? _pendingSuiteRefChecks.get(payload.requestId) : undefined;
+    if (callback) {
+        _pendingSuiteRefChecks.delete(payload.requestId);
+        callback(payload);
+    }
+    if (payload?.ref) renderFlowNodes();
+}
+
+/**
+ * Wire Suite Ref autocomplete, validity and the Open action in the node editor.
+ * Called from openNodeEditor() after the form is rendered.
+ */
+function _wireSuiteRefEditor() {
+    const input = document.getElementById('nef-suite-ref');
+    const statusEl = document.getElementById('nef-suite-ref-status');
+    const openBtn = document.getElementById('nef-open-suite-ref');
+    if (!input) return;
+
+    const applyStatus = (ref, result) => {
+        if (input.value.trim() !== ref) return;
+        if (result && result.valid) {
+            if (statusEl) statusEl.textContent = `✓ ${result.name || result.ref || ref}`;
+            if (openBtn) openBtn.disabled = false;
+        } else {
+            if (statusEl) statusEl.textContent = `⚠ ${(result && result.error) || 'Suite not found'}`;
+            if (openBtn) openBtn.disabled = true;
+        }
+    };
+    let timer = null;
+    const validate = () => {
+        const ref = input.value.trim();
+        if (!ref) {
+            if (statusEl) statusEl.textContent = 'No Suite Ref set.';
+            if (openBtn) openBtn.disabled = true;
+            return;
+        }
+        const cached = _suiteRefStatus.get(ref);
+        if (cached) applyStatus(ref, cached);
+        const requestId = `suite-ref-${++_suiteRefRequestSeq}`;
+        _pendingSuiteRefChecks.set(requestId, (payload) => applyStatus(ref, payload));
+        vscode.postMessage({ command: 'validateSuiteRef', requestId, ref });
+    };
+
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(validate, 300);
+    });
+    if (openBtn) {
+        openBtn.addEventListener('click', () => {
+            vscode.postMessage({ command: 'openSuiteRef', suiteRef: input.value.trim() });
+        });
+    }
+    validate();
+}
+
+/** Refresh previews and ref validity when the panel regains focus. */
+if (typeof window !== 'undefined') {
+    window.addEventListener('focus', () => {
+        if (!state.suite) return;
+        for (const key of Array.from(_expandedSuiteKeys)) {
+            const node = _get(key);
+            if (node && _normalizeType(node.type) === 'suite') {
+                _suitePreviews.set(key, { ref: node.suiteRef || '', status: 'loading' });
+                vscode.postMessage({ command: 'loadSuiteRef', suiteRef: node.suiteRef || '', pathKey: key });
+            }
+        }
+        // Refresh expanded nested previews too (they are not reachable by path).
+        for (const key of Array.from(_expandedNestedSuiteKeys)) {
+            const entry = _nestedSuitePreviews.get(key);
+            if (!entry || !entry.ref || entry.status === 'loading') continue;
+            _nestedSuitePreviews.set(key, { ref: entry.ref, status: 'loading' });
+            vscode.postMessage({ command: 'loadSuiteRef', suiteRef: entry.ref, pathKey: key });
+        }
+        if (_expandedSuiteKeys.size || _expandedNestedSuiteKeys.size) renderFlowNodes();
+        requestSuiteRefContext();
+    });
 }
 
 function _buildForm(node) {
@@ -1461,6 +1865,23 @@ function _buildForm(node) {
                     </div>
                 </div>
                 <p class="nef-info">Group node – add children in the flow tree. When External, children are stored in a separate file.</p>`;
+            break;
+        }
+        case 'suite': {
+            const suiteRefOptions = _availableSuiteRefs
+                .map((entry) => `<option value="${v(entry.ref)}" label="${v(entry.name)}"></option>`)
+                .join('');
+            extra = `
+                <div class="nef-field">
+                    <label>Suite Ref <span class="nef-hint-text">(path relative to assets/suites, without extension)</span></label>
+                    <input type="text" id="nef-suite-ref" value="${v(node.suiteRef)}" placeholder="e.g. sanity/page-composition/sanity-pc-menu" list="nef-suite-ref-list">
+                    <datalist id="nef-suite-ref-list">${suiteRefOptions}</datalist>
+                </div>
+                <div class="nef-field">
+                    <p id="nef-suite-ref-status" class="nef-info">Resolving…</p>
+                    <button type="button" id="nef-open-suite-ref" class="btn secondary" disabled>Open Referenced Suite</button>
+                </div>
+                <p class="nef-info">Runs inline with this suite's config; the referenced suite's iterations, delay and stopOnError are ignored.</p>`;
             break;
         }
         case 'request': {

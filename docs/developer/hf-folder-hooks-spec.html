@@ -1,0 +1,774 @@
+<title>HTTP Forge — Folder Hooks & External Suite Blocks</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<style>
+:root {
+  --bg: #F5F7FA;
+  --surface: #FFFFFF;
+  --border: #DDE1E8;
+  --text: #1A1F2E;
+  --text-2: #5A6478;
+  --text-3: #8C95A6;
+  --accent: #1264A3;
+  --accent-light: #E8F2FB;
+  --setup: #006644;
+  --setup-bg: #E0F5EE;
+  --teardown: #BF2600;
+  --teardown-bg: #FFEBE6;
+  --code-bg: #F0F3F8;
+  --code-border: #CBD5E0;
+  --shadow: 0 1px 3px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1017;
+    --surface: #181C27;
+    --border: #272D3F;
+    --text: #E4E8F2;
+    --text-2: #8A95AD;
+    --text-3: #565E72;
+    --accent: #4CA3E0;
+    --accent-light: #152338;
+    --setup: #52C49A;
+    --setup-bg: #0A2318;
+    --teardown: #FF7452;
+    --teardown-bg: #2A0A05;
+    --code-bg: #121620;
+    --code-border: #272D3F;
+    --shadow: 0 1px 4px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1017; --surface: #181C27; --border: #272D3F;
+  --text: #E4E8F2; --text-2: #8A95AD; --text-3: #565E72;
+  --accent: #4CA3E0; --accent-light: #152338;
+  --setup: #52C49A; --setup-bg: #0A2318;
+  --teardown: #FF7452; --teardown-bg: #2A0A05;
+  --code-bg: #121620; --code-border: #272D3F;
+  --shadow: 0 1px 4px rgba(0,0,0,.35);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--text);
+  background: var(--bg);
+  padding-inline: 16px;
+}
+
+.layout {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 52px;
+  align-items: start;
+  padding-block: 48px 80px;
+}
+@media (max-width: 780px) {
+  .layout { grid-template-columns: 1fr; gap: 0; padding-block: 24px 60px; }
+}
+
+/* ── Sidebar ── */
+.toc {
+  position: sticky;
+  top: 32px;
+  font-size: 13px;
+}
+@media (max-width: 780px) { .toc { display: none; } }
+
+.toc-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin: 0 0 10px 8px;
+}
+.toc ol { margin: 0; padding: 0; list-style: none; }
+.toc li { margin: 1px 0; }
+.toc a {
+  display: block;
+  color: var(--text-2);
+  text-decoration: none;
+  padding: 3px 8px;
+  border-radius: 5px;
+  line-height: 1.4;
+  transition: color .12s, background .12s;
+}
+.toc a:hover { color: var(--accent); background: var(--accent-light); }
+.toc .sub { padding-left: 14px; margin-top: 1px; }
+.toc .sub a { font-size: 12px; color: var(--text-3); }
+.toc .sub a:hover { color: var(--accent); }
+
+/* ── Doc ── */
+.doc header {
+  margin-bottom: 44px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid var(--border);
+}
+.eyebrow {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 14px;
+}
+h1 {
+  font-size: clamp(22px, 4vw, 30px);
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.18;
+  margin: 0 0 18px;
+  text-wrap: balance;
+  color: var(--text);
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 100px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.badge-new    { background: var(--accent-light); color: var(--accent); }
+.badge-high   { background: #FFF3CD; color: #7A5500; }
+.badge-setup  { background: var(--setup-bg); color: var(--setup); }
+.badge-tear   { background: var(--teardown-bg); color: var(--teardown); }
+.badge-neutral{ background: var(--code-bg); color: var(--text-2); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge-high { background: #2A1E00; color: #E6B800; }
+}
+:root[data-theme="dark"] .badge-high { background: #2A1E00; color: #E6B800; }
+
+section { margin-bottom: 60px; }
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -.015em;
+  margin: 0 0 22px;
+  color: var(--text);
+  text-wrap: balance;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.sn {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+h3 {
+  font-size: 14.5px;
+  font-weight: 600;
+  margin: 32px 0 10px;
+  color: var(--text);
+  letter-spacing: -.005em;
+}
+p {
+  margin: 0 0 15px;
+  max-width: 66ch;
+}
+ul, ol {
+  margin: 0 0 15px;
+  padding-left: 22px;
+}
+li { margin-bottom: 6px; max-width: 66ch; }
+
+pre, code {
+  font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+}
+code {
+  font-size: 12.5px;
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  border-radius: 8px;
+  padding: 18px 20px;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.65;
+  margin: 0 0 20px;
+  color: var(--text);
+}
+pre code { background: none; border: none; padding: 0; font-size: inherit; }
+
+.table-wrap { overflow-x: auto; margin: 0 0 20px; border-radius: 8px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: var(--surface); }
+th {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  text-align: left;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  white-space: nowrap;
+}
+td { padding: 10px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--accent-light); }
+
+.callout {
+  border-left: 3px solid;
+  border-radius: 0 7px 7px 0;
+  padding: 13px 18px;
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  max-width: 68ch;
+}
+.callout > *:last-child { margin-bottom: 0; }
+.callout-info  { border-color: var(--accent); background: var(--accent-light); }
+.callout-warn  { border-color: #C9730A; background: #FFF3E0; }
+.callout-setup { border-color: var(--setup); background: var(--setup-bg); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .callout-warn { background: #251500; }
+}
+:root[data-theme="dark"] .callout-warn { background: #251500; }
+.callout strong { display: block; margin-bottom: 4px; font-size: 13px; letter-spacing: .01em; }
+
+/* Execution trace */
+.trace {
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  border-radius: 8px;
+  padding: 18px 20px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.9;
+  margin: 0 0 20px;
+  overflow-x: auto;
+}
+.ts  { color: var(--setup);    font-weight: 500; }
+.tt  { color: var(--teardown); font-weight: 500; }
+.tq  { color: var(--accent);   font-weight: 600; }
+.tc  { color: var(--text-3);   font-weight: 400; }
+.i1  { padding-left: 22px; }
+.i2  { padding-left: 44px; }
+.i3  { padding-left: 66px; }
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 0 0 20px;
+}
+@media (max-width: 540px) { .two-col { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+}
+.card-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin: 0 0 8px;
+}
+.card p { margin: 8px 0 0; font-size: 13px; color: var(--text-2); }
+</style>
+
+<div class="layout">
+
+  <!-- TOC -->
+  <nav class="toc" aria-label="Table of contents">
+    <p class="toc-label">Contents</p>
+    <ol>
+      <li><a href="#s1">1. Overview</a>
+        <div class="sub"><ol>
+          <li><a href="#s1-1">1.1 Problem</a></li>
+          <li><a href="#s1-2">1.2 Goals</a></li>
+          <li><a href="#s1-3">1.3 Non-goals</a></li>
+          <li><a href="#s1-4">1.4 Terminology</a></li>
+        </ol></div>
+      </li>
+      <li><a href="#s2">2. Hook Suite Convention</a>
+        <div class="sub"><ol>
+          <li><a href="#s2-1">2.1 Naming &amp; placement</a></li>
+          <li><a href="#s2-2">2.2 Discovery</a></li>
+        </ol></div>
+      </li>
+      <li><a href="#s3">3. Execution Semantics</a>
+        <div class="sub"><ol>
+          <li><a href="#s3-1">3.1 Standalone run</a></li>
+          <li><a href="#s3-2">3.2 Composite run</a></li>
+          <li><a href="#s3-3">3.3 Deduplication</a></li>
+          <li><a href="#s3-4">3.4 Teardown order</a></li>
+          <li><a href="#s3-5">3.5 Variable scoping</a></li>
+        </ol></div>
+      </li>
+      <li><a href="#s4">4. Hook Failure Handling</a>
+        <div class="sub"><ol>
+          <li><a href="#s4-1">4.1 Setup failure</a></li>
+          <li><a href="#s4-2">4.2 Teardown failure</a></li>
+        </ol></div>
+      </li>
+      <li><a href="#s5">5. External Suite Block</a>
+        <div class="sub"><ol>
+          <li><a href="#s5-1">5.1 Schema</a></li>
+          <li><a href="#s5-2">5.2 Reference resolution</a></li>
+          <li><a href="#s5-3">5.3 Execution behavior</a></li>
+          <li><a href="#s5-4">5.4 Composite plans</a></li>
+        </ol></div>
+      </li>
+      <li><a href="#s6">6. UI / UX</a></li>
+      <li><a href="#s7">7. Backwards Compatibility</a></li>
+      <li><a href="#s8">8. Examples</a></li>
+    </ol>
+  </nav>
+
+  <!-- Main -->
+  <main class="doc">
+
+    <header>
+      <p class="eyebrow">HTTP Forge — Enhancement Request</p>
+      <h1>Folder-Level Hook Suites &amp;<br>External Suite Block Type</h1>
+      <div class="meta">
+        <span class="badge badge-new">NEW FEATURE</span>
+        <span class="badge badge-high">HIGH PRIORITY</span>
+        <span>v1.0 &nbsp;·&nbsp; 2026-12-08</span>
+      </div>
+    </header>
+
+    <!-- 1 -->
+    <section id="s1">
+      <h2><span class="sn">01</span>Overview</h2>
+
+      <h3 id="s1-1">1.1 Problem</h3>
+      <p>When running all test suites under a folder (e.g. <code>assets/suites/sanity/</code> with 50+ suites), each suite independently executes its own authentication setup and teardown. For a folder of 50 suites this produces 50 login/logout round-trips — wasting time and saturating auth-service connections — while all suites only need a single shared session for the duration of the run.</p>
+      <p>At the same time, every suite must remain independently runnable with its own auth lifecycle. Any solution that breaks standalone execution is unacceptable.</p>
+      <p>Additionally, HTTP Forge's current composite run mechanism inlines suite content as internal blocks. There is no first-class way to reference an external suite file by path from within another suite or composite plan, which makes it impossible to author hand-crafted orchestration suites or for the runtime to generate efficient, transparent composite plans.</p>
+
+      <h3 id="s1-2">1.2 Goals</h3>
+      <ul>
+        <li>Allow folder-level <strong>setup</strong> and <strong>teardown</strong> hook suites that run exactly once per folder in a composite run, bracketing all suites in that folder and its descendants.</li>
+        <li>Hooks execute <strong>hierarchically</strong>: running a suite at <code>a/b/c/suite</code> first fires the root hook, then <code>a/</code>, then <code>a/b/</code>, then <code>a/b/c/</code>, then the suite, then hooks in reverse (bottom-up teardown).</li>
+        <li>In a composite run, each folder-level hook fires <strong>at most once</strong>, regardless of how many suites share that ancestor folder.</li>
+        <li>Standalone suite execution is <strong>unaffected</strong>: hooks still run, so a standalone suite still gets its full setup/teardown chain — it behaves the same as it does today, just with the hook chain added.</li>
+        <li>Introduce a new <code>"suite"</code> node type (the <strong>external suite block</strong>) that references and executes another suite file by path, used in both manually authored orchestration suites and in auto-generated composite plans.</li>
+      </ul>
+
+      <h3 id="s1-3">1.3 Non-goals</h3>
+      <ul>
+        <li>Shared state between hooks and suites beyond <code>pm.environment</code> (which already persists across requests in a run).</li>
+        <li>Conditional hook skipping based on suite tags or metadata.</li>
+        <li>Parallel suite execution within a composite run.</li>
+        <li>Automatic modification of existing suite files — hook adoption is opt-in.</li>
+      </ul>
+
+      <h3 id="s1-4">1.4 Terminology</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Hook suite</strong></td><td>A suite matching the reserved name <code>_setup</code> or <code>_teardown</code> at a folder level, in either format: flat file (<code>_setup.suite.json</code>) or directory (<code>_setup/suite.json</code>). Identified by its reserved name, not its format.</td></tr>
+            <tr><td><strong>Regular suite</strong></td><td>Any <code>*.suite.json</code> that is not a hook suite.</td></tr>
+            <tr><td><strong>Standalone run</strong></td><td>A run of exactly one suite, initiated from the tree view, right-click menu, or CLI.</td></tr>
+            <tr><td><strong>Composite run</strong></td><td>A run of multiple suites: "Run All Suites in Folder", a multi-select run, or a suite containing <code>"type": "suite"</code> nodes.</td></tr>
+            <tr><td><strong>Hook chain</strong></td><td>The ordered sequence of <code>_setup</code> (root → leaf) or <code>_teardown</code> (leaf → root) hooks that apply to a given suite.</td></tr>
+            <tr><td><strong>External suite block</strong></td><td>A suite node of <code>"type": "suite"</code> that references and inlines another suite file by path at execution time.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section id="s2">
+      <h2><span class="sn">02</span>Hook Suite Convention</h2>
+
+      <h3 id="s2-1">2.1 Naming &amp; Placement</h3>
+      <p>Two reserved names are recognised at any folder level under <code>assets/suites/</code>, in either the flat-file or directory format:</p>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-label"><span class="ts">▶</span> Setup hook</div>
+          <code>_setup.suite.json</code> <em style="font-size:12px;color:var(--text-3)">or</em> <code>_setup/suite.json</code>
+          <p>Runs <strong>before</strong> all regular suites in the same folder (and their descendants) in the current run.</p>
+        </div>
+        <div class="card">
+          <div class="card-label"><span class="tt">◀</span> Teardown hook</div>
+          <code>_teardown.suite.json</code> <em style="font-size:12px;color:var(--text-3)">or</em> <code>_teardown/suite.json</code>
+          <p>Runs <strong>after</strong> all regular suites in the same folder (and their descendants) in the current run.</p>
+        </div>
+      </div>
+      <p>Hook suites are valid <code>suite.json</code> files and may contain any supported node types (block, request, script, if, while, switch). They are <strong>not</strong> themselves bracketed by their own folder's hooks — only regular suites receive that treatment. Hook suites may be run standalone via the right-click menu for debugging.</p>
+      <div class="callout callout-info">
+        <strong>Naming contract</strong>
+        The reserved identifier is the name <code>_setup</code> or <code>_teardown</code> — the format (flat file vs. directory) does not matter. When both formats exist for the same hook at the same folder level, HTTP Forge must warn and refuse to run until the ambiguity is resolved. HTTP Forge must reject any rename of a regular suite to either reserved name without explicit user confirmation, and must warn on workspace load if either reserved name already exists in the workspace from before this feature was introduced.
+      </div>
+
+      <h3 id="s2-2">2.2 Hook Discovery</h3>
+      <p>When building a run plan for a suite at path <code>assets/suites/a/b/c/my-suite.suite.json</code>, HTTP Forge resolves the hook chain by walking from the suite root to the suite's containing folder and checking each directory for hook files:</p>
+      <pre><code>assets/suites/_setup.suite.json          ← checked (flat)
+assets/suites/_setup/suite.json          ← OR this (directory)
+assets/suites/a/_setup.suite.json        ← checked
+assets/suites/a/_setup/suite.json        ← OR this
+assets/suites/a/b/_setup.suite.json      ← checked
+assets/suites/a/b/_setup/suite.json      ← OR this
+assets/suites/a/b/c/_setup.suite.json    ← checked
+assets/suites/a/b/c/_setup/suite.json    ← OR this
+assets/suites/a/b/c/my-suite/suite.json  ← the suite</code></pre>
+      <p>At each level, only one format should be present. If both are found at the same level, HTTP Forge rejects the run with an error naming the ambiguous path. Missing hooks at any level are silently skipped — having no hook at a folder level is not an error. The hook chain may be empty.</p>
+    </section>
+
+    <!-- 3 -->
+    <section id="s3">
+      <h2><span class="sn">03</span>Execution Semantics</h2>
+
+      <h3 id="s3-1">3.1 Standalone Run</h3>
+      <p>When a single suite is run, HTTP Forge builds its full hook chain and executes it as a bracketed sequence. The suite's folder-level hooks all execute — this is not a "shared" context, so there is no deduplication, but there is also only one suite so none is needed.</p>
+      <p><strong>Execution order for <code>sanity/page-composition/my-suite</code>:</strong></p>
+      <div class="trace">
+        <div class="ts">▶  _setup (root)</div>
+        <div class="ts i1">▶  sanity/_setup</div>
+        <div class="ts i2">▶  sanity/page-composition/_setup</div>
+        <div class="tq i3">◆  my-suite</div>
+        <div class="tt i2">◀  sanity/page-composition/_teardown</div>
+        <div class="tt i1">◀  sanity/_teardown</div>
+        <div class="tt">◀  _teardown (root)</div>
+      </div>
+      <p>Steps without a corresponding hook file on disk are omitted silently. If none of the directories have hook files, the suite runs exactly as it does today.</p>
+
+      <h3 id="s3-2">3.2 Composite Run</h3>
+      <p>A composite run groups suites by folder ancestry and brackets each folder's suites with that folder's hooks exactly once. Within a folder group, suites run sequentially in sort order.</p>
+      <p><strong>Example — "Run All Suites in Folder" on <code>sanity/</code></strong>, with suites under <code>sanity/page-composition/</code> (40 suites) and <code>sanity/recording/</code> (10 suites):</p>
+      <div class="trace">
+        <div class="ts">▶  _setup (root)</div>
+        <div class="ts i1">▶  sanity/_setup <span class="tc">← login once</span></div>
+        <div class="tc i1">─── page-composition ──────────────────</div>
+        <div class="ts i2">▶  sanity/page-composition/_setup</div>
+        <div class="tq i3">◆  sanity-pc-menu</div>
+        <div class="tq i3">◆  sanity-pc-tray-search-movie</div>
+        <div class="tq i3">◆  … (38 more)</div>
+        <div class="tt i2">◀  sanity/page-composition/_teardown</div>
+        <div class="tc i1">─── recording ─────────────────────────</div>
+        <div class="ts i2">▶  sanity/recording/_setup</div>
+        <div class="tq i3">◆  sanity-user-recordings</div>
+        <div class="tq i3">◆  … (9 more)</div>
+        <div class="tt i2">◀  sanity/recording/_teardown</div>
+        <div class="tt i1">◀  sanity/_teardown <span class="tc">← logout once</span></div>
+        <div class="tt">◀  _teardown (root)</div>
+      </div>
+      <p><strong>Result:</strong> 1 login shared across all 50 suites; 1 logout at the end. Zero redundant auth calls in individual suites.</p>
+
+      <h3 id="s3-3">3.3 Deduplication Algorithm</h3>
+      <p>When building the execution plan for a composite run, HTTP Forge must:</p>
+      <ol>
+        <li>Collect all regular suites to be run.</li>
+        <li>Compute the unique set of folder paths from the suite root to each suite's containing folder.</li>
+        <li>Build an ordered execution plan where each hook fires at most once, grouping suites so that all suites sharing a subfolder are bracketed together by that subfolder's hooks.</li>
+        <li>Shared ancestor hooks (e.g. a root <code>_setup</code> shared by suites from different subtrees) fire once before any suite in the run, and their teardown fires once after all suites are done.</li>
+      </ol>
+      <p><strong>Example — multi-select run across two subtrees</strong></p>
+      <p>Selected: <code>sanity/page-composition/suite-a</code>, <code>sanity/page-composition/suite-b</code>, <code>sanity/recording/suite-c</code>.</p>
+      <div class="trace">
+        <div class="ts">▶  _setup (root) <span class="tc">× 1</span></div>
+        <div class="ts i1">▶  sanity/_setup <span class="tc">× 1 — shared by all three suites</span></div>
+        <div class="ts i2">▶  sanity/page-composition/_setup <span class="tc">× 1</span></div>
+        <div class="tq i3">◆  suite-a</div>
+        <div class="tq i3">◆  suite-b</div>
+        <div class="tt i2">◀  sanity/page-composition/_teardown <span class="tc">× 1</span></div>
+        <div class="ts i2">▶  sanity/recording/_setup <span class="tc">× 1</span></div>
+        <div class="tq i3">◆  suite-c</div>
+        <div class="tt i2">◀  sanity/recording/_teardown <span class="tc">× 1</span></div>
+        <div class="tt i1">◀  sanity/_teardown <span class="tc">× 1</span></div>
+        <div class="tt">◀  _teardown (root) <span class="tc">× 1</span></div>
+      </div>
+
+      <h3 id="s3-4">3.4 Teardown Ordering</h3>
+      <ul>
+        <li><strong>Setup</strong> hooks execute root-first (top-down): root → parent → … → suite's own folder.</li>
+        <li><strong>Teardown</strong> hooks execute leaf-first (bottom-up): suite's own folder → … → parent → root.</li>
+        <li>In a composite run, a folder's teardown fires only after <em>all</em> suites under that folder have finished, including their own subfolder teardowns.</li>
+        <li>If a suite fails, teardown hooks for its ancestors still execute — suite failure does not suppress teardown.</li>
+      </ul>
+
+      <h3 id="s3-5">3.5 Variable Scoping</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Scope</th><th>Lifetime</th><th>Shared across hooks &amp; suites?</th></tr></thead>
+          <tbody>
+            <tr><td><code>pm.environment</code></td><td>Entire composite run</td><td><span class="badge badge-setup">YES — primary channel for hook→suite data</span></td></tr>
+            <tr><td><code>pm.collectionVariables</code></td><td>Collection reference</td><td>Existing behaviour unchanged</td></tr>
+            <tr><td><code>pm.variables</code></td><td>Current suite execution</td><td><span class="badge badge-neutral">NO — reset between suites and hooks</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Hook suites communicate data to regular suites via <code>pm.environment</code>. For example, a <code>_setup</code> suite that authenticates would store the session token with <code>pm.environment.set('sessionToken', token)</code>; individual suites read it from there rather than re-authenticating.</p>
+      <div class="callout callout-info">
+        <strong>Migration note</strong>
+        Existing suites that manage their own auth (calling <code>pm.variables.set('loggedIn', 'true')</code> in their own Setup block) continue to work for standalone runs with zero changes. When running under a hook-managed composite, their auth nodes can optionally be made conditional on the absence of an environment-level session token — this is an incremental, suite-by-suite migration.
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section id="s4">
+      <h2><span class="sn">04</span>Hook Failure Handling</h2>
+
+      <h3 id="s4-1">4.1 Setup Hook Failure</h3>
+      <p>If a <code>_setup</code> hook suite fails (a request assertion fails with <code>stopOnError: true</code>, or an unhandled script error occurs):</p>
+      <ul>
+        <li>All regular suites that depend on that hook are marked <strong>SKIPPED</strong> in the run report, not FAILED. A setup failure is not the suite's fault.</li>
+        <li>Descendant <code>_setup</code> hooks for those suites are <strong>not</strong> executed.</li>
+        <li>The <code>_teardown</code> for that folder level and all ancestor levels <strong>is</strong> executed — to clean up any state that ancestor setups successfully established.</li>
+        <li>The run report clearly states the skip reason: <em>"Skipped: N suites — setup hook failed at <code>sanity/_setup</code>"</em>.</li>
+        <li>The summary line distinguishes: <em>X passed · Y failed · Z skipped (setup failure)</em>. Skipped suites do not count as failures.</li>
+      </ul>
+
+      <h3 id="s4-2">4.2 Teardown Hook Failure</h3>
+      <ul>
+        <li>A teardown failure does <strong>not</strong> prevent the remaining teardown chain from executing — all teardown hooks in the chain always run to completion.</li>
+        <li>Teardown failures are reported in the run summary as separate entries, distinct from suite results.</li>
+        <li>Teardown failures do <strong>not</strong> retroactively change the PASSED status of suites that already completed successfully.</li>
+      </ul>
+
+      <div class="callout callout-warn">
+        <strong>Interrupted runs</strong>
+        If a composite run is cancelled mid-flight, HTTP Forge must attempt to run the teardown chain for every setup that completed successfully, even on cancellation. This prevents orphaned sessions, locked records, or seeded test data from persisting beyond the run.
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section id="s5">
+      <h2><span class="sn">05</span>External Suite Block Type</h2>
+      <p>A new node type <code>"type": "suite"</code> (the <strong>external suite block</strong>) allows a suite file to reference and execute another suite by relative path. This is the foundation for how HTTP Forge assembles composite run plans and how authors can write hand-crafted orchestration suites.</p>
+
+      <h3 id="s5-1">5.1 Schema</h3>
+      <pre><code>{
+  "id": "node-id",
+  "type": "suite",
+  "name": "Human-readable label (optional)",
+  "suiteRef": "sanity/page-composition/sanity-pc-menu",
+  "condition": "pm.variables.get('runMenu') !== 'false'"
+}</code></pre>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>type</code></td><td><code>"suite"</code></td><td>Yes</td><td>Identifies this as an external suite block.</td></tr>
+            <tr><td><code>suiteRef</code></td><td>string</td><td>Yes</td><td>Path to the target suite relative to <code>assets/suites/</code>, without file extension. Supports both legacy flat format and directory format.</td></tr>
+            <tr><td><code>name</code></td><td>string</td><td>No</td><td>Display label in the run report. Defaults to the target suite's own <code>name</code> field.</td></tr>
+            <tr><td><code>condition</code></td><td>string</td><td>No</td><td>JavaScript expression evaluated before the referenced suite executes. If falsy, the suite node is skipped (marked SKIPPED, not FAILED).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="s5-2">5.2 Reference Resolution</h3>
+      <ul>
+        <li><code>suiteRef</code> is resolved relative to <code>assets/suites/</code>. It resolves both legacy flat-file format (<code>…/sanity-pc-menu.suite.json</code>) and directory format (<code>…/sanity-pc-menu/suite.json</code>), preferring directory format when both exist.</li>
+        <li>If the referenced path does not exist, the run <strong>fails at plan-build time</strong> (before execution begins), naming the missing path explicitly. It does not fail silently at runtime.</li>
+        <li><strong>Circular references</strong> (suite A → suite B → suite A) must be detected at plan-build time and rejected with a clear error that shows the full cycle.</li>
+        <li><strong>Hook suites cannot be referenced</strong> via <code>suiteRef</code>. Referencing <code>_setup</code> or <code>_teardown</code> as a <code>suiteRef</code> target is a validation error at plan-build time.</li>
+      </ul>
+
+      <h3 id="s5-3">5.3 Execution Behavior</h3>
+      <ul>
+        <li>When an external suite block executes, all nodes of the referenced suite file run in sequence, as if they were inlined in the containing suite at that position.</li>
+        <li>The referenced suite's <strong>folder-level hooks are not triggered</strong> by the external suite block — hook execution is managed by the composite run plan, not by individual node execution.</li>
+        <li>The referenced suite's <code>config</code> (iterations, stopOnError, delayBetweenRequests) is <strong>ignored</strong>; the containing suite's or composite plan's config governs.</li>
+        <li><code>pm.variables</code> set within the referenced suite are visible to subsequent nodes in the containing suite — they share the same variable scope for the duration of that composite step.</li>
+        <li>The run report shows the external suite block as a named collapsible section, with its child request results nested inside.</li>
+      </ul>
+
+      <h3 id="s5-4">5.4 Auto-generated Composite Plans</h3>
+      <p>When a user triggers "Run All Suites in Folder" or a multi-select run, HTTP Forge internally generates an execution plan using external suite blocks and hook wrappers. This replaces the current internal-block inlining approach. The generated plan is an in-memory execution graph — it is <strong>not persisted as a file</strong>. Its conceptual structure:</p>
+      <pre><code>{
+  "type": "composite-plan",
+  "hooks": {
+    "setup":    ["_setup", "sanity/_setup"],
+    "teardown": ["sanity/_teardown", "_teardown"]
+  },
+  "groups": [
+    {
+      "folder": "sanity/page-composition",
+      "hooks": {
+        "setup":    ["sanity/page-composition/_setup"],
+        "teardown": ["sanity/page-composition/_teardown"]
+      },
+      "suites": [
+        { "type": "suite", "suiteRef": "sanity/page-composition/sanity-pc-menu" },
+        { "type": "suite", "suiteRef": "sanity/page-composition/sanity-pc-tray-search-movie" }
+      ]
+    },
+    {
+      "folder": "sanity/recording",
+      "hooks": {
+        "setup":    ["sanity/recording/_setup"],
+        "teardown": ["sanity/recording/_teardown"]
+      },
+      "suites": [
+        { "type": "suite", "suiteRef": "sanity/recording/sanity-user-recordings" }
+      ]
+    }
+  ]
+}</code></pre>
+    </section>
+
+    <!-- 6 -->
+    <section id="s6">
+      <h2><span class="sn">06</span>UI / UX</h2>
+
+      <h3>6.1 Tree View</h3>
+      <ul>
+        <li>Hook suites are pinned at the <strong>top</strong> (setup) and <strong>bottom</strong> (teardown) of their folder in the tree view, non-reorderable and visually distinct from regular suites.</li>
+        <li>Use a dedicated icon (e.g. a hook/anchor glyph ⚓) and muted text colour so they read as infrastructure, not test cases.</li>
+        <li>Hovering a hook suite shows a tooltip: <em>"Runs automatically before / after all suites in this folder."</em></li>
+        <li>Right-clicking a folder exposes: <strong>"Add Setup Hook"</strong> and <strong>"Add Teardown Hook"</strong>, which create stub hook suite files in that folder.</li>
+        <li>Hook suites can be opened and edited like any other suite. They support all node types.</li>
+      </ul>
+
+      <h3>6.2 Run Reports</h3>
+      <ul>
+        <li>In the run report, hook executions appear as <strong>collapsible sections</strong> that visually wrap the suites they bracket — analogous to <em>Before All</em> / <em>After All</em> in a test framework's output.</li>
+        <li>Hook execution time is reported separately from suite execution time in the summary totals.</li>
+        <li>Suites skipped due to a failed setup hook are listed with their skip reason and not counted in the failure total.</li>
+        <li>Summary line format: <em>X passed · Y failed · Z skipped (setup failure) · N ms (hooks) + M ms (suites)</em>.</li>
+      </ul>
+
+      <h3>6.3 Run Options</h3>
+      <ul>
+        <li><strong>"Skip hooks for this run"</strong> — available on the "Run All in Folder" dialog. Executes all suites without any hook bracketing, for debugging hook issues.</li>
+        <li><strong>"Skip folder hooks"</strong> — available on the standalone suite run dialog. Runs just the suite without its hook chain.</li>
+      </ul>
+    </section>
+
+    <!-- 7 -->
+    <section id="s7">
+      <h2><span class="sn">07</span>Backwards Compatibility</h2>
+      <ul>
+        <li>Existing suites with no hook files in their folder paths are entirely unaffected — the hook chain is empty and execution is identical to current behaviour.</li>
+        <li>Existing "Run All Suites in Folder" composite runs continue to work. The transition from internal-block to external-suite-block composition is transparent to users; run results are equivalent.</li>
+        <li>Suites that contain their own auth blocks continue to work correctly in both standalone and composite runs. The hook system is additive — it does not remove or override existing suite logic.</li>
+        <li>The names <code>_setup</code> and <code>_teardown</code> are newly reserved at every folder level, in both formats (<code>_setup.suite.json</code> / <code>_setup/suite.json</code> and their teardown equivalents). If any existing workspace contains files or directories with these names under <code>assets/suites/</code>, HTTP Forge must warn on workspace load and prompt the user to rename them before the new behaviour activates.</li>
+      </ul>
+
+      <div class="callout callout-setup">
+        <strong>Recommended migration path</strong>
+        <ol style="margin:8px 0 0;padding-left:20px;">
+          <li>Create <code>_setup.suite.json</code> at the appropriate folder level with shared auth (login + store token to <code>pm.environment</code>).</li>
+          <li>Create <code>_teardown.suite.json</code> with shared logout (clear token from <code>pm.environment</code>).</li>
+          <li>Optionally add conditions to each suite's existing auth nodes (<code>pm.environment.get('sessionToken') == null</code>) so they self-manage auth when run standalone but skip it in a hook-managed composite.</li>
+          <li>Roll out incrementally — suites not yet updated continue to work correctly in both run modes.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 8 -->
+    <section id="s8">
+      <h2><span class="sn">08</span>Examples</h2>
+
+      <h3>8.1 Shared Auth Across the <code>sanity/</code> Folder</h3>
+      <p><strong>File structure:</strong></p>
+      <pre><code>assets/suites/
+  sanity/
+    _setup.suite.json        ← login once; store token to pm.environment
+    _teardown.suite.json     ← logout once; clear token
+    page-composition/
+      sanity-pc-menu.suite.json
+      sanity-pc-tray-search-movie.suite.json
+      …
+    recording/
+      sanity-user-recordings.suite.json</code></pre>
+
+      <p><strong><code>sanity/_setup.suite.json</code> does:</strong> ForgeRock login (3 requests) → stores result to <code>pm.environment.set('sessionToken', token)</code> and <code>pm.environment.set('loggedIn', 'true')</code>.</p>
+      <p><strong><code>sanity/_teardown.suite.json</code> does:</strong> logout request → <code>pm.environment.unset('sessionToken')</code>, <code>pm.environment.unset('loggedIn')</code>.</p>
+      <p><strong>Each suite's auth nodes optionally gain condition:</strong> <code>pm.environment.get('sessionToken') == null</code> — skipped in a hook-managed composite; executed normally when the suite runs standalone.</p>
+      <p><strong>Composite run result:</strong> 1 login, 1 logout, zero auth overhead in the 50 individual suites.<br>
+      <strong>Standalone run result:</strong> hook chain fires (1 login via <code>_setup</code>), suite runs, hook chain fires (1 logout via <code>_teardown</code>). Same total auth count as today.</p>
+
+      <h3>8.2 Multi-level Hooks (Database Seed + Auth)</h3>
+      <pre><code>assets/suites/
+  _setup.suite.json          ← seed test database (admin operation)
+  _teardown.suite.json       ← truncate seeded tables
+  sanity/
+    _setup.suite.json        ← login as standard user
+    _teardown.suite.json     ← logout standard user
+    page-composition/
+      suite-a.suite.json
+  integration/
+    _setup.suite.json        ← login as admin user
+    _teardown.suite.json     ← logout admin user
+    admin-suite.suite.json</code></pre>
+
+      <p><strong>Running all suites:</strong></p>
+      <div class="trace">
+        <div class="ts">▶  _setup (root) <span class="tc">— seed DB</span></div>
+        <div class="ts i1">▶  sanity/_setup <span class="tc">— user login</span></div>
+        <div class="tq i2">◆  sanity/page-composition/suite-a</div>
+        <div class="tt i1">◀  sanity/_teardown <span class="tc">— user logout</span></div>
+        <div class="ts i1">▶  integration/_setup <span class="tc">— admin login</span></div>
+        <div class="tq i2">◆  integration/admin-suite</div>
+        <div class="tt i1">◀  integration/_teardown <span class="tc">— admin logout</span></div>
+        <div class="tt">◀  _teardown (root) <span class="tc">— truncate DB</span></div>
+      </div>
+
+      <h3>8.3 Hand-authored Orchestration Suite using External Suite Blocks</h3>
+      <p>A manually authored suite that assembles a cross-collection smoke run by referencing three existing suites:</p>
+      <pre><code>{
+  "$schema": "https://…/suite.schema.json",
+  "id": "smoke-full",
+  "name": "Full smoke run",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "suite",
+      "name": "Auth smoke",
+      "suiteRef": "smoke/smoke-auth"
+    },
+    {
+      "id": "n2",
+      "type": "suite",
+      "name": "Menu smoke",
+      "suiteRef": "sanity/page-composition/sanity-pc-menu",
+      "condition": "pm.variables.get('loggedIn') === 'true'"
+    },
+    {
+      "id": "n3",
+      "type": "suite",
+      "name": "Recordings smoke",
+      "suiteRef": "sanity/recording/sanity-user-recordings",
+      "condition": "pm.variables.get('loggedIn') === 'true'"
+    }
+  ],
+  "config": { "iterations": 1, "stopOnError": false, "delayBetweenRequests": 0 }
+}</code></pre>
+    </section>
+
+  </main>
+</div>

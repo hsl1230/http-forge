@@ -9,6 +9,10 @@ import {
     applyIncomingFlowNodes,
     applyLoadedBlockNodes,
     applyLoadedScriptContent,
+    applyLoadedSuiteRef,
+    applySuiteRefContext,
+    applyValidatedSuiteRef,
+    requestSuiteRefContext,
     closeNodeEditor,
     closeTypePicker,
     onTypePicked,
@@ -100,11 +104,14 @@ function initialize() {
         progressText: document.getElementById('progress-text'),
         passedCount: document.getElementById('passed-count'),
         failedCount: document.getElementById('failed-count'),
+        warnedCount: document.getElementById('warned-count'),
         skippedCount: document.getElementById('skipped-count'),
+        suiteStatusIcon: document.getElementById('suite-status-icon'),
         // Real-time summary cards (above tabs)
         resultsSummary: document.getElementById('results-summary'),
         summaryPassed: document.getElementById('summary-passed'),
         summaryFailed: document.getElementById('summary-failed'),
+        summaryWarned: document.getElementById('summary-warned'),
         summarySkipped: document.getElementById('summary-skipped'),
         summaryPassRate: document.getElementById('summary-pass-rate'),
         summaryDuration: document.getElementById('summary-duration'),
@@ -160,7 +167,10 @@ function initialize() {
         refreshHistoryBtn: document.getElementById('refresh-history-btn'),
         historyBanner: document.getElementById('history-banner'),
         historyBannerText: document.getElementById('history-banner-text'),
-        backToLatestBtn: document.getElementById('back-to-latest-btn')
+        backToLatestBtn: document.getElementById('back-to-latest-btn'),
+        // Generated composite plan banner
+        compositeBanner: document.getElementById('composite-banner'),
+        compositeBannerText: document.getElementById('composite-banner-text')
     });
 
     // Initialize Monaco editor for response body
@@ -365,6 +375,13 @@ function handleMessage(event) {
             if (message.scripts !== undefined) state.externalScripts = message.scripts;
             if (message.blocks !== undefined) state.externalBlocks = message.blocks;
             applyIncomingFlowNodes(message.suite?.nodes || []);
+            requestSuiteRefContext();
+            break;
+        case 'suiteRefContext':
+            applySuiteRefContext(message);
+            break;
+        case 'suiteRefValidated':
+            applyValidatedSuiteRef(message);
             break;
         case 'setEnvironments':
             setEnvironments(message.environments);
@@ -381,7 +398,7 @@ function handleMessage(event) {
             handleRunStarted(message.runId, message.suiteId, message.totalRequests, message.iterations);
             break;
         case 'runProgress':
-            handleRunProgress(message.current, message.total, message.passed, message.failed, message.skipped);
+            handleRunProgress(message.current, message.total, message.passed, message.failed, message.skipped, message.warned);
             break;
         case 'requestResult':
             handleRequestResult(message.result);
@@ -483,6 +500,9 @@ function handleMessage(event) {
                     window.__nefBlockNodes = message.nodes;
                 }
             }
+            break;
+        case 'suiteRefLoaded':
+            applyLoadedSuiteRef(message.pathKey, message);
             break;
         case 'refreshExternalBlocks':
             refreshExternalBlocks(message.blockRefs || []);

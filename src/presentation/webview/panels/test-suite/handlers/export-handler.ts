@@ -374,7 +374,7 @@ export class ExportHandler implements IMessageHandler {
   .card{background:#fff;border-radius:8px;padding:16px 24px;min-width:120px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
   .card .val{font-size:2rem;font-weight:700}
   .card .lbl{font-size:.8rem;color:#666;margin-top:4px}
-  .card.pass .val{color:#22863a}.card.fail .val{color:#cb2431}
+  .card.pass .val{color:#22863a}.card.warn .val{color:#b08800}.card.fail .val{color:#cb2431}
   table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.1);margin-bottom:24px}
   th{background:#f0f0f0;padding:10px 14px;text-align:left;font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
   td{padding:9px 14px;border-top:1px solid #eee;font-size:.88rem}
@@ -390,8 +390,9 @@ export class ExportHandler implements IMessageHandler {
 <div class="summary">
   <div class="card"><div class="val">${summary.totalRequests ?? 0}</div><div class="lbl">Total Requests</div></div>
   <div class="card pass"><div class="val">${summary.passed ?? 0}</div><div class="lbl">Passed</div></div>
+  <div class="card warn"><div class="val">${summary.warned ?? 0}</div><div class="lbl">Warned</div></div>
   <div class="card fail"><div class="val">${summary.failed ?? 0}</div><div class="lbl">Failed</div></div>
-  <div class="card"><div class="val">${summary.passRate ?? 0}%</div><div class="lbl">Pass Rate</div></div>
+  <div class="card ${(summary.failed ?? 0) === 0 ? 'pass' : 'fail'}"><div class="val">${summary.passRate ?? 0}%</div><div class="lbl">Pass Rate</div></div>
   <div class="card"><div class="val">${this.fmtMs(summary.avgDuration ?? 0)}</div><div class="lbl">Avg Duration</div></div>
   <div class="card"><div class="val">${this.fmtMs(summary.totalDuration ?? 0)}</div><div class="lbl">Total Duration</div></div>
 </div>

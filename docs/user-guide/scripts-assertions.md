@@ -104,6 +104,7 @@ pm.test("Retry count: {{config.retries}}", () => { ... });
 - `ctx.test(name, fn)` (sync and async callbacks supported)
 - `ctx.test.skip(name, fn?)` — record a skipped test (the callback is **not** executed)
 - `ctx.test.fail(name)` — record an immediate failure
+- `ctx.test.warn(name, fn?)` — record a warning (the callback may be executed; thrown/rejected errors become warning details). Warnings never fail the request or run.
 - `ctx.test.index()` — zero-based index of the next test in execution order
 - `ctx.expect(value)`
 - `ctx.response.to.have.status()`
@@ -147,6 +148,23 @@ ctx.test('Missing resource returns 404', () => {
 ```
 
 **In Request Tester**: Assertions are displayed in the Tests tab. Pass/fail is shown with green/red indicators.
+
+### Warned assertions (HTTP Forge-specific)
+
+HTTP Forge adds a fourth assertion outcome, **warned**, in addition to passed, failed, and skipped. This is a significant feature versus Postman and most other HTTP test tools, which only distinguish pass/fail (and sometimes skipped):
+
+```javascript
+ctx.test.warn('Deprecated header present', () => {
+    ctx.expect(ctx.response.headers.get('X-Legacy')).to.not.exist;
+});
+```
+
+- A warned assertion is recorded with `passed: true`, but is counted separately as a warning.
+- A thrown or rejected callback error becomes the warning detail instead of a test failure.
+- Warned requests are never classified as failed and do not trigger stop-on-error.
+- Pass rate is calculated as `(passed + warned) / totalRequests`, so warnings do not lower the pass rate.
+- Warnings surface as amber `⚠` counts in the Test Suite panel, amber request/assertion indicators in the HTML report, a `⚠️ Warned` summary row in `run-summary.md`, and separate `warned` / `requestStats[id].warned` fields in run manifests.
+- Use `pm.test.warn()` for soft checks, migration/deprecation notices, or non-blocking diagnostics that should not fail CI but should remain visible.
 
 ## Send additional requests
 ```javascript

@@ -5,7 +5,7 @@
  * (create, open, run, rename, duplicate, delete, refresh).
  */
 
-import { buildCompositeSuiteId, materializeExternalContent, resolveSuiteDirectory, type TestSuite } from '@http-forge/core';
+import { buildCompositeSuite as buildCompositeSuiteCore, type TestSuite } from '@http-forge/core';
 import * as vscode from 'vscode';
 import { TestSuitePanel } from '../presentation/webview/panels/test-suite';
 import { TestSuiteFolderTreeItem, TestSuiteTreeItem } from '../presentation/components/tree-providers/test-suites-tree-provider';
@@ -15,38 +15,11 @@ import type { CommandContext } from './command-context';
 
 /**
  * Build a virtual composite suite from multiple suites.
- * Each suite's nodes are wrapped in a block node named after the suite.
- * This reuses the existing TestSuitePanel rendering and run logic.
+ * Each suite becomes an external suite block (`type: "suite"`) and folder-level
+ * hooks bracket the plan exactly once per folder.
  */
 function buildCompositeSuite(suites: TestSuite[], name: string, suitesDir?: string): TestSuite {
-    return {
-        id: buildCompositeSuiteId(suites.map((suite) => suite.id)),
-        name,
-        nodes: suites.map(suite => ({
-            type: 'block' as any,
-            name: suite.name,
-            // Composite runs flatten suites into one graph, so resolve each
-            // suite's external scripts/blocks before building the graph.
-            nodes: materializeExternalContent(
-                (suite.nodes ?? []) as any[],
-                resolveSuiteDirectory(suitesDir, suite),
-                suite.scripts
-            ),
-            enabled: true,
-        })),
-        config: {
-            iterations: 1,
-            delayBetweenRequests: 0,
-            stopOnError: false,
-            loadPersistedEnvironmentValues: false,
-            usePersistentCookieJar: false,
-            readFromSharedSession: false,
-            writeToSharedSession: false,
-        } as any,
-        isTemporary: true,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-    };
+    return buildCompositeSuiteCore(suites, name, suitesDir);
 }
 export function registerTestSuiteCommands(ctx: CommandContext): void {
   const { context, testSuiteService, testSuitesTreeProvider, testSuitesView } = ctx;

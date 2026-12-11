@@ -67,6 +67,7 @@ Status legend:
 | `pm.test.skip(...)` | `pm.test.skip(name, fn?)` | Supported | Records a skipped result; `fn` is not executed. |
 | `pm.test.index()` | `pm.test.index()` | Supported | Returns the zero-based index of the next test in execution order. |
 | `pm.test.fail(...)` | `pm.test.fail(name)` | Supported | Records an immediate failed assertion. |
+| (HTTP Forge extension) | `pm.test.warn(name, fn?)` | Supported | Records a warning; never fails the request or run. Thrown callback errors become warning details. |
 
 ## pm.execution and flow control
 
@@ -130,7 +131,7 @@ Status legend:
 
 ## Gap Mitigation Plan (Excluding Platform Features)
 
-> Implementation status: Phases 1–2 are complete (`.contain()`, `pm.request.addHeader`, structured `pm.execution.location`, `pm.response.to.have.jsonSchema`, `pm.test.fail/skip/index`). Phase 3 is complete: `pm.require`, `pm.vault.get` (read-only), and `pm.execution.runRequest` (mirrors `pm.sendRequest` — accepts a URL string or request-definition object, promise/callback styles).
+> Implementation status: Phases 1–2 are complete (`.contain()`, `pm.request.addHeader`, structured `pm.execution.location`, `pm.response.to.have.jsonSchema`, `pm.test.fail/skip/index`). Phase 3 is complete: `pm.require`, `pm.vault.get` (read-only), and `pm.execution.runRequest` (mirrors `pm.sendRequest` — accepts a URL string or request-definition object, promise/callback styles). Phase 4 adds `pm.test.warn(name, fn?)`, a fourth assertion outcome (passed/failed/skipped/warned) that Postman does not provide; warnings are tracked separately, never fail requests or runs, and surface in reports and manifests.
 
 Scope of this plan:
 - Included: all gaps in script/runtime compatibility.

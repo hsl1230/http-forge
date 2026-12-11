@@ -46,14 +46,16 @@ export function showResultDetail(index) {
  */
 export function showModalWithSummary(result) {
     if (elements.modalStatusIcon) {
-        elements.modalStatusIcon.textContent = result.passed ? '✓' : '✗';
-        elements.modalStatusIcon.className = `modal-status-icon ${result.passed ? 'passed' : 'failed'}`;
+        const warned = result.warned === true;
+        elements.modalStatusIcon.textContent = !result.passed ? '✗' : (warned ? '⚠' : '✓');
+        elements.modalStatusIcon.className = `modal-status-icon ${!result.passed ? 'failed' : (warned ? 'warned' : 'passed')}`;
     }
     if (elements.modalRequestName) {
         elements.modalRequestName.textContent = result.name;
     }
     if (elements.modalRequestMeta) {
-        elements.modalRequestMeta.textContent = `${result.method} ${result.status} • ${result.duration}ms`;
+        const displayDuration = result.httpDuration != null ? result.httpDuration : result.duration;
+        elements.modalRequestMeta.textContent = `${result.method} ${result.status} • ${displayDuration}ms`;
     }
     
     // Reset tabs
@@ -114,7 +116,8 @@ export function populateModalWithDetails(result) {
     if (elements.requestUrl) elements.requestUrl.textContent = result.url || '';
     if (elements.requestMethodDuration) {
         const methodText = result.method || '';
-        const durationText = result.duration != null ? `${result.duration}ms` : '';
+        const displayDuration = result.httpDuration != null ? result.httpDuration : result.duration;
+        const durationText = displayDuration != null ? `${displayDuration}ms` : '';
         elements.requestMethodDuration.textContent = [methodText, durationText].filter(Boolean).join(' • ');
     }
     
@@ -293,12 +296,17 @@ export function formatAndDisplayBody(body) {
 export function populateTestResults(assertions) {
     if (!elements.testSummary || !elements.testList) return;
     
-    const passed = assertions.filter(a => a.passed).length;
-    const failed = assertions.filter(a => !a.passed).length;
+    const statusOf = test => test.status || (test.skipped ? 'skipped' : (test.passed ? 'passed' : 'failed'));
+    const passed = assertions.filter(a => statusOf(a) === 'passed').length;
+    const warned = assertions.filter(a => statusOf(a) === 'warned').length;
+    const failed = assertions.filter(a => statusOf(a) === 'failed').length;
+    const skipped = assertions.filter(a => statusOf(a) === 'skipped').length;
     
     elements.testSummary.innerHTML = `
         <div class="test-summary-item passed">✓ ${passed} passed</div>
+        ${warned > 0 ? `<div class="test-summary-item warned">⚠ ${warned} warned</div>` : ''}
         <div class="test-summary-item failed">✗ ${failed} failed</div>
+        ${skipped > 0 ? `<div class="test-summary-item skipped">⊘ ${skipped} skipped</div>` : ''}
     `;
     
     if (assertions.length === 0) {
@@ -306,15 +314,19 @@ export function populateTestResults(assertions) {
         return;
     }
     
-    elements.testList.innerHTML = assertions.map(test => `
-        <div class="test-item ${test.passed ? 'passed' : 'failed'}">
-            <span class="test-icon ${test.passed ? 'passed' : 'failed'}">${test.passed ? '✓' : '✗'}</span>
+    elements.testList.innerHTML = assertions.map(test => {
+        const status = statusOf(test);
+        const icon = status === 'passed' ? '✓' : (status === 'warned' ? '⚠' : (status === 'skipped' ? '⊘' : '✗'));
+        return `
+        <div class="test-item ${status}">
+            <span class="test-icon ${status}">${icon}</span>
             <div class="test-content">
                 <div class="test-name">${escapeHtml(test.name)}</div>
                 ${test.message ? `<div class="test-message">${escapeHtml(test.message)}</div>` : ''}
             </div>
         </div>
-    `).join('');
+    `;
+    }).join('');
 }
 
 /**
@@ -830,8 +842,9 @@ export function createResultItemElement(compactResult, index, preExpanded) {
     // only needs to show the request name.
     const fullPath = result.name;
 
+    const warned = result.warned === true;
     const item = document.createElement('div');
-    item.className = `result-item ${result.passed ? 'passed' : 'failed'}`;
+    item.className = `result-item ${!result.passed ? 'failed' : (warned ? 'warned' : 'passed')}`;
     item.dataset.resultIndex = index;
     item.dataset.resultFile = result.resultFile || '';
     item.title = 'Click to view details';
@@ -853,8 +866,8 @@ export function createResultItemElement(compactResult, index, preExpanded) {
     const slug = suiteReq?.slug || suiteReq?.requestId || result.requestId || '';
 
     item.innerHTML = `
-        <span class="result-icon ${result.passed ? 'passed' : 'failed'}">
-            ${result.passed ? '✓' : '✗'}
+        <span class="result-icon ${!result.passed ? 'failed' : (warned ? 'warned' : 'passed')}">
+            ${!result.passed ? '✗' : (warned ? '⚠' : '✓')}
         </span>
         <span class="result-method ${result.method}">${escapeHtml(result.method || 'GET')}</span>
         <div class="result-details">
@@ -869,7 +882,7 @@ export function createResultItemElement(compactResult, index, preExpanded) {
             </div>` : ''}
         </div>
         <span class="result-status ${statusClass}">${result.status || '-'}</span>
-        <span class="result-duration">${result.duration}ms</span>
+        <span class="result-duration">${(result.httpDuration != null ? result.httpDuration : result.duration)}ms</span>
     `;
 
     // Add click handler for viewing details

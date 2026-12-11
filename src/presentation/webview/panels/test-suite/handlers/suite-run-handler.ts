@@ -228,6 +228,7 @@ export class SuiteRunHandler implements IMessageHandler {
                 total: Math.max(stats.summary.totalRequests, 1),
                 passed: stats.summary.passed,
                 failed: stats.summary.failed,
+                warned: stats.summary.warned,
                 skipped: stats.summary.skipped,
             });
             messenger.postMessage({
@@ -243,7 +244,7 @@ export class SuiteRunHandler implements IMessageHandler {
             });
 
             container.console.info(
-                `Run complete: ${stats.summary.passed} passed, ${stats.summary.failed} failed, ${stats.summary.skipped} skipped (${stats.summary.passRate}% pass rate)`,
+                `Run complete: ${stats.summary.passed} passed, ${stats.summary.warned} warned, ${stats.summary.failed} failed, ${stats.summary.skipped} skipped (${stats.summary.passRate}% pass rate)`,
                 'Test Suite'
             );
 
@@ -268,6 +269,7 @@ export class SuiteRunHandler implements IMessageHandler {
             result.passed,
             result.response?.statusText === 'Skipped',
             result.error,
+            result.warned === true || (result.assertions ?? []).some(a => a.status === 'warned'),
         );
 
         messenger.postMessage({
@@ -282,6 +284,7 @@ export class SuiteRunHandler implements IMessageHandler {
             total: Math.max(info.totalRequests, info.completedCount),
             passed: stats.summary.passed,
             failed: stats.summary.failed,
+            warned: stats.summary.warned,
             skipped: stats.summary.skipped,
         });
 

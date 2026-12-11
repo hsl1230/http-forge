@@ -108,10 +108,5 @@ export function registerSuiteDriftCommands(ctx: CommandContext): void {
       vscode.window.showInformationMessage('Run MCP tool propose_update (or CLI http-forge drift) to review proposed suite updates. Full diff/apply UI is planned.');
     })
   );
-  context.subscriptions.push(
-    vscode.commands.registerCommand(COMMAND_IDS.healSuiteAssertions, async () => {
-      vscode.window.showInformationMessage('Run MCP tool heal_assertions after a suite run to repair failing assertions. Full apply UI is planned.');
-    })
-  );
 }
 

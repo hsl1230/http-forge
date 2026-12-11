@@ -2,7 +2,7 @@
   "name": "http-forge",
   "displayName": "HTTP Forge - The API Platform Built for AI Agents",
   "description": "Free Postman/Bruno/Thunder Client alternative. Run API tests in VS Code, CI/CD, and let AI agents drive your entire test lifecycle via MCP. 60+ MCP tools, OpenAPI 3.0, headless CLI, TypeScript codegen - all local, no cloud account.",
-  "version": "1.1.4",
+  "version": "1.1.6",
   "publisher": "henry-huang",
   "icon": "resources/http-forge-icon.png",
   "license": "MIT",
@@ -543,6 +543,12 @@
         "icon": "$(search)"
       },
       {
+        "command": "httpForge.filterDiscoveredApisBySource",
+        "title": "Filter Discovered APIs by Source",
+        "category": "HTTP Forge",
+        "icon": "$(filter)"
+      },
+      {
         "command": "httpForge.discoverRequestFromEndpoint",
         "title": "Discover Request from Endpoint",
         "category": "HTTP Forge",
@@ -722,6 +728,11 @@
           "command": "httpForge.discoverApis",
           "when": "view == httpForge.discoveredApis",
           "group": "navigation@1"
+        },
+        {
+          "command": "httpForge.filterDiscoveredApisBySource",
+          "when": "view == httpForge.discoveredApis",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -1015,7 +1026,7 @@
     "vitest": "^4.1.9"
   },
   "dependencies": {
-    "@http-forge/core": "^1.1.4",
+    "@http-forge/core": "^1.1.5",
     "cheerio": "^1.1.2",
     "uuid": "^14.0.3",
     "xml2js": "^0.6.2",
