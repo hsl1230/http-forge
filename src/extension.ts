@@ -23,6 +23,7 @@ import type { CommandContext } from './commands/command-context';
 import { runImportRequestCommand } from './commands/importRequest';
 import { McpServerController } from './infrastructure/mcp/mcp-server-controller';
 import { bootstrapServices } from './infrastructure/services/service-bootstrap';
+import { getServiceContainer, ServiceIdentifiers } from '@http-forge/core';
 import { CollectionTreeItem, CollectionsTreeProvider } from './presentation/components/tree-providers/collections-tree-provider';
 import { DiscoveredApisTreeProvider } from './presentation/components/tree-providers/discovered-apis-tree-provider';
 import { EnvironmentsTreeProvider } from './presentation/components/tree-providers/environments-tree-provider';
@@ -54,6 +55,14 @@ export function activate(context: vscode.ExtensionContext): HttpForgeApi {
     context,
     workspaceFolder
   });
+  // Wire the HTTP Forge Output channel into the ScriptExecutor's ModuleLoader so
+  // module-resolution diagnostics are visible in the Output panel.
+  try {
+    const consoleService = getServiceContainer().resolve(ServiceIdentifiers.Console) as { outputChannel?: { appendLine: (m: string) => void } };
+    getServiceContainer().scriptExecutor?.setOutputChannel?.(consoleService?.outputChannel);
+  } catch {
+    // best-effort; ignore if container not ready
+  }
 
   RequestTesterPanelManager.resetInstance();
 

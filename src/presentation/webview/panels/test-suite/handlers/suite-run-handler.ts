@@ -171,6 +171,7 @@ export class SuiteRunHandler implements IMessageHandler {
                     `Starting run: ${info.totalRequests} estimated request calls across ${info.iterations} iteration(s)`,
                     'Test Suite'
                 );
+                container.console.show(true);
             },
             onRequestResult: (info) => {
                 this.handleRequestResult(info, messenger);
@@ -295,7 +296,11 @@ export class SuiteRunHandler implements IMessageHandler {
     }
 
     private logConsoleOutput(output: string[], source: ConsoleOutputSource): void {
-        getServiceContainer().console.logRawLines(output, `${source.requestName} [${source.phase}]`);
+        const consoleService = getServiceContainer().console;
+        consoleService.logRawLines(output, `${source.requestName} [${source.phase}]`);
+        // Reveal the Output channel so script console output is visible without
+        // the user having to open it manually.
+        consoleService.show(true);
     }
 
     private scriptExecutor() {
