@@ -421,6 +421,41 @@ function createMonacoEditorsManager({
                 }
             }
 
+            // Register a JavaScript formatter so Monaco's "Format Document"
+            // command works in inline script editors.
+            if (!window.__httpForgeJsFormatterRegistered && monaco?.languages?.registerDocumentFormattingEditProvider) {
+                window.__httpForgeJsFormatterRegistered = true;
+                monaco.languages.registerDocumentFormattingEditProvider('javascript', {
+                    async provideDocumentFormattingEdits(model) {
+                        const requestId = `fmt-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                        const code = model.getValue();
+                        return new Promise((resolve) => {
+                            const timeout = setTimeout(() => resolve([]), 5000);
+                            const handler = (event) => {
+                                if (event.data?.type === 'formatResult' && event.data.requestId === requestId) {
+                                    clearTimeout(timeout);
+                                    window.removeEventListener('message', handler);
+                                    if (typeof event.data.formatted === 'string') {
+                                        resolve([{
+                                            range: model.getFullModelRange(),
+                                            text: event.data.formatted,
+                                        }]);
+                                    } else {
+                                        resolve([]);
+                                    }
+                                }
+                            };
+                            window.addEventListener('message', handler);
+                            if (window.vscode) {
+                                window.vscode.postMessage({ type: 'formatScript', requestId, code });
+                            } else {
+                                resolve([]);
+                            }
+                        });
+                    },
+                });
+            }
+
             // Register GraphQL language (syntax highlighting, brackets, etc.)
             registerGraphQLLanguage(monaco);
 

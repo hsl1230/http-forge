@@ -99,6 +99,7 @@ This document describes the `ctx` script API with full Postman compatibility. Th
 |---------|-----|--------|-------|
 | `pm.test(name, fn)` | `ctx.test(name, fn)` | ✅ | Define test (sync and async) |
 | `pm.test(name, async fn)` | `ctx.test(name, async fn)` | ✅ | Async test support |
+| `pm.test.warn(name, fn?)` | `ctx.test.warn(name, fn?)` | ✅ | HTTP Forge extension: record a warning; never fails the request or run. |
 | `pm.expect(value)` | `ctx.expect(value)` | ✅ | Chai expect |
 
 #### Chai Assertions

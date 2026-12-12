@@ -15,6 +15,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { getServiceContainer } from '../../../../infrastructure/services/service-container';
 import { IWebviewMessenger, WebviewMessageRouter, WebviewMessenger } from '../../shared-interfaces';
+import { ScriptFormatHandler } from '../../shared/script-format-handler';
 import { SaveHandler, SuggestEnvHandler, UpdateHandler } from './handlers';
 import { ReadyHandler } from './handlers/ready-handler';
 
@@ -59,9 +60,10 @@ export class CollectionEditorPanel implements IWebviewMessenger {
         const saveHandler = new SaveHandler(this.collectionService, collectionId, onNameChange);
         const updateHandler = new UpdateHandler(this.collectionService, collectionId, onNameChange);
         const suggestEnvHandler = new SuggestEnvHandler(collectionId, envConfigService, this.collectionService);
+        const formatHandler = new ScriptFormatHandler();
 
         // Register handlers
-        this.router.registerHandlers([readyHandler, saveHandler, updateHandler, suggestEnvHandler]);
+        this.router.registerHandlers([readyHandler, saveHandler, updateHandler, suggestEnvHandler, formatHandler]);
 
         this.panel.webview.html = this.getHtmlContent();
         this.setupMessageHandlers();

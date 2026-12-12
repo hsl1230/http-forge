@@ -73,7 +73,8 @@ function createRequestExecutor({
         vscode.postMessage({
             command: 'sendRequest',
             type: 'sendRequest',
-            request: request
+            request: request,
+            sessionVariables: state.sessionVariables || {}
         });
     }
 

@@ -10,6 +10,7 @@ import { registerAgentsMdCommands } from './agentsMdCommands';
 import { registerAiCommands } from './aiCommands';
 import { registerAiProviderCommands } from './aiProviderCommands';
 import { registerArchitectCommands } from './architectCommands';
+import { registerAssertionRepairCommands } from './assertionRepairCommands';
 import { registerCollectionCommands } from './collectionCommands';
 import { registerConsoleCommands } from './consoleCommands';
 import { registerDiscoveryActionCommands } from './discoveryActionsCommands';
@@ -33,6 +34,7 @@ export function registerAllCommands(ctx: CommandContext): void {
   registerEnvironmentCommands(ctx);
   registerTestSuiteCommands(ctx);
   registerSuiteDriftCommands(ctx);
+  registerAssertionRepairCommands(ctx);
   registerConsoleCommands(ctx);
   registerOpenApiCommands(ctx);
   registerHarCommands(ctx);

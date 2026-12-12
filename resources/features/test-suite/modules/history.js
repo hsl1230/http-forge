@@ -41,6 +41,7 @@ export function handleHistoryRunLoaded(manifest, summaries) {
     state.currentRunId = manifest.runId;
     state.passed = manifest.stats.passed;
     state.failed = manifest.stats.failed;
+    state.warned = manifest.stats.warned || 0;
     state.skipped = manifest.stats.skipped || 0;
     state.totalRequests = manifest.stats.totalRequests || 0;
     state.completedRequests = manifest.stats.totalRequests || 0;
@@ -50,6 +51,10 @@ export function handleHistoryRunLoaded(manifest, summaries) {
         const byRequest = Object.values(manifest.requestStats).map(rs => ({
             name: rs.name || 'Unknown',
             count: rs.count || 0,
+            passed: rs.passed || 0,
+            failed: rs.failed || 0,
+            warned: rs.warned || 0,
+            skipped: rs.skipped || 0,
             min: rs.minDuration || 0,
             max: rs.maxDuration || 0,
             avg: rs.avgDuration || 0,
@@ -88,12 +93,20 @@ export function handleHistoryRunLoaded(manifest, summaries) {
     renderProgressBar(elements.progressBar, {
         total: state.totalRequests,
         passed: state.passed,
+        warned: state.warned,
         failed: state.failed
     });
     elements.progressText.textContent = `${manifest.stats.totalRequests} / ${manifest.stats.totalRequests} (completed)`;
     if (elements.passedCount) elements.passedCount.textContent = manifest.stats.passed;
     if (elements.failedCount) elements.failedCount.textContent = manifest.stats.failed;
+    if (elements.warnedCount) elements.warnedCount.textContent = state.warned;
     if (elements.skippedCount) elements.skippedCount.textContent = state.skipped;
+    if (elements.suiteStatusIcon) {
+        const showWarn = state.failed === 0 && state.warned > 0;
+        elements.suiteStatusIcon.textContent = showWarn ? '⚠' : '';
+        elements.suiteStatusIcon.className = `suite-status-icon${showWarn ? ' warned' : ''}`;
+        elements.suiteStatusIcon.title = showWarn ? `${state.warned} warned request(s)` : '';
+    }
 
     // Render results with virtual scroll
     renderVirtualScrollResults();
@@ -134,6 +147,7 @@ export function clearHistoryView() {
         state.collapsedIterations.clear();
         state.passed = 0;
         state.failed = 0;
+        state.warned = 0;
         state.skipped = 0;
         state.currentRunId = null;
         state.totalRequests = 0;
@@ -187,9 +201,12 @@ export function renderHistoryList() {
     const html = state.historyRuns.map(run => {
         const date = new Date(run.startTime).toLocaleString();
         const total = run.stats.totalRequests;
-        const passRate = total > 0 ? ((run.stats.passed / total) * 100).toFixed(0) : '0';
+        const warned = run.stats.warned || 0;
+        const passRate = total > 0 ? (((run.stats.passed + warned) / total) * 100).toFixed(0) : '0';
         const duration = formatHistoryDuration(run.stats.totalDuration);
-        const statusClass = run.status === 'completed' ? 'success' : (run.status === 'aborted' ? 'warning' : 'error');
+        const statusClass = run.status === 'completed'
+            ? (run.stats.failed === 0 && warned > 0 ? 'warning' : 'success')
+            : (run.status === 'aborted' ? 'warning' : 'error');
         const isActive = state.viewingHistoryRun === run.runId;
 
         return `
@@ -202,6 +219,7 @@ export function renderHistoryList() {
                     <span class="history-pass-rate">${passRate}%</span>
                     <span class="history-counts">
                         <span class="stat-passed">${run.stats.passed}✓</span>
+                        ${warned > 0 ? `<span class="stat-warned">${warned}⚠</span>` : ''}
                         <span class="stat-failed">${run.stats.failed}✗</span>
                     </span>
                     <span class="history-duration">${duration}</span>
@@ -249,11 +267,12 @@ export function formatHistoryDuration(ms) {
  * Update summary cards with current state
  */
 export function updateSummaryCards() {
-    const total = state.passed + state.failed + state.skipped;
-    const passRate = total > 0 ? ((state.passed / total) * 100).toFixed(0) : '0';
+    const total = state.passed + state.warned + state.failed + state.skipped;
+    const passRate = total > 0 ? (((state.passed + state.warned) / total) * 100).toFixed(0) : '0';
 
     if (elements.summaryPassed) elements.summaryPassed.textContent = state.passed;
     if (elements.summaryFailed) elements.summaryFailed.textContent = state.failed;
+    if (elements.summaryWarned) elements.summaryWarned.textContent = state.warned;
     if (elements.summarySkipped) elements.summarySkipped.textContent = state.skipped;
     if (elements.summaryPassRate) elements.summaryPassRate.textContent = `${passRate}%`;
 

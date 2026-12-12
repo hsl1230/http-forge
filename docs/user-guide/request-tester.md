@@ -197,7 +197,7 @@ Open Request Tester panels automatically reload when underlying files change on 
 - Status, time, size
 - Body (formatted JSON/XML/HTML)
 - Headers and cookies tables
-- Tests tab with pass/fail summary
+- Tests tab with pass/fail/warn summary (warned assertions are shown in amber)
 - Console tab for script logs
 
 ### HTML preview (Raw / Preview)

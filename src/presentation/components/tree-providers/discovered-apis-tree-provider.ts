@@ -8,6 +8,7 @@
 
 import {
     ApiDiscoveryService,
+    ApiInventoryService,
     computeProjectFreshness,
     DiscoveredApi,
     DiscoveryConfig,
@@ -15,9 +16,14 @@ import {
     FastApiDiscoveryProvider,
     FastifyDiscoveryProvider,
     LambdaDiscoveryProvider,
+    ManualInventoryAdapter,
     NestDiscoveryProvider,
     SpringDiscoveryProvider,
+    type ApiInventory,
+    type ApiSourceKind,
 } from '@http-forge/core';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 
 /**
@@ -26,7 +32,10 @@ import * as vscode from 'vscode';
 export class DiscoveredEndpointItem extends vscode.TreeItem {
     constructor(public readonly endpoint: DiscoveredApi) {
         super(`${endpoint.method} ${endpoint.pathExpression}`, vscode.TreeItemCollapsibleState.None);
-        this.description = `${endpoint.confidence} · ${endpoint.source.filePath.split('/').pop()}:${endpoint.source.line}`;
+        const sourceBadge = endpoint.sourceKind && endpoint.sourceKind !== 'source-code'
+            ? `[${endpoint.sourceKind}] `
+            : '';
+        this.description = `${sourceBadge}${endpoint.confidence} · ${endpoint.source.filePath.split('/').pop()}:${endpoint.source.line}`;
         this.tooltip = this.buildTooltip();
         this.contextValue = 'discoveredEndpoint';
         this.iconPath = new vscode.ThemeIcon(endpoint.method === 'GET' ? 'search' : 'cloud-upload');
@@ -39,6 +48,13 @@ export class DiscoveredEndpointItem extends vscode.TreeItem {
             `Confidence: ${this.endpoint.confidence}`,
             `Source: ${this.endpoint.source.filePath}:${this.endpoint.source.line}`,
         ];
+        if (this.endpoint.sourceKind) {
+            lines.push(`Source kind: ${this.endpoint.sourceKind}`);
+        }
+        const sourceRefs = this.endpoint.sourceRefs ?? (this.endpoint.sourceRef ? [this.endpoint.sourceRef] : []);
+        if (sourceRefs.length > 0) {
+            lines.push(`Inventory: ${sourceRefs.map((ref) => `${ref.kind}:${ref.uri}`).join(', ')}`);
+        }
         const params = (this.endpoint.params ?? [])
             .map((p) => `${p.name} (${p.location})`)
             .join(', ');
@@ -75,6 +91,7 @@ export class DiscoveredApisTreeProvider implements vscode.TreeDataProvider<vscod
     private endpoints: DiscoveredApi[] = [];
     private scanning = false;
     private lastScan: { gitHash?: string; maxSourceMtime: number; scannedAt: string } | undefined;
+    private sourceFilter: ApiSourceKind | 'all' = 'all';
 
     constructor(
         private readonly workspaceFolder: string,
@@ -89,6 +106,15 @@ export class DiscoveredApisTreeProvider implements vscode.TreeDataProvider<vscod
     /** Freshness fingerprint of the most recent scan (git hash + max mtime). */
     getLastScanFreshness(): { gitHash?: string; maxSourceMtime: number; scannedAt: string } | undefined {
         return this.lastScan;
+    }
+
+    getSourceFilter(): ApiSourceKind | 'all' {
+        return this.sourceFilter;
+    }
+
+    setSourceFilter(filter: ApiSourceKind | 'all'): void {
+        this.sourceFilter = filter;
+        this.refresh();
     }
 
     refresh(): void {
@@ -113,7 +139,42 @@ export class DiscoveredApisTreeProvider implements vscode.TreeDataProvider<vscod
                 workspaceFolder: this.workspaceFolder,
                 ...this.discoveryConfig,
             });
-            this.endpoints = result.endpoints;
+            const liveEndpoints: DiscoveredApi[] = result.endpoints.map((endpoint): DiscoveredApi => endpoint.sourceKind
+                ? endpoint
+                : {
+                    ...endpoint,
+                    sourceKind: 'source-code',
+                    sourceRef: { kind: 'source-code', uri: this.workspaceFolder },
+                });
+            const snapshot = this.readInventorySnapshot();
+            if (snapshot && snapshot.inventory.endpoints.length > 0) {
+                // Merge the CLI-written snapshot through the core inventory seam
+                // so external sources are deduped with live source-code results.
+                const inventory = new ApiInventoryService({
+                    adapters: [new ManualInventoryAdapter()],
+                });
+                const merged = await inventory.build({
+                    sources: [
+                        {
+                            kind: 'manual',
+                            endpoints: liveEndpoints,
+                            sourceRef: { kind: 'source-code', uri: this.workspaceFolder },
+                        },
+                        {
+                            kind: 'manual',
+                            endpoints: snapshot.inventory.endpoints,
+                            sourceRef: {
+                                kind: 'manual',
+                                uri: snapshot.path,
+                                label: 'CLI inventory snapshot',
+                            },
+                        },
+                    ],
+                });
+                this.endpoints = merged.endpoints;
+            } else {
+                this.endpoints = liveEndpoints;
+            }
             // Persist the scan fingerprint so drift detection can compare later.
             const freshness = computeProjectFreshness(this.workspaceFolder);
             this.lastScan = {
@@ -127,6 +188,23 @@ export class DiscoveredApisTreeProvider implements vscode.TreeDataProvider<vscod
         }
     }
 
+    private readInventorySnapshot(): { path: string; inventory: ApiInventory } | undefined {
+        const snapshotPath = path.join(this.workspaceFolder, '.http-forge', 'inventory.json');
+        if (!fs.existsSync(snapshotPath)) {
+            return undefined;
+        }
+        try {
+            const inventory = JSON.parse(fs.readFileSync(snapshotPath, 'utf-8')) as ApiInventory;
+            if (!Array.isArray(inventory.endpoints)) {
+                return undefined;
+            }
+            return { path: snapshotPath, inventory };
+        } catch (error) {
+            console.warn(`HTTP Forge: could not read inventory snapshot ${snapshotPath}:`, error);
+            return undefined;
+        }
+    }
+
     getTreeItem(element: vscode.TreeItem): vscode.TreeItem {
         return element;
     }
@@ -137,9 +215,12 @@ export class DiscoveredApisTreeProvider implements vscode.TreeDataProvider<vscod
         }
 
         if (!element) {
-            // Root: group by framework.
+            // Root: group by framework, optionally filtered by inventory source.
+            const visible = this.sourceFilter === 'all'
+                ? this.endpoints
+                : this.endpoints.filter((ep) => (ep.sourceKind ?? 'source-code') === this.sourceFilter);
             const byFramework = new Map<string, DiscoveredApi[]>();
-            for (const ep of this.endpoints) {
+            for (const ep of visible) {
                 const list = byFramework.get(ep.framework) ?? [];
                 list.push(ep);
                 byFramework.set(ep.framework, list);

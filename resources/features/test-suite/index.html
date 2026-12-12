@@ -13,10 +13,12 @@
 </head>
 <body>
     <div class="runner-container">
+        <div class="runner-top">
         <!-- Header -->
         <header class="runner-header">
             <div class="header-left">
                 <h1>Test Suite:</h1>
+                <span id="suite-status-icon" class="suite-status-icon" title=""></span>
                 <input type="text" class="suite-name-input" id="suite-name" value="" placeholder="Untitled Suite">
             </div>
             <div class="header-center" id="suite-description-container">
@@ -44,6 +46,11 @@
                 </button>
             </div>
         </header>
+        <div class="composite-banner hidden" id="composite-banner">
+            <span class="composite-banner-icon" aria-hidden="true">⚙</span>
+            <span id="composite-banner-text"></span>
+        </div>
+        </div>
 
         <!-- Main Content: Left and Right Panels -->
         <div class="runner-main">
@@ -125,6 +132,7 @@
                     </div>
                     <div class="progress-stats">
                         <span class="stat stat-passed"><span class="stat-icon">✓</span> <span id="passed-count">0</span></span>
+                        <span class="stat stat-warned"><span class="stat-icon">⚠</span> <span id="warned-count">0</span></span>
                         <span class="stat stat-failed"><span class="stat-icon">✗</span> <span id="failed-count">0</span></span>
                         <span class="stat stat-skipped"><span class="stat-icon">○</span> <span id="skipped-count">0</span></span>
                     </div>
@@ -137,6 +145,10 @@
                         <div class="summary-card error">
                             <div class="value" id="summary-failed">0</div>
                             <div class="label">Failed</div>
+                        </div>
+                        <div class="summary-card warned">
+                            <div class="value" id="summary-warned">0</div>
+                            <div class="label">Warned</div>
                         </div>
                         <div class="summary-card warning">
                             <div class="value" id="summary-skipped">0</div>

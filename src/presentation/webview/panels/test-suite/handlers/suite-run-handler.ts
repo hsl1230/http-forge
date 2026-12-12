@@ -171,6 +171,7 @@ export class SuiteRunHandler implements IMessageHandler {
                     `Starting run: ${info.totalRequests} estimated request calls across ${info.iterations} iteration(s)`,
                     'Test Suite'
                 );
+                container.console.show(true);
             },
             onRequestResult: (info) => {
                 this.handleRequestResult(info, messenger);
@@ -228,6 +229,7 @@ export class SuiteRunHandler implements IMessageHandler {
                 total: Math.max(stats.summary.totalRequests, 1),
                 passed: stats.summary.passed,
                 failed: stats.summary.failed,
+                warned: stats.summary.warned,
                 skipped: stats.summary.skipped,
             });
             messenger.postMessage({
@@ -243,7 +245,7 @@ export class SuiteRunHandler implements IMessageHandler {
             });
 
             container.console.info(
-                `Run complete: ${stats.summary.passed} passed, ${stats.summary.failed} failed, ${stats.summary.skipped} skipped (${stats.summary.passRate}% pass rate)`,
+                `Run complete: ${stats.summary.passed} passed, ${stats.summary.warned} warned, ${stats.summary.failed} failed, ${stats.summary.skipped} skipped (${stats.summary.passRate}% pass rate)`,
                 'Test Suite'
             );
 
@@ -268,6 +270,7 @@ export class SuiteRunHandler implements IMessageHandler {
             result.passed,
             result.response?.statusText === 'Skipped',
             result.error,
+            result.warned === true || (result.assertions ?? []).some(a => a.status === 'warned'),
         );
 
         messenger.postMessage({
@@ -282,6 +285,7 @@ export class SuiteRunHandler implements IMessageHandler {
             total: Math.max(info.totalRequests, info.completedCount),
             passed: stats.summary.passed,
             failed: stats.summary.failed,
+            warned: stats.summary.warned,
             skipped: stats.summary.skipped,
         });
 
@@ -292,7 +296,11 @@ export class SuiteRunHandler implements IMessageHandler {
     }
 
     private logConsoleOutput(output: string[], source: ConsoleOutputSource): void {
-        getServiceContainer().console.logRawLines(output, `${source.requestName} [${source.phase}]`);
+        const consoleService = getServiceContainer().console;
+        consoleService.logRawLines(output, `${source.requestName} [${source.phase}]`);
+        // Reveal the Output channel so script console output is visible without
+        // the user having to open it manually.
+        consoleService.show(true);
     }
 
     private scriptExecutor() {

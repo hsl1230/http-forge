@@ -150,6 +150,7 @@ export const COMMAND_IDS = {
     generateCollectionFromCurl: 'httpForge.generateCollectionFromCurl',
     // API discovery
     discoverApis: 'httpForge.discoverApis',
+    filterDiscoveredApisBySource: 'httpForge.filterDiscoveredApisBySource',
     // AI agent guide
     refreshAgentsMd: 'httpForge.refreshAgentsMd',
     // Discovered APIs actions (discover → generate → keep in sync)

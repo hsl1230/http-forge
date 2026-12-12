@@ -526,7 +526,7 @@ Suites support all auth types used by requests:
 ## Pass/fail logic
 
 ### With assertions
-When assertions exist, pass/fail is determined by assertion results.
+When assertions exist, pass/fail is determined by assertion results. HTTP Forge also supports a fourth assertion outcome, **warned**, via `pm.test.warn(name, fn?)`: warned assertions count as passed, never fail the request or run, and appear as amber `⚠` indicators in the panel, HTML report, and `run-summary.md`. Pass rate is `(passed + warned) / totalRequests`.
 
 ```javascript
 ctx.test('Invalid ID returns 404', () => {
