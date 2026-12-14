@@ -24,6 +24,8 @@ import {
   type IRequestHistoryService,
   type ISecretStore,
   type PlatformAdapters,
+  getProjectStatePath,
+  NodeKeyValueStore,
   registerCoreServices
 } from '@http-forge/core';
 import * as vscode from 'vscode';
@@ -161,6 +163,8 @@ export function bootstrapServices(options: BootstrapOptions): BootstrapResult {
     notificationService: new VscodeNotificationService(),
     workspaceStore: new VscodeKeyValueStore(context.workspaceState),
     globalStore: new VscodeKeyValueStore(context.globalState),
+    // Project-local state shared with the CLI/MCP so environment selection agrees.
+    projectStore: new NodeKeyValueStore(getProjectStatePath(workspaceFolder)),
     secretStore,
     browserService,
     applicationInfo: { name: 'HttpForge', version: ext?.packageJSON?.version || '0.0.0' },
