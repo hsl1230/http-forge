@@ -2,6 +2,25 @@
 
 > **Purpose:** Solution design for borrowing high-value AI features from Postman, Bruno, Insomnia, Thunder Client, and Hoppscotch.
 > **Scope:** No code changes in this document — design and implementation guidance only.
+>
+> **Status (updated 2026-12):** all 12 features below are implemented across `http-forge.core`, `http-forge`, and `http-forge.cli`.
+
+## Implementation Status
+
+| # | Feature | Where it lives |
+|---|---|---|
+| 1 | BYOK for AI in the extension | `http-forge/src/infrastructure/ai-provider-factory.ts` (`createAiProvider` / `resolveAiProvider`), `byok-ai-provider.ts`; every AI flow resolves through the factory (Copilot fallback) |
+| 2 | `--agent` CLI output mode | `http-forge.cli/src/output/format.ts` (`formatAgentOutput`) used by `run request`, `run collection`, `run folder`, and `run suite` |
+| 3 | `init` project scaffolding | `http-forge.cli/src/commands/init.ts` — `--template default\|examples\|openapi` and `--examples` |
+| 4 | Agent skills directory convention | `http-forge.core/src/infrastructure/ai/skills.ts` (`listWorkspaceSkills`, `readWorkspaceSkill`, `workspaceSkillsDir`) + `ai-context.ts` `workspaceKnowledgeSource` appends `.http-forge/skills/**/*.md` (README excluded) |
+| 5 | Inline autocomplete in script editors | Monaco inline providers in Request Tester and Test Suite flow editor; VS Code `script-inline-completion-provider.ts` honors `httpForge.ai.autocomplete.enabled` / `triggerMode`; completion cache in `ai-script-completion.ts` |
+| 6 | AI debugging with specific diagnosis | `http-forge.core/src/infrastructure/analysis/request-diagnostics.ts`; `explain_failure` runs deterministic checks before the LLM diagnosis |
+| 7 | AI test generation from response (inline) | Request Tester assertion-suggestion flow wired to `suggest_assertions` / AI provider |
+| 8 | Agent skills (full) | MCP `list_skills` / `get_skill` (core `mcp-handlers/skills.ts`), CLI `http-forge skills list\|run`, extension `HTTP Forge: Skills (AI Agent)`, skills injected into prompts via the knowledge context |
+| 9 | AI collection enhancement (structural) | `collection-enhancer.ts` `suggestStructuralImprovements` / `applyStructuralSuggestions` (rename, duplicate, merge, move, reorder, remove) and MCP `suggest_structural_improvements` / `apply_structural_improvements` |
+| 10 | Browser testing → API test generation | HAR response samples + `response-assertions.ts`; CLI `capture --generate\|--run\|--name`, `import collection --har --assertions`, `generate-from-har --assertions` |
+| 11 | AI mock server generation | `http-forge.core/src/infrastructure/mock/mock-server.ts`; CLI `http-forge mock [--collection\|--spec\|--intent] [--ai] [--json]`; extension `Start/Stop Mock Server` commands |
+| 12 | AI test coverage reports (visual dashboard) | `http-forge.core/src/infrastructure/analysis/coverage-report.ts` (`computeCoverage`, `buildCoverageTrend`, `renderCoverageReportHtml`); extension coverage panel with trends + Export HTML |
 
 ---
 

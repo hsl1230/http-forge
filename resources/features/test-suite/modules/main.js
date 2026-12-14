@@ -371,6 +371,7 @@ function handleMessage(event) {
         case 'setSuite':
             setSuite(message.suite, message.requests);
             if (message.globalsTypes !== undefined) state.globalsTypes = message.globalsTypes;
+            if (message.aiCompletion !== undefined) state.aiCompletion = message.aiCompletion;
             state.scripts = message.suite?.scripts || {};
             if (message.scripts !== undefined) state.externalScripts = message.scripts;
             if (message.blocks !== undefined) state.externalBlocks = message.blocks;

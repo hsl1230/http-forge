@@ -2,7 +2,7 @@
   "name": "http-forge",
   "displayName": "HTTP Forge - The API Platform Built for AI Agents",
   "description": "Free Postman/Bruno/Thunder Client alternative. Run API tests in VS Code, CI/CD, and let AI agents drive your entire test lifecycle via MCP. 60+ MCP tools, OpenAPI 3.0, headless CLI, TypeScript codegen - all local, no cloud account.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "publisher": "henry-huang",
   "icon": "resources/http-forge-icon.png",
   "license": "MIT",
@@ -103,6 +103,26 @@
           "type": "string",
           "default": "",
           "description": "Custom OpenAI-compatible API base URL (only used when provider is 'custom')"
+        },
+        "httpForge.ai.autocomplete.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable AI ghost-text autocomplete in HTTP Forge script editors (Monaco + VS Code)."
+        },
+        "httpForge.ai.autocomplete.triggerMode": {
+          "type": "string",
+          "default": "debounced",
+          "enum": [
+            "aggressive",
+            "debounced",
+            "manual"
+          ],
+          "enumDescriptions": [
+            "Suggest immediately as you type.",
+            "Wait for a short typing pause (~300 ms) before suggesting.",
+            "Only suggest when you invoke the AI Complete action (Ctrl+Shift+Space)."
+          ],
+          "description": "How AI autocomplete is triggered in script editors."
         }
       }
     },
@@ -585,6 +605,24 @@
         "icon": "$(repo-sync)"
       },
       {
+        "command": "httpForge.skills",
+        "title": "Skills (AI Agent)",
+        "category": "HTTP Forge",
+        "icon": "$(mortar-board)"
+      },
+      {
+        "command": "httpForge.startMockServer",
+        "title": "Start Mock Server",
+        "category": "HTTP Forge",
+        "icon": "$(server)"
+      },
+      {
+        "command": "httpForge.stopMockServer",
+        "title": "Stop Mock Server",
+        "category": "HTTP Forge",
+        "icon": "$(debug-stop)"
+      },
+      {
         "command": "http-forge.importRequest",
         "title": "Import Request",
         "category": "HTTP Forge"
@@ -654,6 +692,15 @@
         },
         {
           "command": "httpForge.generateCollectionFromCurl"
+        },
+        {
+          "command": "httpForge.skills"
+        },
+        {
+          "command": "httpForge.startMockServer"
+        },
+        {
+          "command": "httpForge.stopMockServer"
         }
       ],
       "webview/context": [
@@ -1026,7 +1073,7 @@
     "vitest": "^4.1.9"
   },
   "dependencies": {
-    "@http-forge/core": "^1.2.0",
+    "@http-forge/core": "^1.2.2",
     "cheerio": "^1.1.2",
     "uuid": "^14.0.3",
     "xml2js": "^0.6.2",

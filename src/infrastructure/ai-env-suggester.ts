@@ -8,11 +8,12 @@
 
 import {
     EnvSuggestion,
+    IAiProvider,
     ICollectionService,
     IEnvironmentConfigService,
     scanCollectionForEnvVarsWithAi,
 } from '@http-forge/core';
-import { CopilotAiProvider } from './copilot-ai-provider';
+import { resolveAiProvider } from './ai-provider-factory';
 
 export type { EnvSuggestion };
 
@@ -20,15 +21,16 @@ export type { EnvSuggestion };
 
 export async function scanCollectionForEnvVars(
     collectionId: string,
-    collectionService: ICollectionService
+    collectionService: ICollectionService,
+    provider?: IAiProvider
 ): Promise<{ suggestions: EnvSuggestion[]; collectionName: string }> {
     const collection = collectionService.getCollection(collectionId);
     if (!collection) {
         throw new Error('Collection not found.');
     }
 
-    const provider = new CopilotAiProvider();
-    const suggestions = await scanCollectionForEnvVarsWithAi(collection, provider);
+    const ai = provider ?? await resolveAiProvider();
+    const suggestions = await scanCollectionForEnvVarsWithAi(collection, ai);
     return { suggestions, collectionName: collection.name };
 }
 

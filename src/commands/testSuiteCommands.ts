@@ -293,7 +293,7 @@ export function registerTestSuiteCommands(ctx: CommandContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('httpForge.showCoverageReport', async () => {
       if (!ctx.testSuiteService || !ctx.collectionService) return;
-      CoverageReportPanel.createOrShow(ctx.context.extensionUri, ctx.collectionService, ctx.testSuiteService);
+      CoverageReportPanel.createOrShow(ctx.context.extensionUri, ctx.collectionService, ctx.testSuiteService, ctx.configService);
     })
   );
 }

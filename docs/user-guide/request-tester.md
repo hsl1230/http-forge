@@ -120,6 +120,7 @@ When your query document contains multiple named operations (e.g. `query GetUser
 ## Scripts tab
 - Pre‑request and Post‑response scripts
 - Script templates are available
+- AI completion: press `Ctrl+Shift+Space` for a one-off completion, or enable ghost-text autocomplete with `httpForge.ai.autocomplete.enabled` (trigger via `httpForge.ai.autocomplete.triggerMode`: `aggressive`, `debounced`, or `manual`). Completion uses your configured AI provider (BYOK or Copilot) and caches identical requests.
 
 See: scripts-assertions.md
 

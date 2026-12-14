@@ -14,7 +14,7 @@ import { renderQaReportTable, runQaCheck } from '@http-forge/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { CopilotAiProvider } from '../infrastructure/copilot-ai-provider';
+import { createAiProvider } from '../infrastructure/ai-provider-factory';
 import { COMMAND_IDS } from '../shared/constants';
 import type { CommandContext } from './command-context';
 
@@ -85,6 +85,9 @@ export function registerQaCommands(ctx: CommandContext): void {
       const aiAssertions = aiPick === 'Yes';
 
       try {
+        const aiProvider = aiAssertions
+          ? await createAiProvider(ctx.context.secrets)
+          : undefined;
         const report = await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
@@ -102,7 +105,7 @@ export function registerQaCommands(ctx: CommandContext): void {
                 environment,
                 dryRun,
                 aiAssertions,
-                aiProvider: aiAssertions ? new CopilotAiProvider() : undefined,
+                aiProvider,
               }
             )
         );

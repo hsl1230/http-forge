@@ -123,14 +123,39 @@ http-forge generate-collection --workspace . \
 http-forge generate-collection --workspace . --postman ./MyApi.postman_collection.json --ai
 ```
 
-**Sources (exactly one required):** `--curl <cmd>`, `--postman <file>`, `--openapi <file>`
+**Sources (exactly one required):** `--curl <cmd>`, `--postman <file>`, `--openapi <file>`, `--har <file>`
 
 **Key options:**
 - `--name <name>` — Collection name (default: derived from source)
 - `--env <name>` — `curl`: write detected vars to this env · `openapi`: create env from server URLs
 - `--create-envs` — OpenAPI: create environments from all server URLs
+- `--assertions` — HAR: derive post-response assertions from each observed response
 - `--ai` — Enhance the collection with AI after import
 - `--output json|table`
+
+### Scaffold, capture, mock, and skills
+
+```bash
+# Scaffold a workspace (templates: default | examples | openapi)
+http-forge init --template examples
+http-forge init --template openapi
+
+# Capture browser traffic and turn it into a collection with generated assertions
+http-forge capture --url https://app.example.com --generate --name "Captured API"
+http-forge capture --url https://app.example.com --run   # import + run in one command
+
+# Serve a local mock API from a collection, OpenAPI spec, or a description
+http-forge mock --collection "Payments API" --port 3001
+http-forge mock --collection "Payments API" --ai
+http-forge mock --spec ./openapi.yaml
+http-forge mock --intent "A todo list API with list, create and delete"
+
+# List or print workspace skills (.http-forge/skills/)
+http-forge skills list
+http-forge skills run generate-tests
+```
+
+All run modes (`run request`, `run collection`, `run folder`, `run suite`) accept `--agent` for LLM-friendly JSON output with `summary`, `failedRequests`, and `nextSteps`.
 
 ### Suggest and apply environment variables
 

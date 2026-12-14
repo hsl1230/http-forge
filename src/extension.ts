@@ -144,7 +144,7 @@ export function activate(context: vscode.ExtensionContext): HttpForgeApi {
     })
   );
   // Register inline completion provider for HTTP Forge scripts
-  const scriptCompletionProvider = new ScriptInlineCompletionProvider();
+  const scriptCompletionProvider = new ScriptInlineCompletionProvider(context.secrets);
   context.subscriptions.push(
     vscode.languages.registerInlineCompletionItemProvider(
       { pattern: '**/scripts/*.js' },

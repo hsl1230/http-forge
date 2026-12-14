@@ -594,6 +594,11 @@ class RequestTesterApp {
                 this.editorsManager.setGlobalsTypes(data.globalsTypes);
             }
 
+            // Enable Monaco ghost-text autocomplete when configured.
+            if (data.aiCompletion && this.editorsManager && typeof this.editorsManager.setAiCompletionSettings === 'function') {
+                this.editorsManager.setAiCompletionSettings(data.aiCompletion);
+            }
+
             this.applyLayoutMode(this.state.layoutMode || 'stack', { persist: false });
 
             // For Endpoint Tester mode (allowSave=true, no suiteId), enable save button

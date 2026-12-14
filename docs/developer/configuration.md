@@ -250,4 +250,8 @@ These live in VS Code Settings (JSON), not in `.http-forge/http-forge.config.jso
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `httpForge.mcpServer.autoStart` | `false` | Automatically start the MCP server when the workspace opens |
-| `httpForge.ai.model` | *(empty)* | Preferred GitHub Copilot chat model for AI-powered features (e.g. `gpt-4o`). Leave empty to let the extension pick the best available model. |
+| `httpForge.ai.provider` | `copilot` | AI provider: `copilot`, `openai`, `anthropic`, or `custom` (OpenAI-compatible endpoint). Stored API keys live in VS Code SecretStorage. |
+| `httpForge.ai.model` | *(empty)* | Preferred AI model ID (Copilot model ID, OpenAI model name, or Anthropic model name). Leave empty for auto-select. |
+| `httpForge.ai.customBaseUrl` | *(empty)* | Custom OpenAI-compatible API base URL (used when provider is `custom`) |
+| `httpForge.ai.autocomplete.enabled` | `false` | Enable AI ghost-text autocomplete in script editors (Monaco inline completion in Request Tester / Test Suite flow editor and VS Code `InlineCompletionItemProvider` for `scripts/*.js`) |
+| `httpForge.ai.autocomplete.triggerMode` | `debounced` | How autocomplete triggers: `aggressive` (as you type), `debounced` (~300 ms pause), `manual` (only Ctrl+Shift+Space / AI Complete Script) |

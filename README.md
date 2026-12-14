@@ -52,7 +52,11 @@ The extension, CLI, and MCP server share one workspace: design in the editor, au
 ## ⚡ Quickstart
 
 1. `npm install -g @http-forge/cli && http-forge launch --examples`
-2. Open the HTTP Forge panel, explore the preloaded sample collections, and send a request to try it out
+   - Clones the `http-forge.examples` repo into `~/.http-forge-launcher/http-forge.examples` (reused on later runs) and activates its demo environment.
+   - Serves that examples workspace in the local web workbench and opens it in your browser, so you can explore preloaded collections, environments, and suites and send a request right away.
+   - Add `--vscode` to open the same examples in the HTTP Forge VS Code profile instead.
+2. Prefer your own project? Run `http-forge view --open` to serve your workspace's QA workbench (docs, request runner, suite editor) in the browser — no VS Code required.
+3. Or open the HTTP Forge panel in VS Code and point it at any folder containing a `.http-forge/` workspace.
 
 Full walkthrough (AI tests, collections, suites, CLI): [Getting Started](docs/user-guide/getting-started.md)
 
@@ -156,8 +160,13 @@ Your OpenAPI contract is not just for import or export — it can also be reused
 ✅ Design a full API from a plain-English intent — endpoints, DTOs, auth, tests, flow, and docs in one reviewable package (`HTTP Forge: Design an API from Intent (AI)`)  
 ✅ Workspace business context — drop Confluence exports, Jira summaries, or ADRs into `.http-forge/knowledge/**/*.md` and every AI analysis (assertions, env suggestions, coverage, collection enhancement) is grounded in them  
 ✅ Auto-generate request bodies and test scripts from natural language  
+✅ BYOK or Copilot — configure OpenAI, Anthropic, or a custom OpenAI-compatible endpoint once and every AI feature uses it (architect, QA, env/collection enhancement, MCP, inline completion)  
+✅ Inline AI autocomplete in script editors — optional ghost text in the Request Tester and suite flow editor (`httpForge.ai.autocomplete.enabled`, aggressive/debounced/manual trigger modes) plus Ctrl+Shift+Space manual completion and cached suggestions  
+✅ Mock server from a collection, OpenAPI spec, or natural-language description (`HTTP Forge: Start Mock Server`)  
 ✅ Scan collections for hardcoded values → replace with `{{ENV_VAR}}`  
-✅ Analyse test coverage against OpenAPI specs  
+✅ Analyze test coverage against OpenAPI specs  
+✅ Coverage report dashboard with trends over stored runs and HTML export (`HTTP Forge: Show Test Coverage Report`)  
+✅ Reusable agent skills under `.http-forge/skills/` — list/open/create from **HTTP Forge: Skills (AI Agent)**, load via MCP/CLI, and injected into AI prompts with workspace knowledge  
 ✅ Heal broken assertions after API changes  
 ✅ Open GitHub Copilot Chat with suite failure context to analyse failed requests faster  
 ✅ Generate negative/edge-case test scenarios  

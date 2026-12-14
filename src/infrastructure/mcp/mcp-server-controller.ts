@@ -13,7 +13,7 @@ import type {
   TestSuiteService,
 } from '@http-forge/core';
 import * as vscode from 'vscode';
-import { CopilotAiProvider } from '../copilot-ai-provider';
+import { createAiProvider } from '../ai-provider-factory';
 import { COMMAND_IDS } from '../../shared/constants';
 import { McpExecutor } from './mcp-executor';
 import { McpServerService } from './mcp-server';
@@ -63,7 +63,7 @@ export class McpServerController {
     };
 
     const startMcpServer = async (): Promise<void> => {
-      const server = this.getOrCreateServer();
+      const server = await this.getOrCreateServer();
       await server.start();
       updateMcpStatus();
       vscode.window.showInformationMessage(`HTTP Forge MCP Server started on port ${server.getPort()}`);
@@ -126,21 +126,22 @@ export class McpServerController {
   /**
    * Build the server lazily on first start so all services are fully initialised.
    */
-  private getOrCreateServer(): McpServerService {
+  private async getOrCreateServer(): Promise<McpServerService> {
     if (!this.server) {
-      const { workspaceFolder, collectionService, envConfigService, configService, testSuiteService } = this.deps;
+      const { context, workspaceFolder, collectionService, envConfigService, configService, testSuiteService } = this.deps;
 
       // Port comes from http-forge.config.json mcp.port, defaulting to 3100
       const mcpPort: number = configService.getConfig()?.mcp?.port ?? 3100;
 
       const registry = new McpToolRegistry(collectionService, testSuiteService, configService);
+      const aiProvider = await createAiProvider(context.secrets);
       const executor = new McpExecutor(
         collectionService,
         envConfigService,
         testSuiteService,
         configService,
         registry,
-        new CopilotAiProvider(),
+        aiProvider,
         this.deps.context.extensionUri
       );
       this.server = new McpServerService(registry, executor, mcpPort, configService, workspaceFolder);

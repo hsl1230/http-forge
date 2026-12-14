@@ -22,7 +22,8 @@ export class ReadyHandler implements IMessageHandler {
         private readonly suiteStore: ITestSuiteStore,
         private readonly testSuiteService: TestSuiteService,
         private readonly getGlobalsTypes?: () => string,
-        private readonly getExternalRefs?: (suite: TestSuite) => ExternalRefs
+        private readonly getExternalRefs?: (suite: TestSuite) => ExternalRefs,
+        private readonly getAiCompletionSettings?: () => { enabled: boolean; triggerMode: string }
     ) {}
 
     getSupportedCommands(): string[] {
@@ -71,6 +72,7 @@ export class ReadyHandler implements IMessageHandler {
                 suite,
                 requests,
                 globalsTypes: this.getGlobalsTypes?.() ?? '',
+                aiCompletion: this.getAiCompletionSettings?.(),
                 scripts: externalRefs?.scripts ?? [],
                 blocks: externalRefs?.blocks ?? []
             });

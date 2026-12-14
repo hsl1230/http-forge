@@ -261,7 +261,8 @@ export class TestSuitePanel {
             this._suiteStore,
             testSuiteService,
             () => this.loadGlobalsTypes(),
-            (suite) => listExternalRefs(getSuiteDir(configService.getSuitesPath(), suite))
+            (suite) => listExternalRefs(getSuiteDir(configService.getSuitesPath(), suite)),
+            () => this.getAiCompletionSettings()
         );
         
         if (pendingSuite) {
@@ -635,31 +636,29 @@ export class TestSuitePanel {
 
                 // AI inline completion for script editors
                 if (message.command === 'aiCompleteScript') {
+                    const isAuto = message.auto === true;
+                    const requestId = typeof message.requestId === 'string' ? message.requestId : undefined;
                     try {
-                        const { CopilotAiProvider } = await import('../../../../infrastructure/copilot-ai-provider');
-                        const provider = new CopilotAiProvider();
-                        const prompt = `You are an HTTP Forge script assistant. Complete the following JavaScript code for a ${message.scriptType === 'preRequest' ? 'pre-request' : 'post-response'} script. The code uses the pm/ctx/hf API (Postman-compatible). Available globals: pm, ctx, hf, request, response, responseBody, tests, postman, CryptoJS, moment, _, querystring, require, console, Buffer, URL, atob/btoa.
-
-Return ONLY the completion text (no markdown, no explanation). Complete from the cursor position.
-
-Current script:
-${message.content}
-
-Cursor is at line ${message.cursorLine}. Complete the next part:`;
-                        const completion = await provider.complete(prompt);
-                        const trimmed = completion.trim().replace(/^```[\w]*\n?/, '').replace(/\n?```$/, '');
-                        this._messenger.postMessage({
-                            command: 'aiScriptCompletion',
-                            scriptType: message.scriptType,
-                            completion: trimmed,
-                        });
+                        const [{ resolveAiProvider }, { completeScriptWithAi }] = await Promise.all([
+                            import('../../../../infrastructure/ai-provider-factory'),
+                            import('../../../../infrastructure/ai-script-completion'),
+                        ]);
+                        const provider = await resolveAiProvider();
+                        const completion = await completeScriptWithAi(
+                            {
+                                scriptType: message.scriptType,
+                                content: message.content,
+                                cursorLine: message.cursorLine,
+                            },
+                            provider,
+                        );
+                        this._messenger.postMessage(isAuto
+                            ? { type: 'aiInlineCompletion', requestId, scriptType: message.scriptType, completion }
+                            : { command: 'aiScriptCompletion', scriptType: message.scriptType, completion });
                     } catch (err: any) {
-                        this._messenger.postMessage({
-                            command: 'aiScriptCompletion',
-                            scriptType: message.scriptType,
-                            completion: '',
-                            error: err?.message ?? 'AI completion failed.',
-                        });
+                        this._messenger.postMessage(isAuto
+                            ? { type: 'aiInlineCompletion', requestId, scriptType: message.scriptType, completion: '', error: err?.message ?? 'AI completion failed.' }
+                            : { command: 'aiScriptCompletion', scriptType: message.scriptType, completion: '', error: err?.message ?? 'AI completion failed.' });
                     }
                     return;
                 }
@@ -697,6 +696,17 @@ Cursor is at line ${message.cursorLine}. Complete the next part:`;
             scripts: externalRefs.scripts,
             blocks: externalRefs.blocks
         });
+    }
+
+    /**
+     * Inline autocomplete settings passed to the flow editor's Monaco provider.
+     */
+    private getAiCompletionSettings(): { enabled: boolean; triggerMode: string } {
+        const cfg = vscode.workspace.getConfiguration('httpForge');
+        return {
+            enabled: cfg.get<boolean>('ai.autocomplete.enabled', false),
+            triggerMode: cfg.get<string>('ai.autocomplete.triggerMode', 'debounced'),
+        };
     }
 
     /**

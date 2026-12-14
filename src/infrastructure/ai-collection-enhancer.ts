@@ -6,17 +6,18 @@
  * This file only bridges the VS Code progress API.
  */
 
-import { Collection, enhanceCollection, ICollectionService } from '@http-forge/core';
+import { Collection, enhanceCollection, IAiProvider, ICollectionService } from '@http-forge/core';
 import * as vscode from 'vscode';
-import { CopilotAiProvider } from './copilot-ai-provider';
+import { resolveAiProvider } from './ai-provider-factory';
 
 export async function enhanceCollectionWithAi(
     collection: Collection,
     collectionService: ICollectionService,
-    progress?: vscode.Progress<{ message?: string; increment?: number }>
+    progress?: vscode.Progress<{ message?: string; increment?: number }>,
+    provider?: IAiProvider
 ): Promise<void> {
-    const provider = new CopilotAiProvider();
-    await enhanceCollection(collection, collectionService, provider, (message, increment) => {
+    const ai = provider ?? await resolveAiProvider();
+    await enhanceCollection(collection, collectionService, ai, (message, increment) => {
         progress?.report({ message, increment });
     });
 }

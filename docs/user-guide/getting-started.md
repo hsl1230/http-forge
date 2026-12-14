@@ -32,6 +32,14 @@ http-forge launch --examples     # clone and open the sample workspace
 
 > Already have VS Code installed? You can also install HTTP Forge from the VS Code Marketplace: search **HTTP Forge** in the Extensions panel.
 
+Create an empty HTTP Forge workspace without VS Code or the launcher:
+
+```bash
+http-forge init                          # default workspace (AGENTS.md, dev environment, folders)
+http-forge init --template examples      # also seeds an "Example API" collection and "Example Suite"
+http-forge init --template openapi       # also writes .http-forge/openapi/starter.json
+```
+
 ## 2. Create a request
 
 1. Open the HTTP Forge panel in the sidebar.
