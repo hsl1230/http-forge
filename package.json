@@ -2,7 +2,7 @@
   "name": "http-forge",
   "displayName": "HTTP Forge - The API Platform Built for AI Agents",
   "description": "Free Postman/Bruno/Thunder Client alternative. Run API tests in VS Code, CI/CD, and let AI agents drive your entire test lifecycle via MCP. 60+ MCP tools, OpenAPI 3.0, headless CLI, TypeScript codegen - all local, no cloud account.",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "publisher": "henry-huang",
   "icon": "resources/http-forge-icon.png",
   "license": "MIT",
@@ -379,6 +379,7 @@
       },
       {
         "command": "httpForge.closeAllRequestPanels",
+        "icon": "$(close-all)",
         "title": "Close All Request Panels",
         "category": "HTTP Forge"
       },
@@ -423,41 +424,49 @@
       },
       {
         "command": "httpForge.showCoverageReport",
+        "icon": "$(graph)",
         "title": "Show Test Coverage Report",
         "category": "HTTP Forge"
       },
       {
         "command": "httpForge.newTestSuiteFolder",
+        "icon": "$(new-folder)",
         "title": "New Folder",
         "category": "HTTP Forge"
       },
       {
         "command": "httpForge.renameTestSuiteFolder",
+        "icon": "$(edit)",
         "title": "Rename Folder",
         "category": "HTTP Forge"
       },
       {
         "command": "httpForge.deleteTestSuiteFolder",
+        "icon": "$(trash)",
         "title": "Delete Folder",
         "category": "HTTP Forge"
       },
       {
         "command": "httpForge.showConsole",
+        "icon": "$(output)",
         "category": "HTTP Forge",
         "title": "Show Console"
       },
       {
         "command": "httpForge.configureAiProvider",
+        "icon": "$(gear)",
         "category": "HTTP Forge",
         "title": "Configure AI Provider (BYOK)"
       },
       {
         "command": "httpForge.testAiProvider",
+        "icon": "$(plug)",
         "category": "HTTP Forge",
         "title": "Test AI Provider"
       },
       {
         "command": "httpForge.clearConsole",
+        "icon": "$(clear-all)",
         "category": "HTTP Forge",
         "title": "Clear Console"
       },
@@ -624,31 +633,38 @@
       },
       {
         "command": "http-forge.importRequest",
+        "icon": "$(cloud-download)",
         "title": "Import Request",
         "category": "HTTP Forge"
       },
       {
         "command": "httpForge.runTestSuitesInFolder",
+        "icon": "$(run-all)",
         "title": "Run All Suites in Folder"
       },
       {
         "command": "httpForge.runSelectedTestSuites",
+        "icon": "$(run-all)",
         "title": "Run Selected Suites"
       },
       {
         "command": "httpForge.runAllTestSuites",
+        "icon": "$(run-all)",
         "title": "Run All Test Suites"
       },
       {
         "command": "httpForge.checkSuiteDrift",
+        "icon": "$(diff)",
         "title": "HTTP Forge: Check Suite Drift"
       },
       {
         "command": "httpForge.proposeSuiteUpdates",
+        "icon": "$(lightbulb)",
         "title": "HTTP Forge: Propose Suite Updates"
       },
       {
         "command": "httpForge.healSuiteAssertions",
+        "icon": "$(sparkle)",
         "title": "HTTP Forge: Heal Suite Assertions"
       }
     ],
@@ -1073,7 +1089,7 @@
     "vitest": "^4.1.9"
   },
   "dependencies": {
-    "@http-forge/core": "^1.2.2",
+    "@http-forge/core": "^1.2.3",
     "cheerio": "^1.1.2",
     "uuid": "^14.0.3",
     "xml2js": "^0.6.2",

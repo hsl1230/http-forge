@@ -29,7 +29,7 @@ Coming from Postman, Bruno, or Thunder Client? Import and run in under a minute.
 | **Design** (manual or from intent) | Create an API by hand (import OpenAPI, build requests) or let AI design one from a plain-English intent | 
 | **Discover** (from source code) | Scan a backend project for endpoints with provenance and confidence |
 | **Generate** | Turn endpoints into requests, suites, flows, and workflow chains |
-| **Edit** (CRUD · Import · Refine) | Create, read, update, delete requests; import Postman/OpenAPI; refine bodies, assertions, environments |
+| **Edit** (CRUD · Import · Refine) | Create, read, update, delete requests; import Postman/OpenAPI/HAR; refine bodies, assertions, environments |
 | **Run** | Execute requests, collections, folders, or suites (HTTP + WebSocket + Socket.IO) |
 | **Report** | Inspect results, diagnose failures, generate HTML/JUnit/Markdown reports |
 | **Fix ↺** | Heal assertions, regenerate stale suites, re-run until green |
@@ -197,7 +197,7 @@ Your OpenAPI contract is not just for import or export — it can also be reused
 ### 📁 Collections
 ✅ Git-friendly folder structure — one file per request  
 ✅ Discovered APIs tree view — endpoints from the workspace's backend (Express/Nest/Fastify/Lambda/Spring/FastAPI) grouped by framework, with confidence + source tooltips  
-✅ Import Postman v2.1, export OpenAPI 3.0  
+✅ Import Postman v2.1 and HAR captures, export OpenAPI 3.0  
 ✅ Drag & drop, duplicate, file-watching auto-reload  
 ✅ Run collections or folders directly from the tree, including folders whose names contain `/`  
 ✅ Cross-collection test suites with iterations  

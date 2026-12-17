@@ -5,6 +5,12 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.2.3 - 2026-12-16
+
+### Added
+
+- **HAR archive import matching** — `HTTP Forge: Import HAR Archive` now matches captured requests against existing defined requests by method and URL path template (including `:param` / `{{var}}` segments and parameter enum/pattern constraints). Matched captures are recorded as request history under the environment whose configured host matches the captured host; if no environment matches, a new environment named after the host is created with `baseUrl` set to the captured origin. Only unmatched captures are created in a new collection (grouped by hostname); if every capture matched, no new collection is created. The Collections and Environments trees refresh after import.
+
 ## 1.2.2 - 2026-12-14
 
 ### Added

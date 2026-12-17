@@ -49,6 +49,23 @@ The importer extracts all OpenAPI 3.0 parameter schema constraints and stores th
 
 These fields are preserved when saving and re-exported to OpenAPI without data loss.
 
+### Import HAR Archive
+Import browser/network captures (`.har` / `.json`) with the `HTTP Forge: Import HAR Archive` command.
+
+Each captured request is matched against requests already defined in the workspace by
+method and URL path template (supporting `:param` / `{{var}}` segments and path
+parameter constraints):
+
+- **Matched captures** are recorded as request history on the existing request under the
+  environment whose configured URL-valued variable (for example `baseUrl`) matches the
+  captured host. If no environment matches the host, a new environment named after the
+  host is created with `baseUrl` set to the captured origin.
+- **Unmatched captures** are created in a new collection, grouped into hostname folders.
+  If every captured request matched an existing request, no new collection is created.
+
+The Collections and Environments trees refresh after import so matched history and any
+newly created environment are immediately visible.
+
 ## Export
 
 ### Export to Postman

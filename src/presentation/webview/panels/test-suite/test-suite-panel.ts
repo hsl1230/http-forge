@@ -201,6 +201,7 @@ export class TestSuitePanel {
                 ]
             }
         );
+        panel.iconPath = vscode.Uri.joinPath(extensionUri, 'resources', 'icons', 'suite.svg');
 
         TestSuitePanel.currentPanel = new TestSuitePanel(
             panel, 

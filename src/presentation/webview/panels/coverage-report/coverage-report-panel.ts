@@ -21,7 +21,7 @@ export class CoverageReportPanel {
     private lastHtmlExport = '';
 
     private constructor(
-        extensionUri: vscode.Uri,
+        private readonly extensionUri: vscode.Uri,
         private collectionService: CollectionService,
         private testSuiteService: TestSuiteService,
         private configService?: ConfigService,
@@ -32,6 +32,7 @@ export class CoverageReportPanel {
             vscode.ViewColumn.One,
             { enableScripts: true, retainContextWhenHidden: true },
         );
+        this.panel.iconPath = vscode.Uri.joinPath(this.extensionUri, 'resources', 'icons', 'coverage.svg');
         this.panel.onDidDispose(() => { CoverageReportPanel.instance = undefined; });
         this.panel.webview.onDidReceiveMessage((message) => {
             if (message?.command === 'exportCoverage') {
