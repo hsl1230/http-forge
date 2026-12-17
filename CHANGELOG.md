@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **HAR archive import matching** — `HTTP Forge: Import HAR Archive` now matches captured requests against existing defined requests by method and URL path template (including `:param` / `{{var}}` segments and parameter enum/pattern constraints). Matched captures are recorded as request history under the environment whose configured host matches the captured host; if no environment matches, a new environment named after the host is created with `baseUrl` set to the captured origin. Only unmatched captures are created in a new collection (grouped by hostname); if every capture matched, no new collection is created. The Collections and Environments trees refresh after import.
+- **Panel and command icons, Suite node card** — the coverage report, environment editor, and test suite panels now use SVG tab icons from `resources/icons/`, Command Palette commands contribute Codicons, and the suite flow editor's node-type picker includes the external **Suite** node.
 
 ## 1.2.2 - 2026-12-14
 
