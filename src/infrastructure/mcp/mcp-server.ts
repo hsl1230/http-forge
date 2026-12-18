@@ -21,6 +21,8 @@ import {
     hasStructuredMcpOutputSchema,
     negotiateMcpProtocolVersion,
     supportsStructuredMcpOutput,
+    getMcpErrorCode,
+    GENERIC_TOOL_NAMES,
 } from '@http-forge/core';
 import * as fs from 'fs';
 import * as http from 'http';
@@ -39,7 +41,7 @@ interface JsonRpcResponse {
     jsonrpc: '2.0';
     id: string | number | null;
     result?: any;
-    error?: { code: number; message: string };
+    error?: { code: number; message: string; data?: { code: string } };
 }
 
 export class McpServerService {
@@ -195,7 +197,7 @@ export class McpServerService {
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify(response));
             } catch (err: any) {
-                this.sendError(res, rpc.id ?? null, -32603, err?.message ?? 'Internal error');
+                this.sendError(res, rpc.id ?? null, -32603, err?.message ?? 'Internal error', { code: getMcpErrorCode(err) });
             }
         });
     }
@@ -211,15 +213,9 @@ export class McpServerService {
                     serverInfo: { name: 'http-forge', version: '1.0.0' },
                     instructions:
                         'You are assisting with HTTP API testing via HTTP Forge. ' +
-                        'When a run_suite, run_collection, or run_folder call completes with failures ' +
-                        '(summary.failed > 0 or allPassed === false), automatically analyze the ' +
-                        '\'failedRequests\' in the response and provide: (1) root cause for each failure, ' +
-                        '(2) specific fix recommendations, (3) updated pm.test() assertion scripts where ' +
-                        'relevant. Do not wait for the user to ask — proactively diagnose and suggest fixes. ' +
-                        'For async runs (status: \'running\'), poll with get_run_status until complete, then ' +
-                        'call get_run_summary. When get_run_summary returns a _nextStep field you MUST execute ' +
-                        'it immediately — the failedRequests array is already included inline so no extra tool ' +
-                        'call is needed. Analyze the failures and provide diagnosis without waiting for the user.'
+                        'When a run completes with failures, use its structured nextActions when present; ' +
+                        'diagnose_run returns deterministic classifications and bounded evidence. For async runs, ' +
+                        'poll with get_run_status and retrieve get_run_summary when complete.'
                 };
             }
 
@@ -244,19 +240,25 @@ export class McpServerService {
                 if (!name) throw new Error('Missing tool name');
                 let text = await this.executor.call(name, toolArgs ?? {});
 
-                // Inject _nextStep for sync run failures so AI diagnoses immediately
+                // Keep a structured follow-up action, plus the legacy hint for older clients.
                 try {
                     const parsed = JSON.parse(text) as Record<string, unknown>;
                     const summary = parsed?.summary as Record<string, unknown> | undefined;
                     const hasFailed = (summary?.failed as number ?? 0) > 0 || summary?.allPassed === false;
-                    if (hasFailed && !parsed._nextStep) {
-                        parsed._nextStep =
-                            `REQUIRED ACTION: ${summary?.failed} request(s) failed. ` +
-                            `The failedRequests array contains the full details (method, url, requestBody, ` +
-                            `requestHeaders, status, responseBody, failedTests). ` +
-                            `Immediately analyze each failed request and provide: ` +
-                            `(1) root cause, (2) specific fix, (3) corrected pm.test() assertions if relevant. ` +
-                            `Do NOT wait for the user to ask — diagnose now.`;
+                    if (hasFailed) {
+                        if (typeof parsed.runId === 'string') {
+                            if (!Array.isArray(parsed.nextActions)) {
+                                parsed.nextActions = [{
+                                    tool: GENERIC_TOOL_NAMES.diagnoseRun,
+                                    args: { runId: parsed.runId, offset: 0, limit: 50 },
+                                    why: 'Get deterministic failure classifications and bounded evidence.',
+                                }];
+                            }
+                        }
+                        if (!parsed._nextStep) {
+                            parsed._nextStep =
+                                `${summary?.failed ?? 'Some'} request(s) failed. Use diagnose_run for bounded classifications and evidence, then suggest relevant fixes.`;
+                        }
                         text = JSON.stringify(parsed, null, 2);
                     }
                 } catch { /* non-JSON result — skip injection */ }
@@ -307,12 +309,13 @@ export class McpServerService {
         res: http.ServerResponse,
         id: string | number | null,
         code: number,
-        message: string
+        message: string,
+        data?: { code: string }
     ): void {
         const response: JsonRpcResponse = {
             jsonrpc: '2.0',
             id,
-            error: { code, message }
+            error: { code, message, ...(data ? { data } : {}) }
         };
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(response));

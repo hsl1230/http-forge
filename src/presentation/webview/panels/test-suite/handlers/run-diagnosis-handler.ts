@@ -48,6 +48,7 @@ function toDiagnosticInput(details: FullResultDetails): RunDiagnosticResult {
 }
 
 function toEvidenceInput(details: FullResultDetails): RunFailureEvidenceInput {
+  const requestBody = details.request?.body;
   return {
     requestId: details.requestId,
     name: details.name,
@@ -55,7 +56,11 @@ function toEvidenceInput(details: FullResultDetails): RunFailureEvidenceInput {
     method: details.method,
     url: details.url,
     requestHeaders: details.request?.headers,
-    requestBody: details.request?.body,
+    // Persisted request bodies use the `{ type, content }` wrapper; the shared
+    // evidence builder expects the body value itself (matching the core run store).
+    requestBody: requestBody && typeof requestBody === 'object' && 'content' in requestBody
+      ? requestBody.content
+      : requestBody,
     status: details.status,
     duration: details.duration,
     headers: details.response?.headers,

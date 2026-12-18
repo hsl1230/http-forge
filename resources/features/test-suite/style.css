@@ -2481,6 +2481,20 @@ body {
     margin: 6px 0;
 }
 
+.diagnosis-request-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--vscode-textLink-foreground);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.diagnosis-request-link:hover {
+    text-decoration: underline;
+}
+
 .diagnosis-evidence {
     margin: 4px 0 4px 12px;
     color: var(--vscode-descriptionForeground);

@@ -23,6 +23,12 @@ schema and continue to receive the same JSON result in the text content block.
 The structured-output schema coverage is currently limited to diagnosis and run
 tools.
 
+Run tools that fail validation or cannot find a requested artifact return the
+usual JSON-RPC error message plus a stable `error.data.code` such as
+`VALIDATION`, `NOT_FOUND`, or `PROVIDER_UNAVAILABLE`. Run status and summary
+results include `nextActions` objects with the next tool name, arguments, and
+reason; the legacy `_nextStep` hint remains for older clients.
+
 Run tools (`run_request`, `run_folder`, `run_collection`, and `run_suite`) accept
 optional `waitMs` from 0 to 10,000. The server caps larger values at 10,000 ms.
 If the run finishes within that window, the response includes its summary; if it
@@ -118,6 +124,13 @@ For failed suite runs, the Test Suite results panel also provides **Diagnose
 run** for the current run and saved history. It shows deterministic failure
 clusters and bounded, value-safe evidence; the diagnosis does not require an AI
 provider.
+
+The generic `compare_runs` tool compares two completed persisted runs for one
+suite. Pass `suite`, `baselineRunId`, and `currentRunId`; use `offset`/`limit`
+(maximum 50) for large difference sets. It reports changed outcomes, HTTP
+status, assertion names/counts, response shapes, and material latency changes
+with value-safe evidence. A difference between two runs is not enough to label
+a request flaky.
 
 > For very large workspaces you can switch to **drill-down** mode, which exposes a small fixed set of generic tools instead. See [Tool modes — flat vs drill-down](#tool-modes--flat-vs-drill-down).
 

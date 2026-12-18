@@ -416,6 +416,13 @@ export function handleRunDiagnosisResult(message) {
     const diagnosis = message.diagnosis;
     const evidenceById = new Map((diagnosis?.evidence || []).map(item => [item.evidenceId, item]));
     const clusters = diagnosis?.clusters || [];
+    const results = (state.results || []).map(expandSummary);
+    const findResultIndex = (request) => results.findIndex(result =>
+        result.iteration === request.iteration &&
+        (request.requestId
+            ? result.requestId === request.requestId
+            : result.name === request.requestName)
+    );
     const header = `<div class="diagnosis-heading"><strong>Run diagnosis</strong><span>${diagnosis?.diagnosed ?? 0} failure(s) analyzed</span><button type="button" class="btn-link" data-close-diagnosis>Close</button></div>`;
     const truncated = diagnosis?.truncated
         ? `<p class="diagnosis-note">Showing ${diagnosis.diagnosed} of ${diagnosis.totalFailures} failures. Use the result list to inspect the remaining requests.</p>`
@@ -433,12 +440,23 @@ export function handleRunDiagnosisResult(message) {
                     ].slice(0, 8);
                     return `<div class="diagnosis-evidence"><span>${escapeHtml(id)}</span>${shapes.length ? `<small>${shapes.map(escapeHtml).join('<br>')}</small>` : ''}</div>`;
                 }).join('');
-                return `<li><span>${escapeHtml(request.requestName)} · iteration ${request.iteration}</span>${linkedEvidence}</li>`;
+                const resultIndex = findResultIndex(request);
+                const requestLabel = `${escapeHtml(request.requestName)} · iteration ${request.iteration}`;
+                const requestEntry = resultIndex >= 0
+                    ? `<button type="button" class="diagnosis-request-link" data-result-index="${resultIndex}" title="Open request result">${requestLabel}</button>`
+                    : `<span>${requestLabel}</span>`;
+                return `<li>${requestEntry}${linkedEvidence}</li>`;
             }).join('');
             return `<article class="diagnosis-cluster"><div class="diagnosis-cluster-title"><strong>${escapeHtml(cluster.category)}</strong><span>${cluster.failureCount} failure(s) · ${escapeHtml(cluster.confidence)} confidence</span></div><code>${escapeHtml(cluster.reasonCode)}</code><p>${escapeHtml(cluster.nextAction)}</p><ul>${requests}</ul></article>`;
         }).join('');
     panel.innerHTML = `${header}${truncated}${content}`;
     panel.querySelector('[data-close-diagnosis]')?.addEventListener('click', () => panel.classList.add('hidden'));
+    panel.querySelectorAll('[data-result-index]').forEach(button => {
+        button.addEventListener('click', () => {
+            const index = Number(button.dataset.resultIndex);
+            if (Number.isInteger(index) && index >= 0) showResultDetail(index);
+        });
+    });
 }
 
 /**
