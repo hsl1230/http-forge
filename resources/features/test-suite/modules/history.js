@@ -41,6 +41,8 @@ export function handleHistoryRunLoaded(manifest, summaries) {
     state.currentRunId = manifest.runId;
     state.passed = manifest.stats.passed;
     state.failed = manifest.stats.failed;
+    if (elements.diagnoseRunBtn) elements.diagnoseRunBtn.hidden = state.failed === 0;
+    elements.runDiagnosisPanel?.classList.add('hidden');
     state.warned = manifest.stats.warned || 0;
     state.skipped = manifest.stats.skipped || 0;
     state.totalRequests = manifest.stats.totalRequests || 0;

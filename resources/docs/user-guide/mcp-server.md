@@ -16,6 +16,13 @@ AI Agent
 > Both `POST /` and `POST /mcp` accept the same JSON-RPC 2.0 payload.
 > Use whichever path your MCP client requires.
 
+The server negotiates the MCP protocol revision during `initialize`. On revisions
+that support structured tool output, selected diagnosis and run tools return
+`structuredContent` and advertise an `outputSchema`. Older revisions omit the
+schema and continue to receive the same JSON result in the text content block.
+The structured-output schema coverage is currently limited to diagnosis and run
+tools.
+
 ---
 
 ## Starting the server
@@ -99,6 +106,11 @@ Once connected, the AI automatically discovers all tools. In the default **flat*
 | `collection__<colId>` | Run all requests in a collection sequentially |
 | `suite__<suiteId>` | Run a test suite (with full script and assertion support) |
 
+For failed suite runs, the Test Suite results panel also provides **Diagnose
+run** for the current run and saved history. It shows deterministic failure
+clusters and bounded, value-safe evidence; the diagnosis does not require an AI
+provider.
+
 > For very large workspaces you can switch to **drill-down** mode, which exposes a small fixed set of generic tools instead. See [Tool modes — flat vs drill-down](#tool-modes--flat-vs-drill-down).
 
 ---
@@ -126,7 +138,7 @@ In drilldown or flat mode, the `tools/list` response includes schemas for discov
 
 `execution-only` keeps only the tools that genuinely require the HTTP Forge runtime:
 - `run_request`, `run_collection`, `run_folder`, `run_suite`
-- `get_run_status`, `get_run_summary`, `get_failed_requests`, `get_request_result`, `cancel_run`
+- `get_run_status`, `get_run_summary`, `get_failed_requests`, `get_request_result`, `diagnose_run`, `cancel_run`
 - `set_variable`, `set_environment_variable`, and related variable tools
 - AI analysis tools: `explain_failure`, `suggest_assertions`, `ai_enhance_collection`, etc.
 
@@ -174,6 +186,7 @@ In `flat` mode every request becomes its own tool. With thousands of requests ac
 | `get_run_status` | `runId` | Poll a background run's live status and progress |
 | `get_run_summary` | `runId` | Fetch the final summary once a run completes |
 | `get_failed_requests` | `runId`, `offset`, `limit` | Page through failed requests from a completed run |
+| `diagnose_run` | `runId`, optional `includeNarrative` | Return bounded deterministic failure clusters, per-request classifications, linked evidence IDs, and next actions; opt in to an additive AI summary |
 | `get_request_result` | `runId`, `request`, `iteration` | Get one request's full result from a completed run |
 | `cancel_run` | `runId` | Best-effort cancellation — skips remaining requests; in-flight request still completes |
 
@@ -225,7 +238,8 @@ In `flat` mode every request becomes its own tool. With thousands of requests ac
 | `generate_request_from_intent` | `collection`, `intent`, optional `folder` | **Agentic** — plain-English intent → AI calls `create_request` + `set_request_script` in one shot |
 | `validate_against_spec` | `collection`, `specPath` | Deterministic spec drift: untested operations, matched-but-unasserted requests, requests not in spec |
 | `generate_scenarios` | `collection`, optional `request`, `folder`, `offset` | **Agentic** — AI generates negative/edge-case variants (400/401/403/404/boundary) and calls `create_request` + `set_request_script` |
-| `heal_assertions` | `collection`, `request`, optional `runId` | **Agentic** — AI rewrites stale test script to match observed response; calls `set_request_script` |
+| `heal_assertions` | `collection`, `request`, optional `runId`, `draft` | Read-only; may return a validated, hash-bound assertion-repair proposal |
+| `apply_assertion_repair` | `collection`, `request`, `proposalId`, `proposalHash`, `approved`, optional `environment` | Applies the exact proposal after a VS Code approval modal; verifies only safe methods in an explicit environment |
 | `generate_iteration_data` | `collection`, `request`, optional `iterations` | **Agentic** — AI produces N varied test data rows (happy-path/boundary/invalid/edge) as a JSON array |
 
 #### Suite management
@@ -990,9 +1004,9 @@ Agent calls: generate_scenarios({ "collection": "user-service" })
 
 ---
 
-#### `heal_assertions`
+#### `heal_assertions` and `apply_assertion_repair`
 
-Agentic self-healing — rewrites a stale test script to match the actual observed response.
+`heal_assertions` is read-only. With `draft:true` and an AI provider, it returns a validated script proposal, its target, evidence, and one-hour `proposalId` / `proposalHash` values. It does not update the collection.
 
 **Use case:** an API changed, tests are failing. Run the request, then call `heal_assertions`.
 
@@ -1004,13 +1018,16 @@ Agentic self-healing — rewrites a stale test script to match the actual observ
 → task: {
     currentScript: "pm.test('Status 201', ...)",   ← stale: was 201, now 200
     lastResponse: { status: 200, body: { id: "u1" } },
-    instructions: [ "Rewrite script to match observed response", "Call set_request_script" ]
+    repairDraft: { script: "...", proposalId: "...", proposalHash: "...", approvalRequired: true }
   }
 
-3. Agent calls: set_request_script({ phase: "post-response", script: "pm.test('Status 200', ...)" })
+3. Show the proposed diff and evidence, then call `apply_assertion_repair` only after user approval.
+4. VS Code opens a modal showing the exact target, proposal hash, current script, and proposed script. The repair is written only if the user accepts.
 ```
 
-**Inputs:** `collection` (required), `request` (required), optional `runId`
+`apply_assertion_repair` rejects changed or reused proposals. It verifies only `GET`, `HEAD`, or `OPTIONS`, and only when an explicit environment is supplied. Unsafe methods or missing environments are applied only after approval and reported as inconclusive without sending a verification request. Hosts without a trusted approval UI reject the apply.
+
+**Inputs:** `collection` and `request` are required; `runId` / `draft` are optional for `heal_assertions`. Applying requires the exact `proposalId`, `proposalHash`, and `approved:true` from the preview.
 
 ---
 
@@ -1114,6 +1131,12 @@ Given a run id and request name, return the full request context (URL, method, h
 ---
 
 For full input/output schemas, return shapes, and implementation notes, see [`MCP_MANAGEMENT_TOOLS.md`](../../../http-forge.core/docs/developer/MCP_MANAGEMENT_TOOLS.md).
+
+`diagnose_run` is deterministic by default. Set `includeNarrative: true` to ask
+the configured AI provider for a short summary of failure categories and counts.
+Only those bounded cluster summaries are sent; request/response values are not
+included. The narrative is advisory and does not replace or change deterministic
+classifications.
 
 ---
 
@@ -1240,6 +1263,7 @@ Add an `mcp` section to control what gets exposed and how:
 - `get_run_summary`
 - `get_failed_requests`
 - `get_request_result`
+- `diagnose_run`
 - `cancel_run`
 - `set_variable`
 
@@ -1348,4 +1372,5 @@ Add an `mcp` section to control what gets exposed and how:
 - `validate_against_spec`
 - `generate_scenarios`
 - `heal_assertions`
+- `apply_assertion_repair`
 - `generate_iteration_data`

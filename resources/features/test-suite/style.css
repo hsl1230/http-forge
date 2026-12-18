@@ -2440,3 +2440,53 @@ body {
 .history-entry-actions .btn-link.danger:hover {
     color: var(--vscode-errorForeground, #f85149);
 }
+
+.run-diagnosis-panel {
+    margin: 8px 0 12px;
+    padding: 10px;
+    border: 1px solid var(--vscode-panel-border);
+    border-radius: 4px;
+}
+
+.diagnosis-heading,
+.diagnosis-cluster-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.diagnosis-heading span,
+.diagnosis-cluster-title span,
+.diagnosis-note {
+    color: var(--vscode-descriptionForeground);
+}
+
+.diagnosis-heading [data-close-diagnosis] {
+    margin-left: auto;
+}
+
+.diagnosis-cluster {
+    margin-top: 10px;
+    padding: 8px;
+    background: var(--vscode-textBlockQuote-background);
+    border-left: 2px solid var(--vscode-editorWarning-foreground);
+}
+
+.diagnosis-cluster p,
+.diagnosis-cluster ul {
+    margin: 6px 0;
+}
+
+.diagnosis-cluster li {
+    margin: 6px 0;
+}
+
+.diagnosis-evidence {
+    margin: 4px 0 4px 12px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.diagnosis-evidence small {
+    display: block;
+    margin-left: 8px;
+}

@@ -388,6 +388,59 @@ export function exportStatisticsReport() {
     });
 }
 
+/** Request deterministic, value-safe diagnosis for the visible suite run. */
+export function requestRunDiagnosis() {
+    const runId = state.viewingHistoryRun || state.currentRunId;
+    if (!runId || !state.suiteId) return;
+    if (elements.runDiagnosisPanel) {
+        elements.runDiagnosisPanel.classList.remove('hidden');
+        elements.runDiagnosisPanel.textContent = 'Diagnosing failed requests…';
+    }
+    vscode.postMessage({
+        type: 'diagnoseRun',
+        suiteId: state.suiteId,
+        runId
+    });
+}
+
+/** Render bounded diagnosis clusters returned by the extension host. */
+export function handleRunDiagnosisResult(message) {
+    const panel = elements.runDiagnosisPanel;
+    if (!panel) return;
+    panel.classList.remove('hidden');
+    if (message.error) {
+        panel.textContent = `Could not diagnose this run: ${message.error}`;
+        return;
+    }
+
+    const diagnosis = message.diagnosis;
+    const evidenceById = new Map((diagnosis?.evidence || []).map(item => [item.evidenceId, item]));
+    const clusters = diagnosis?.clusters || [];
+    const header = `<div class="diagnosis-heading"><strong>Run diagnosis</strong><span>${diagnosis?.diagnosed ?? 0} failure(s) analyzed</span><button type="button" class="btn-link" data-close-diagnosis>Close</button></div>`;
+    const truncated = diagnosis?.truncated
+        ? `<p class="diagnosis-note">Showing ${diagnosis.diagnosed} of ${diagnosis.totalFailures} failures. Use the result list to inspect the remaining requests.</p>`
+        : '';
+    const content = clusters.length === 0
+        ? '<p class="diagnosis-note">No failures were available to classify.</p>'
+        : clusters.map(cluster => {
+            const requests = (cluster.affectedRequests || []).map(request => {
+                const linkedEvidence = request.evidenceIds.map(id => {
+                    const item = evidenceById.get(id);
+                    if (!item) return '';
+                    const shapes = [
+                        ...(item.response?.body?.fields || []).map(field => `response ${field.path}: ${field.type}`),
+                        ...(item.failedAssertions?.names || []).map(name => `failed assertion: ${name}`),
+                    ].slice(0, 8);
+                    return `<div class="diagnosis-evidence"><span>${escapeHtml(id)}</span>${shapes.length ? `<small>${shapes.map(escapeHtml).join('<br>')}</small>` : ''}</div>`;
+                }).join('');
+                return `<li><span>${escapeHtml(request.requestName)} · iteration ${request.iteration}</span>${linkedEvidence}</li>`;
+            }).join('');
+            return `<article class="diagnosis-cluster"><div class="diagnosis-cluster-title"><strong>${escapeHtml(cluster.category)}</strong><span>${cluster.failureCount} failure(s) · ${escapeHtml(cluster.confidence)} confidence</span></div><code>${escapeHtml(cluster.reasonCode)}</code><p>${escapeHtml(cluster.nextAction)}</p><ul>${requests}</ul></article>`;
+        }).join('');
+    panel.innerHTML = `${header}${truncated}${content}`;
+    panel.querySelector('[data-close-diagnosis]')?.addEventListener('click', () => panel.classList.add('hidden'));
+}
+
 /**
  * Fix Errors — opens Copilot Chat with failed requests + suite file context
  * so Copilot can analyse root causes from a business perspective.

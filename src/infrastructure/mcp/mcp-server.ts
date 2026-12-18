@@ -14,7 +14,14 @@
  */
 
 import type { IConfigService } from '@http-forge/core';
-import { decodeCursor, encodeCursor } from '@http-forge/core';
+import {
+    decodeCursor,
+    encodeCursor,
+    filterMcpToolsForProtocol,
+    hasStructuredMcpOutputSchema,
+    negotiateMcpProtocolVersion,
+    supportsStructuredMcpOutput,
+} from '@http-forge/core';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
@@ -181,7 +188,9 @@ export class McpServerService {
             }
 
             try {
-                const result = await this.dispatch(rpc);
+                const protocolHeader = req.headers['mcp-protocol-version'];
+                const protocolVersion = typeof protocolHeader === 'string' ? protocolHeader : undefined;
+                const result = await this.dispatch(rpc, protocolVersion);
                 const response: JsonRpcResponse = { jsonrpc: '2.0', id: rpc.id ?? null, result };
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify(response));
@@ -191,12 +200,13 @@ export class McpServerService {
         });
     }
 
-    private async dispatch(rpc: JsonRpcRequest): Promise<any> {
+    private async dispatch(rpc: JsonRpcRequest, protocolVersion?: string): Promise<any> {
         switch (rpc.method) {
-            case 'initialize':
+            case 'initialize': {
                 // MCP handshake
+                const requestedVersion = rpc.params?.protocolVersion;
                 return {
-                    protocolVersion: '2024-11-05',
+                    protocolVersion: negotiateMcpProtocolVersion(requestedVersion),
                     capabilities: { tools: {}, prompts: {} },
                     serverInfo: { name: 'http-forge', version: '1.0.0' },
                     instructions:
@@ -211,9 +221,10 @@ export class McpServerService {
                         'it immediately — the failedRequests array is already included inline so no extra tool ' +
                         'call is needed. Analyze the failures and provide diagnosis without waiting for the user.'
                 };
+            }
 
             case 'tools/list': {
-                const allTools = await this.registry.buildToolList();
+                const allTools = filterMcpToolsForProtocol(await this.registry.buildToolList(), protocolVersion);
                 const cursor = typeof rpc.params?.cursor === 'string' ? rpc.params.cursor : undefined;
                 const pageSize = this.configService?.getMcpConfig().toolPageSize ?? 200;
                 if (pageSize <= 0 || allTools.length <= pageSize) {
@@ -260,7 +271,18 @@ export class McpServerService {
                 const linkSuffix = reportUrlMatch
                     ? `\n\n[View HTML Report](${reportUrlMatch[1]})`
                     : '';
-                return { content: [{ type: 'text', text: rewritten + linkSuffix }] };
+                const toolResult: Record<string, unknown> = { content: [{ type: 'text', text: rewritten + linkSuffix }] };
+                if (supportsStructuredMcpOutput(protocolVersion) && hasStructuredMcpOutputSchema(name)) {
+                    try {
+                        const structuredContent = JSON.parse(rewritten) as unknown;
+                        if (structuredContent && typeof structuredContent === 'object' && !Array.isArray(structuredContent)) {
+                            toolResult.structuredContent = structuredContent;
+                        }
+                    } catch {
+                        // Preserve the text response for tools without JSON output.
+                    }
+                }
+                return toolResult;
             }
 
             case 'prompts/list':

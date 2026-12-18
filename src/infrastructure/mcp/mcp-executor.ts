@@ -13,9 +13,12 @@
  *   - Preserves scripts, auth, cookies, and variable resolution identically to UI flow
  */
 
+import * as vscode from 'vscode';
+
 import {
     buildPromptResult,
     CACHE_BUSTING_TOOLS,
+    FileAssertionRepairAuditLog,
     runCollection as coreRunCollection,
     runRequest as coreRunRequest,
     runSuite as coreRunSuite,
@@ -172,8 +175,34 @@ export class McpExecutor {
             testSuite: this.testSuiteService,
             environmentConfig: this.envConfigService,
             workspaceFolder: this.configService.getWorkspacePath(),
+            assertionRepairAuditLog: new FileAssertionRepairAuditLog(this.configService.getWorkspacePath()),
             ...(this.extensionUri ? { docsPath: `${this.extensionUri.fsPath}/resources/docs` } : {}),
             ...(this.aiProvider ? { aiProvider: this.aiProvider } : {}),
+            assertionRepairApproval: async (approval) => {
+                const safeMethod = ['GET', 'HEAD', 'OPTIONS'].includes(approval.method.toUpperCase());
+                const verificationPlan = safeMethod && approval.environment
+                    ? `Will run ${approval.method.toUpperCase()} in environment "${approval.environment}" after applying.`
+                    : `Will not send a verification request (${safeMethod ? 'no environment selected' : 'method is not safe for automatic verification'}).`;
+                const detail = [
+                    `Proposal: ${approval.proposalId}`,
+                    `SHA-256: ${approval.proposalHash}`,
+                    `Target: ${approval.collection} / ${approval.request} (${approval.method})`,
+                    `Verification: ${verificationPlan}`,
+                    '',
+                    'Current post-response script:',
+                    approval.baseScript || '(empty)',
+                    '',
+                    'Proposed post-response script:',
+                    approval.proposedScript,
+                ].join('\n');
+                const choice = await vscode.window.showWarningMessage(
+                    `Apply the approved assertion repair to "${approval.request}"?`,
+                    { modal: true, detail },
+                    'Apply repair',
+                    'Cancel',
+                );
+                return choice === 'Apply repair';
+            },
         };
         const callbacks: McpRunCallbacks = {
             runRequest: (col, requestId, runArgs) =>
