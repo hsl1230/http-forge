@@ -23,6 +23,14 @@ schema and continue to receive the same JSON result in the text content block.
 The structured-output schema coverage is currently limited to diagnosis and run
 tools.
 
+Run tools (`run_request`, `run_folder`, `run_collection`, and `run_suite`) accept
+optional `waitMs` from 0 to 10,000. The server caps larger values at 10,000 ms.
+If the run finishes within that window, the response includes its summary; if it
+is still running, the response includes a `runId` and a `get_run_status`
+follow-up. Omitting `waitMs` preserves the existing synchronous or `async: true`
+behavior. `diagnose_run` accepts `offset` and `limit` (maximum 50) to page through
+large failure sets.
+
 ---
 
 ## Starting the server

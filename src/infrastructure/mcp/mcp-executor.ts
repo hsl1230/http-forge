@@ -205,8 +205,14 @@ export class McpExecutor {
             },
         };
         const callbacks: McpRunCallbacks = {
-            runRequest: (col, requestId, runArgs) =>
-                this.executeRequest([col.id, requestId], runArgs as Record<string, any>),
+            runRequest: (col, requestId, runArgs) => {
+                if (runArgs.async === true) {
+                    const requestName = flattenRequests(col).find(({ request }) => request.id === requestId)?.request.name ?? requestId;
+                    return Promise.resolve(this.startAsyncCoreRequest(`${col.name} / ${requestName}`, () =>
+                        this.executeRequest([col.id, requestId], { ...runArgs, async: false } as Record<string, any>)));
+                }
+                return this.executeRequest([col.id, requestId], runArgs as Record<string, any>);
+            },
             runFolder: (col, folderPath, runArgs) =>
                 this.runFolder([col.id, folderPath], runArgs as Record<string, any>),
             runCollection: (col, runArgs) =>
@@ -367,6 +373,44 @@ export class McpExecutor {
             include: args.include,
             variables,
         }), Array.isArray(args.include) ? args.include : []) as object;
+    }
+
+    /** Start one request asynchronously so waitMs can use the shared run store. */
+    private startAsyncCoreRequest(label: string, run: () => Promise<unknown>): object {
+        this.runStore.prune();
+        const record = this.runStore.create(label, 1);
+        run().then((result: any) => {
+            if (record.status === 'cancelled') return;
+            record.status = 'completed';
+            record.completedAt = Date.now();
+            record.allResults = result && typeof result === 'object' ? [result] : [];
+            if (typeof result?.allPassed === 'boolean') {
+                record.summary = {
+                    total: 1,
+                    passed: result.allPassed ? 1 : 0,
+                    failed: result.allPassed ? 0 : 1,
+                    allPassed: result.allPassed,
+                };
+                if (!result.allPassed) record.failedRequests = [{
+                    ...result,
+                    name: result.request ?? label,
+                    requestId: result.requestId ?? label,
+                    iteration: 1,
+                    method: result.method ?? result.executedRequest?.method,
+                    url: result.url ?? result.executedRequest?.url,
+                    requestHeaders: result.requestHeaders ?? result.executedRequest?.headers,
+                    requestBody: result.requestBody ?? result.executedRequest?.body,
+                }];
+            }
+            record.reportPath = result?.report?.uri?.replace('file://', '') ?? null;
+            record.progress = { completed: 1, total: 1 };
+        }).catch((err: Error) => {
+            if (record.status === 'cancelled') return;
+            record.status = 'failed';
+            record.completedAt = Date.now();
+            record.error = err.message;
+        });
+        return { runId: record.id, status: 'running', total: 1, message: 'Run started. Use get_run_status to poll.' };
     }
 
     /**
