@@ -13,6 +13,90 @@ import { escapeHtml } from './utils.js';
 import { registerScriptCompletionProviders } from '../../request-tester/modules/script-completion-provider.js';
 import { registerTemplateCompletionProviders } from '../../request-tester/modules/template-completion-provider.js';
 
+// ─── AI inline completion (ghost text) ──────────────────────────────────────
+// Mirrors the Request Tester provider: auto requests are answered by the
+// extension host with an `aiInlineCompletion` message carrying the requestId.
+let _aiInlineRegistered = false;
+const _aiInlinePending = new Map();
+let _aiInlineListenerAttached = false;
+
+function _attachInlineListener() {
+    if (_aiInlineListenerAttached || typeof window === 'undefined') return;
+    _aiInlineListenerAttached = true;
+    window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (!msg || msg.type !== 'aiInlineCompletion') return;
+        const resolve = _aiInlinePending.get(msg.requestId);
+        if (!resolve) return;
+        _aiInlinePending.delete(msg.requestId);
+        resolve(typeof msg.completion === 'string' ? msg.completion : '');
+    });
+}
+
+function _maybeRegisterInlineCompletion() {
+    if (_aiInlineRegistered) return;
+    if (typeof monaco === 'undefined' || !monaco.languages?.registerInlineCompletionsProvider) return;
+    _aiInlineRegistered = true;
+    _attachInlineListener();
+
+    monaco.languages.registerInlineCompletionsProvider('javascript', {
+        provideInlineCompletionItems(model, position, _context, token) {
+            const settings = state.aiCompletion;
+            if (!settings || !settings.enabled) return { items: [] };
+            if (settings.triggerMode === 'manual') return { items: [] };
+            const editor = window.__nefScriptEditor;
+            if (!editor || editor.getModel() !== model) return { items: [] };
+
+            const content = model.getValue();
+            const cursorLine = position.lineNumber;
+            const requestId = `inline-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            const delay = settings.triggerMode === 'aggressive' ? 0 : 300;
+            const empty = () => ({ items: [] });
+
+            return new Promise((resolve) => {
+                const timer = setTimeout(() => {
+                    if (token && token.isCancellationRequested) return resolve(empty());
+                    _aiInlinePending.set(requestId, (text) => {
+                        if ((token && token.isCancellationRequested) || !text) return resolve(empty());
+                        resolve({
+                            items: [{
+                                insertText: text,
+                                range: new monaco.Range(
+                                    position.lineNumber,
+                                    position.column,
+                                    position.lineNumber,
+                                    position.column,
+                                ),
+                            }],
+                        });
+                    });
+                    vscode.postMessage({
+                        command: 'aiCompleteScript',
+                        scriptType: 'preRequest',
+                        content,
+                        cursorLine,
+                        auto: true,
+                        requestId,
+                    });
+                    setTimeout(() => {
+                        if (_aiInlinePending.has(requestId)) {
+                            _aiInlinePending.delete(requestId);
+                            resolve(empty());
+                        }
+                    }, 8000);
+                }, delay);
+                if (token && typeof token.onCancellationRequested === 'function') {
+                    token.onCancellationRequested(() => {
+                        clearTimeout(timer);
+                        _aiInlinePending.delete(requestId);
+                        resolve(empty());
+                    });
+                }
+            });
+        },
+    });
+}
+
 // ─── Node type catalogue ────────────────────────────────────────────────────
 
 export const NODE_TYPES = [
@@ -1331,6 +1415,9 @@ function _ensureScriptEditor(node) {
         } catch (e) {
             console.warn('[FlowEditor] Could not register AI completion action:', e && e.message);
         }
+
+        // Ghost-text autocomplete when enabled in settings.
+        _maybeRegisterInlineCompletion();
     });
 }
 

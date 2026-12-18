@@ -479,37 +479,36 @@ export class RequestTesterPanel implements vscode.Disposable {
   }
 
   private async handleAiCompleteScript(msg: any): Promise<void> {
+    const scriptType = msg.scriptType || 'preRequest';
+    const isAuto = msg.auto === true;
+    const requestId = typeof msg.requestId === 'string' ? msg.requestId : undefined;
     try {
-      const scriptType = msg.scriptType || 'preRequest';
-      const content = msg.content || '';
-      const cursorLine = msg.cursorLine || 1;
+      const { resolveAiProvider } = await import('../../../../infrastructure/ai-provider-factory');
+      const { completeScriptWithAi } = await import('../../../../infrastructure/ai-script-completion');
+      const provider = await resolveAiProvider();
 
-      // Use Copilot or BYOK provider
-      const { CopilotAiProvider } = await import('../../../../infrastructure/copilot-ai-provider');
-      const provider = new CopilotAiProvider();
+      const completion = await completeScriptWithAi(
+        {
+          scriptType,
+          content: msg.content || '',
+          cursorLine: msg.cursorLine || 1,
+        },
+        provider,
+      );
 
-      const prompt = `You are an HTTP Forge script assistant. Complete the following JavaScript code for a ${scriptType === 'preRequest' ? 'pre-request' : 'post-response'} script. The code uses the pm/ctx/hf API (Postman-compatible). Return ONLY the completion text (no markdown, no explanation). Complete from the cursor position.
-
-Current script:
-${content}
-
-Cursor is at line ${cursorLine}. Complete the next line or block:`;
-
-      const completion = await provider.complete(prompt);
-      const trimmed = completion.trim().replace(/^```[\w]*\n?/, '').replace(/\n?```$/, '');
-
-      this.messenger.postMessage({
-        command: 'aiScriptCompletion',
-        scriptType,
-        completion: trimmed,
-      });
+      // Automatic inline completions get their own message type so the manual
+      // "AI Complete" action (which inserts at the cursor) stays independent.
+      this.messenger.postMessage(
+        isAuto
+          ? { type: 'aiInlineCompletion', requestId, scriptType, completion }
+          : { command: 'aiScriptCompletion', scriptType, completion },
+      );
     } catch (err: any) {
-      this.messenger.postMessage({
-        command: 'aiScriptCompletion',
-        scriptType: msg.scriptType || 'preRequest',
-        completion: '',
-        error: err?.message ?? 'AI completion failed.',
-      });
+      this.messenger.postMessage(
+        isAuto
+          ? { type: 'aiInlineCompletion', requestId, scriptType, completion: '', error: err?.message ?? 'AI completion failed.' }
+          : { command: 'aiScriptCompletion', scriptType, completion: '', error: err?.message ?? 'AI completion failed.' },
+      );
     }
   }
 
@@ -519,10 +518,21 @@ Cursor is at line ${cursorLine}. Complete the next line or block:`;
       // Attach HTTP Forge script globals type definitions so the Monaco editor
       // can provide IntelliSense for `_`, `moment`, `CryptoJS`, etc.
       data.globalsTypes = this.loadGlobalsTypes();
+      // Inline autocomplete settings (registration is controlled in the webview).
+      data.aiCompletion = this.getAiCompletionSettings();
       this.messenger.postMessage({ command: 'init', data });
     } catch (error) {
       console.error('[RequestTesterPanel] Failed to send initial data:', error);
     }
+  }
+
+  /** Read the auto-complete settings sent to the webview Monaco provider. */
+  private getAiCompletionSettings(): { enabled: boolean; triggerMode: string } {
+    const cfg = vscode.workspace.getConfiguration('httpForge');
+    return {
+      enabled: cfg.get<boolean>('ai.autocomplete.enabled', false),
+      triggerMode: cfg.get<string>('ai.autocomplete.triggerMode', 'debounced'),
+    };
   }
 
   /**

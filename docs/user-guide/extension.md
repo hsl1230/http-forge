@@ -185,7 +185,7 @@ See: import-export.md
 
 ## 11) AI Features
 
-HTTP Forge integrates with **GitHub Copilot** by default. You can also use your own API keys (BYOK) via **HTTP Forge: Configure AI Provider (BYOK)** — supports OpenAI, Anthropic, and custom OpenAI-compatible endpoints.
+HTTP Forge integrates with **GitHub Copilot** by default. You can also use your own API keys (BYOK) via **HTTP Forge: Configure AI Provider (BYOK)** — supports OpenAI, Anthropic, and custom OpenAI-compatible endpoints. Every AI surface (architect, QA check, MCP server AI tools, env/collection enhancement, script completion, mock generation) resolves the configured provider first.
 
 ### Generate Collection from curl (AI)
 
@@ -201,6 +201,8 @@ Fills in realistic example request bodies and `pm.test()` assertion scripts for 
 - **Import OpenAPI Spec** (Command Palette → `HTTP Forge: Import OpenAPI Spec`) — same prompt after the spec loads.
 
 Requests that already have both a body and a test script are skipped.
+
+Structural cleanup (duplicate names, whitespace, identical method+URL merges, empty folders, URL-segment folder grouping, name ordering) is available through the MCP `suggest_structural_improvements` / `apply_structural_improvements` tools; suggestions are applied only after review.
 
 ### Suggest Env Variables (AI)
 
@@ -267,18 +269,29 @@ Use your own AI provider instead of (or in addition to) Copilot:
 3. Enter your API key (stored securely in VS Code SecretStorage)
 4. For custom endpoints, enter the base URL
 
-All AI features (suggest assertions, explain, fix test, generate script, etc.) will use your configured provider.
+All AI features (suggest assertions, explain, fix test, generate script, architect, QA check, MCP server AI tools, mock generation, inline autocomplete) use your configured provider when one is set, and fall back to Copilot otherwise. Settings live under `httpForge.ai.*` (`provider`, `model`, `customBaseUrl`).
 
-### Inline Autocomplete (Ctrl+Shift+Space)
+### Inline Autocomplete
 
-In the **Scripts** tab, press `Ctrl+Shift+Space` in any script editor to trigger AI-powered code completion. The AI generates context-aware completions based on your script content and HTTP Forge's API.
+AI ghost-text completion is available in script editors when enabled:
+
+- `httpForge.ai.autocomplete.enabled` — `false` by default.
+- `httpForge.ai.autocomplete.triggerMode` — `aggressive` (suggest as you type), `debounced` (default, ~300 ms pause), or `manual` (only via the explicit action).
+
+With autocomplete enabled, Monaco registers an inline completion provider in the Request Tester's script editors and the Test Suite flow script editor, and the VS Code `InlineCompletionItemProvider` covers `scripts/*.js` files opened in the editor. Identical requests (script type + cursor line + content hash) are served from an in-memory cache.
+
+You can always trigger a completion manually in a script editor with `Ctrl+Shift+Space` (**AI Complete Script**), regardless of the trigger mode.
 
 ### AI Test Coverage Report
 
 Command Palette → `HTTP Forge: Show Test Coverage Report` — opens a visual dashboard showing:
 - Total endpoints, tested count, untested count, coverage percentage
 - Coverage heatmap (green = tested, red = untested)
+- Coverage trend over time from stored run manifests
 - Per-endpoint details table
+- **Export HTML** button that writes the same self-contained dashboard to a file
+
+Coverage is computed by the shared core module, so endpoint matching (suite request references by collection/request id, with a method+name fallback) matches CLI/MCP coverage analysis.
 
 ### Agent Skills
 
@@ -288,8 +301,22 @@ Reusable AI workflow templates stored in `.http-forge/skills/`. Default skills i
 - **diagnose-failure**: Diagnose and fix failing tests
 - **ci-setup**: CI/CD pipeline setup
 - **create-test-suite**: Sanity/regression/smoke/E2E test suites
+- **maintain-test-suite**: Drift-check and regenerate suites safely
+- **safe-suite-regeneration**: Regenerate stale suites while preserving hand-edited assertions
+- **bump-collection-version**: Update collection versions and suite pins
 
-AI agents can list and load skills via MCP (`list_skills`, `get_skill`) or CLI (`http-forge skills list/run`).
+Command Palette → `HTTP Forge: Skills (AI Agent)` lets you browse and open a skill, or create a new one (a markdown file with `name` and `description` frontmatter). README files under the skills folder are ignored.
+
+AI agents can list and load skills via MCP (`list_skills`, `get_skill`) or CLI (`http-forge skills list/run`). Skills are also appended to the workspace knowledge context in AI prompts, so every grounded AI call can use them.
+
+### AI Mock Server
+
+Command Palette → `HTTP Forge: Start Mock Server` — choose how to build the mock routes:
+- **From a collection** — one route per request (method + URL path; JSON request bodies become example responses; `{{base_url}}` template variables are stripped).
+- **From a natural-language description (AI)** — describe the API and the configured provider generates realistic JSON responses.
+- **From an OpenAPI spec file (AI)** — pick a JSON/YAML spec and the provider generates mock responses for its endpoints.
+
+Pick a port, then the server starts from the shared core mock module. Routes match method + path (`:param` / `{param}` segments match any non-empty value), include CORS headers and `OPTIONS` preflight, and return 404 JSON for unknown paths. A status-bar item shows the active port and can stop the server (`HTTP Forge: Stop Mock Server`).
 
 ### AI via MCP (agent mode)
 

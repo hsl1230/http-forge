@@ -21,6 +21,8 @@ import { registerHarCommands } from './harCommands';
 import { registerOpenApiCommands } from './openApiCommands';
 import { registerQaCommands } from './qaCommands';
 import { registerRequestCommands } from './requestCommands';
+import { registerSkillsCommands } from './skillsCommands';
+import { registerMockServerCommands } from './mockServerCommands';
 import { registerTestSuiteCommands } from './testSuiteCommands';
 import { registerSuiteDriftCommands } from './suiteDriftCommands';
 import type { CommandContext } from './command-context';
@@ -46,4 +48,6 @@ export function registerAllCommands(ctx: CommandContext): void {
   registerArchitectCommands(ctx);
   registerQaCommands(ctx);
   registerAgentsMdCommands(ctx);
+  registerSkillsCommands(ctx);
+  registerMockServerCommands(ctx);
 }

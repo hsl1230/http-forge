@@ -12,6 +12,27 @@ import { registerGraphQLLanguage } from '../../../shared/graphql-language.js';
 import { registerScriptCompletionProviders } from './script-completion-provider.js';
 import { registerTemplateCompletionProviders } from './template-completion-provider.js';
 
+// ─── AI inline completion (ghost text) ────────────────────────────────────────
+// The extension host answers `aiCompleteScript` auto requests with an
+// `aiInlineCompletion` message carrying the same requestId. One window-level
+// listener resolves the pending provider promise.
+let _aiCompletionSettings = { enabled: false, triggerMode: 'debounced' };
+const _pendingInlineCompletions = new Map();
+let _inlineCompletionListenerAttached = false;
+
+function _attachInlineCompletionListener() {
+    if (_inlineCompletionListenerAttached || typeof window === 'undefined') return;
+    _inlineCompletionListenerAttached = true;
+    window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (!msg || msg.type !== 'aiInlineCompletion') return;
+        const resolve = _pendingInlineCompletions.get(msg.requestId);
+        if (!resolve) return;
+        _pendingInlineCompletions.delete(msg.requestId);
+        resolve(typeof msg.completion === 'string' ? msg.completion : '');
+    });
+}
+
 /**
  * Default editor configuration
  */
@@ -80,6 +101,98 @@ function createMonacoEditorsManager({
     // Ready state
     let isReady = false;
     let onReadyCallbacks = [];
+
+    // AI inline completion state (per manager instance)
+    let inlineProviderRegistered = false;
+
+    /**
+     * Register the Monaco inline completion provider once the script editors
+     * exist and the setting is enabled. No-op otherwise.
+     */
+    function registerInlineCompletionProviderIfEnabled() {
+        if (inlineProviderRegistered || !_aiCompletionSettings.enabled) return;
+        if (!preRequestScriptEditor || !postResponseScriptEditor) return;
+        if (typeof monaco === 'undefined' || !monaco.languages?.registerInlineCompletionsProvider) return;
+
+        inlineProviderRegistered = true;
+        _attachInlineCompletionListener();
+
+        monaco.languages.registerInlineCompletionsProvider('javascript', {
+            provideInlineCompletionItems(model, position, context, token) {
+                const settings = _aiCompletionSettings;
+                if (!settings || !settings.enabled) return { items: [] };
+                const isPre = preRequestScriptEditor && model === preRequestScriptEditor.getModel();
+                const isPost = postResponseScriptEditor && model === postResponseScriptEditor.getModel();
+                if (!isPre && !isPost) return { items: [] };
+                // Manual mode relies on the explicit "AI Complete" action.
+                if (settings.triggerMode === 'manual') return { items: [] };
+
+                const scriptType = isPre ? 'preRequest' : 'postResponse';
+                const content = model.getValue();
+                const cursorLine = position.lineNumber;
+                const requestId = `inline-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                const delay = settings.triggerMode === 'aggressive' ? 0 : 300;
+
+                return new Promise((resolve) => {
+                    const finishEmpty = () => resolve({ items: [] });
+                    const timer = setTimeout(() => {
+                        if (token && token.isCancellationRequested) return finishEmpty();
+                        _pendingInlineCompletions.set(requestId, (text) => {
+                            if ((token && token.isCancellationRequested) || !text) return finishEmpty();
+                            resolve({
+                                items: [{
+                                    insertText: text,
+                                    range: new monaco.Range(
+                                        position.lineNumber,
+                                        position.column,
+                                        position.lineNumber,
+                                        position.column,
+                                    ),
+                                }],
+                            });
+                        });
+                        if (typeof window.vscode?.postMessage === 'function') {
+                            window.vscode.postMessage({
+                                command: 'aiCompleteScript',
+                                scriptType,
+                                content,
+                                cursorLine,
+                                auto: true,
+                                requestId,
+                            });
+                        } else {
+                            _pendingInlineCompletions.delete(requestId);
+                            return finishEmpty();
+                        }
+                        setTimeout(() => {
+                            if (_pendingInlineCompletions.has(requestId)) {
+                                _pendingInlineCompletions.delete(requestId);
+                                finishEmpty();
+                            }
+                        }, 8000);
+                    }, delay);
+
+                    if (token && typeof token.onCancellationRequested === 'function') {
+                        token.onCancellationRequested(() => {
+                            clearTimeout(timer);
+                            _pendingInlineCompletions.delete(requestId);
+                            finishEmpty();
+                        });
+                    }
+                });
+            },
+        });
+    }
+
+    /** Apply the host-provided auto-complete settings; registers on first enable. */
+    function setAiCompletionSettings(settings) {
+        if (!settings || typeof settings !== 'object') return;
+        _aiCompletionSettings = {
+            enabled: settings.enabled === true,
+            triggerMode: typeof settings.triggerMode === 'string' ? settings.triggerMode : 'debounced',
+        };
+        registerInlineCompletionProviderIfEnabled();
+    }
 
     /**
      * Wait for Monaco to be available and create editors
@@ -466,6 +579,9 @@ function createMonacoEditorsManager({
             }
             registerScriptCompletionProviders();
 
+            // AI ghost-text completion (registered only when enabled in settings)
+            registerInlineCompletionProviderIfEnabled();
+
             // Mark as ready after Monaco finishes internal setup
             requestAnimationFrame(() => {
                 isReady = true;
@@ -823,6 +939,7 @@ function createMonacoEditorsManager({
 
     return {
         setGlobalsTypes,
+        setAiCompletionSettings,
         initialize,
         onReady,
         isReady: () => isReady,

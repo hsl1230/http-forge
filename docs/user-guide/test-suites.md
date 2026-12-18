@@ -898,7 +898,11 @@ Large block nodes can be stored as separate `.block.json` files for better organ
 Command Palette → `HTTP Forge: Show Test Coverage Report` — opens a visual dashboard showing:
 - Total endpoints, tested count, untested count, coverage percentage
 - Coverage heatmap (green = tested, red = untested)
+- Coverage trend over time from stored run manifests
 - Per-endpoint details table
+- **Export HTML** button (writes the same self-contained dashboard to a file)
+
+Coverage is computed by the shared core module and matches CLI/MCP endpoint matching.
 
 ## Agent skills
 
@@ -908,5 +912,8 @@ Reusable AI workflow templates stored in `.http-forge/skills/`. Default skills i
 - **diagnose-failure**: Diagnose and fix failing tests
 - **ci-setup**: CI/CD pipeline setup
 - **create-test-suite**: Sanity/regression/smoke/E2E test suites
+- **maintain-test-suite**: Drift-check and regenerate suites safely
+- **safe-suite-regeneration**: Regenerate stale suites while preserving hand-edited assertions
+- **bump-collection-version**: Update collection versions and suite pins
 
-AI agents can list and load skills via MCP (`list_skills`, `get_skill`) or CLI (`http-forge skills list/run`).
+Command Palette → `HTTP Forge: Skills (AI Agent)` lists/opens skills or scaffolds a new one. AI agents can also list and load skills via MCP (`list_skills`, `get_skill`) or CLI (`http-forge skills list/run`). Skills are injected into AI prompts alongside workspace knowledge (README files excluded).

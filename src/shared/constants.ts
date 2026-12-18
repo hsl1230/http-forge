@@ -161,6 +161,10 @@ export const COMMAND_IDS = {
     architect: 'httpForge.architect',
     // QA Check (discover → generate → run → report)
     qaCheck: 'httpForge.qaCheck',
+    // Agent skills + mock server
+    skills: 'httpForge.skills',
+    startMockServer: 'httpForge.startMockServer',
+    stopMockServer: 'httpForge.stopMockServer',
 };
 
 /**

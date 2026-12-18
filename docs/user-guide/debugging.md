@@ -52,7 +52,7 @@ When a run contains failures, the **Fix Errors** button opens GitHub Copilot Cha
 
 The MCP server exposes tools for AI-assisted debugging:
 
-- `explain_failure` — explain why a request failed.
+- `explain_failure` — explain why a request failed. Runs deterministic diagnostic checks first (environment variables resolve, auth header present, Content-Type vs body, URL/path params, response status/body) and feeds them with business context into the LLM diagnosis.
 - `suggest_assertions` — propose assertions for a request.
 - `get_failed_requests` / `get_request_result` — inspect run results.
 - `get_run_summary` — high-level run outcome.

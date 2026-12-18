@@ -20,7 +20,7 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { CopilotAiProvider } from '../infrastructure/copilot-ai-provider';
+import { createAiProvider } from '../infrastructure/ai-provider-factory';
 import { ServiceIdentifiers } from '../infrastructure/services/service-container';
 import { COMMAND_IDS } from '../shared/constants';
 import type { CommandContext } from './command-context';
@@ -66,7 +66,7 @@ export function registerArchitectCommands(ctx: CommandContext): void {
       if (environmentName === undefined) return;
 
       try {
-        const provider = new CopilotAiProvider();
+        const provider = await createAiProvider(ctx.context.secrets);
         const importer = container.resolve<OpenApiImporter>(ServiceIdentifiers.OpenApiImporter);
         const exporter = container.resolve<OpenApiExporter>(ServiceIdentifiers.OpenApiExporter);
         const inference = container.resolve<SchemaInferenceService>(ServiceIdentifiers.SchemaInferenceService);

@@ -8,7 +8,9 @@
 - Or install the CLI: `npm install -g @http-forge/cli`
 - Create a collection: use the sidebar or `http-forge` CLI
 - Write scripts in `post-response.js` using `pm.test()` and `pm.expect()`
-- Run: `http-forge run collection <name> --env <env> --json`
+- Run: `http-forge run collection <name> --env <env> --json` (add `--agent` for LLM-friendly JSON + next steps)
+- Mock an API: `http-forge mock --collection <ref>` (or `--intent` / `--spec`)
+- Browse agent skills: `http-forge skills list` (`.http-forge/skills/`)
 
 ## Documentation
 - User Guide Index: https://github.com/hsl1230/http-forge/tree/main/docs/user-guide
@@ -58,6 +60,10 @@
 - Collections, requests, folders, environments, scripts (pre-request/post-response)
 - Template syntax: {{variable}}, {{$guid}}, {{value | upper | trim}}
 - Script API: pm/ctx/hf (aliases), pm.test(), pm.expect() (Chai-style), pm.response, pm.request, pm.execution, pm.visualizer
+- AI provider: Copilot by default or BYOK (`httpForge.ai.provider` openai/anthropic/custom); all AI features honor it
+- Inline autocomplete: `httpForge.ai.autocomplete.enabled` / `triggerMode` (aggressive/debounced/manual) in script editors
+- Workspace context for AI: `.http-forge/knowledge/**/*.md` and `.http-forge/skills/**/*.md`
+- Mock server, coverage reports with trends/export, and MCP/CLI skills support
 - Postman-compatible: pm.sendRequest, pm.setNextRequest, postman.* legacy globals
 - MCP server for AI-driven testing (run, discover, generate, suggest assertions, heal)
 - API discovery from source (Express, Nest, Fastify, Lambda, Spring, FastAPI)

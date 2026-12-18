@@ -1178,6 +1178,11 @@ No user prompt needed — the AI acts on `_nextStep` automatically.
 | Setting | Type | Default | Description |
 |---|---|---|---|
 | `httpForge.mcpServer.autoStart` | boolean | `false` | Start the server automatically when VS Code opens |
+| `httpForge.ai.provider` | string | `copilot` | AI provider used by MCP AI tools: `copilot`, `openai`, `anthropic`, or `custom` |
+| `httpForge.ai.model` | string | *(empty)* | Model ID for the selected provider |
+| `httpForge.ai.customBaseUrl` | string | *(empty)* | OpenAI-compatible base URL when provider is `custom` |
+| `httpForge.ai.autocomplete.enabled` | boolean | `false` | Enable AI ghost-text autocomplete in script editors |
+| `httpForge.ai.autocomplete.triggerMode` | string | `debounced` | `aggressive`, `debounced`, or `manual` |
 
 ### Project config (`.http-forge/http-forge.config.json`) — shared with the team
 

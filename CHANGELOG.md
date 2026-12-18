@@ -5,6 +5,44 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.2.3 - 2026-12-16
+
+### Added
+
+- **HAR archive import matching** — `HTTP Forge: Import HAR Archive` now matches captured requests against existing defined requests by method and URL path template (including `:param` / `{{var}}` segments and parameter enum/pattern constraints). Matched captures are recorded as request history under the environment whose configured host matches the captured host; if no environment matches, a new environment named after the host is created with `baseUrl` set to the captured origin. Only unmatched captures are created in a new collection (grouped by hostname); if every capture matched, no new collection is created. The Collections and Environments trees refresh after import.
+- **Panel and command icons, Suite node card** — the coverage report, environment editor, and test suite panels now use SVG tab icons from `resources/icons/`, Command Palette commands contribute Codicons, and the suite flow editor's node-type picker includes the external **Suite** node.
+
+## 1.2.2 - 2026-12-14
+
+### Added
+
+- **AI Mock Server commands** — `HTTP Forge: Start Mock Server` / `HTTP Forge: Stop Mock Server` build routes from a collection, a natural-language description, or an OpenAPI spec (AI), start a local server via the shared core mock server module, show a server status-bar item, and offer Copy URL / Stop. Uses BYOK or Copilot through `createAiProvider`.
+- **Agent Skills command** — `HTTP Forge: Skills (AI Agent)` lists `.http-forge/skills/**/*.md`, opens a skill, or scaffolds a new skill file with `name` / `description` frontmatter. Skills are now also injected into AI prompts through the shared knowledge context (README files excluded).
+- **Inline autocomplete settings** — `httpForge.ai.autocomplete.enabled` (default `false`) and `httpForge.ai.autocomplete.triggerMode` (`aggressive` / `debounced` / `manual`). When enabled, Monaco registers ghost-text completion providers in the Request Tester scripts and the Test Suite flow script editor; VS Code's `InlineCompletionItemProvider` for `scripts/*.js` honors the same settings. Manual `Ctrl+Shift+Space` remains available.
+- **Coverage trends and HTML export** — the Test Coverage Report panel now uses the shared core coverage calculation, shows a coverage trend series from stored run manifests, and adds an **Export HTML** button (CSP nonce-aware).
+- **Per-instance script completion cache** — script completions are cached by script type, cursor line, and content hash; identical requests are served from memory.
+
+### Changed
+
+- **BYOK now applies to every AI feature** — previously some flows constructed `CopilotAiProvider` directly. Architect, QA check, the MCP server executor, env-var suggester, collection enhancer, Request Tester suggestion/completion handlers, the Test Suite panel completion handler, and both inline completion providers now resolve the configured provider through `createAiProvider` / `resolveAiProvider` (BYOK first, Copilot fallback).
+- Script completion prompt building, fence trimming, and caching live in `src/infrastructure/ai-script-completion.ts` and are shared by the Request Tester, Test Suite panel, and VS Code inline completion provider.
+
+## 1.2.1 - 2026-12-12
+
+### Added
+
+- Read-only previews for referenced suites in the flow editor and test suite panel.
+- Composite plan banner and enhanced suite previews in the test suite panel.
+
+### Changed
+
+- Refactored suite handling in the flow editor and test suite panel/commands.
+- Removed unused console service wiring during activation.
+
+### Fixed
+
+- Suite reference handling and staleness context improvements.
+
 ## 1.2.0 - 2026-12-11
 
 ### Added

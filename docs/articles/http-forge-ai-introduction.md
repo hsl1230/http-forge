@@ -94,7 +94,7 @@ The agent will:
 - Generate an OpenAPI 3.0 spec from the intent
 - Import it as a collection with all endpoints
 - Create test suites with assertions
-- Generate runnable flow files and workflow chains
+- Generate workflow chains (plus a legacy `.flow.js` artifact; the standalone `http-forge.flow` runner is archived)
 - Produce documentation
 
 ### 2. Discover Endpoints from Source Code
@@ -394,9 +394,9 @@ graph TB
 | **MCP tools** | 60+ tools for full CRUD, execution, diagnosis, maintenance | 100+ tools (Minimal/Code/Full/Learn/Context Graph) | Agent Skills (MCP-compatible) | MCP Client (test MCP servers) | 12 MCP tools (create, run, fix) | 53 MCP tools (collection/request/env CRUD, execution, code/docs gen) |
 | **Copilot Chat participant** | `@http-forge` guided workflows in VS Code | Postman CLI skills for Claude Code/Cursor/Codex | Agent Skills for Cursor/Copilot/Claude | None | MCP for Copilot/Cursor/Claude | None |
 | **AI Chat Sidebar** | Via Copilot / MCP / BYOK | Agent Mode (in-app) | Native AI chat sidebar (BYOK) | None | None | AI Assistant (Enterprise) |
-| **Inline autocomplete** | AI ghost-text in scripts (Ctrl+Shift+Space) + VS Code InlineCompletionItemProvider | None | Ghost-text in scripts/tests | None | None | None |
-| **AI mock generation** | `http-forge mock --ai` generates realistic mock responses | None | None | AI Mock Server from natural language | None | None |
-| **Agent Skills** | None | Postman CLI skills | Bruno Skills (reusable workflows) | None | None | AI Skills (/ menu) |
+| **Inline autocomplete** | Optional Monaco + VS Code ghost-text in script editors (`httpForge.ai.autocomplete.enabled`, aggressive/debounced/manual) + Ctrl+Shift+Space manual completion and cache | None | Ghost-text in scripts/tests | None | None | None |
+| **AI mock generation** | `http-forge mock --collection --ai`, `--intent`, `--spec`, plus extension Start/Stop Mock Server commands | None | None | AI Mock Server from natural language | None | None |
+| **Agent Skills** | `.http-forge/skills/` (8 default skills + custom) via MCP, CLI, extension, and injected into AI prompts | Postman CLI skills | Bruno Skills (reusable workflows) | None | None | AI Skills (/ menu) |
 
 > **Note:** Postman has the most mature AI integration (Agent Mode, AI Test Generation with 100+ MCP tools, CLI skills for Claude Code/Cursor/Codex). Bruno has native AI (BYOK chat sidebar, inline autocomplete, generate scripts/tests/docs, Agent Skills for coding agents). Insomnia has AI mock generation, AI commit suggestions, MCP Client, and Koh CLI (agent-friendly). Thunder Client has an MCP Server (12 tools) for AI agents. Hoppscotch has an AI Assistant (Enterprise) and an MCP Server (53 tools). HTTP Forge's AI capabilities are local-first, MCP-driven, and cover the entire testing lifecycle — design, discovery, generation, execution, diagnosis, healing, drift detection, and maintenance.
 
@@ -439,8 +439,8 @@ graph LR
 | **Flow control** | if/switch/for/while/block nodes | Limited | None | None | None | None |
 | **WebSocket/Socket.IO** | Full support in suites | Limited | None | Limited | None | Limited |
 | **CI/CD** | Native CLI with JUnit/HTML reports | Newman (separate) | CLI | Inso (separate) | None | None |
-| **Project scaffolding** | `http-forge init` with templates | None | None | None | None | None |
-| **AI skills** | 5 default skills + custom | Postman CLI skills | Bruno Skills (reusable workflows) | None | None | AI Skills (/ menu) |
+| **Project scaffolding** | `http-forge init [--template default\|examples\|openapi] [--examples]` | None | None | None | None | None |
+| **AI skills** | 8 default skills + custom, injected into prompts | Postman CLI skills | Bruno Skills (reusable workflows) | None | None | AI Skills (/ menu) |
 
 ---
 

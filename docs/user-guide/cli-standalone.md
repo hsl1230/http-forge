@@ -118,19 +118,64 @@ http-forge generate-collection --workspace . --postman ./MyApi.postman_collectio
 http-forge generate-collection --workspace . \
   --openapi ./openapi.yaml --name "Payments API" --create-envs --env staging
 
+# From a HAR capture — matched captures become request history; unmatched captures
+# are imported into the named collection
+http-forge generate-collection --workspace . \
+  --har ./capture.har --name "Session Traces" --assertions
+
 # Any source + AI enhancement (writes realistic bodies and pm.test() assertions)
 # Requires OPENAI_API_KEY or ANTHROPIC_API_KEY
 http-forge generate-collection --workspace . --postman ./MyApi.postman_collection.json --ai
 ```
 
-**Sources (exactly one required):** `--curl <cmd>`, `--postman <file>`, `--openapi <file>`
+**Sources (exactly one required):** `--curl <cmd>`, `--postman <file>`, `--openapi <file>`, `--har <file>`
+
+HAR imports match each captured request against existing requests already defined in
+the workspace (method + URL path template, including `:param` / `{{var}}` segments and
+parameter constraints). Matched captures are recorded as history on the existing
+request under the environment whose configured host matches the capture — creating a
+new environment named after the host when none matches. Only unmatched captures are
+created in the new collection.
 
 **Key options:**
-- `--name <name>` — Collection name (default: derived from source)
+- `--name <name>` — Collection name (default: derived from source). For HAR, names the collection created for unmatched captures
 - `--env <name>` — `curl`: write detected vars to this env · `openapi`: create env from server URLs
 - `--create-envs` — OpenAPI: create environments from all server URLs
+- `--assertions` — HAR: derive post-response assertions from each observed response
 - `--ai` — Enhance the collection with AI after import
 - `--output json|table`
+
+### Scaffold, capture, mock, and skills
+
+```bash
+# Scaffold a workspace (templates: default | examples | openapi)
+http-forge init --template examples
+http-forge init --template openapi
+
+# Capture API traffic (images/scripts/CSS/documents are filtered out by default)
+http-forge capture --url https://app.example.com --out capture.har
+# Case-insensitive URL substring filter (Chrome DevTools style)
+http-forge capture --url https://app.example.com --filter "api.example.com" --out api.har
+# Keep every request, including static resources
+http-forge capture --url https://app.example.com --all --out everything.har
+
+# Capture browser traffic and turn it into a collection with generated assertions.
+# Captures matching existing requests are recorded as history instead.
+http-forge capture --url https://app.example.com --generate --name "Captured API"
+http-forge capture --url https://app.example.com --run   # import + run in one command
+
+# Serve a local mock API from a collection, OpenAPI spec, or a description
+http-forge mock --collection "Payments API" --port 3001
+http-forge mock --collection "Payments API" --ai
+http-forge mock --spec ./openapi.yaml
+http-forge mock --intent "A todo list API with list, create and delete"
+
+# List or print workspace skills (.http-forge/skills/)
+http-forge skills list
+http-forge skills run generate-tests
+```
+
+All run modes (`run request`, `run collection`, `run folder`, `run suite`) accept `--agent` for LLM-friendly JSON output with `summary`, `failedRequests`, and `nextSteps`.
 
 ### Suggest and apply environment variables
 

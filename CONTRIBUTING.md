@@ -11,7 +11,7 @@ HTTP Forge is a multi-repo workspace. Some repos are **public** (open to externa
 | `http-forge` | VS Code extension (UI, webviews, commands) | Public |
 | `http-forge.cli` | CLI and headless runner | Public |
 | `http-forge.codegen` | TypeScript client generation | Public |
-| `http-forge.flow` | Standalone `.flow.js` runner | Public |
+| `http-forge.flow` | Legacy standalone `.flow.js` runner | Archived (2026-12-18) |
 | `http-forge.playwright` | Playwright integration | Public |
 | `http-forge.core` | Runtime engine (execution, collections, MCP, AI, OpenAPI) | **Private** (maintainer-only) |
 | `http-forge.ai` | MCP config dashboard | Public |
@@ -26,7 +26,7 @@ HTTP Forge is a multi-repo workspace. Some repos are **public** (open to externa
 
 ## Getting started
 
-> **Note:** `http-forge.core` is a private repository. External contributors can work on the public repos (`http-forge`, `http-forge.cli`, `http-forge.codegen`, `http-forge.flow`, `http-forge.playwright`). Core changes require maintainer access.
+> **Note:** `http-forge.core` is a private repository. External contributors can work on the public repos (`http-forge`, `http-forge.cli`, `http-forge.codegen`, `http-forge.playwright`). Core changes require maintainer access. `http-forge.flow` is archived and no longer accepting contributions — use persisted suites (`{suite-id}/suite.json`) with `http-forge run` instead of `.flow.js`.
 
 1. Clone the public repos you need into a common parent directory.
 2. Install dependencies:

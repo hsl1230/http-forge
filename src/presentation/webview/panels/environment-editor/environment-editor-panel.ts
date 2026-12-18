@@ -116,6 +116,7 @@ export class EnvironmentEditorPanel implements IWebviewMessenger {
                 ]
             }
         );
+        panel.iconPath = vscode.Uri.joinPath(extensionUri, 'resources', 'icons', 'environment.svg');
 
         EnvironmentEditorPanel.currentPanel = new EnvironmentEditorPanel(panel, extensionUri, selectedEnvironment);
     }

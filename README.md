@@ -29,7 +29,7 @@ Coming from Postman, Bruno, or Thunder Client? Import and run in under a minute.
 | **Design** (manual or from intent) | Create an API by hand (import OpenAPI, build requests) or let AI design one from a plain-English intent | 
 | **Discover** (from source code) | Scan a backend project for endpoints with provenance and confidence |
 | **Generate** | Turn endpoints into requests, suites, flows, and workflow chains |
-| **Edit** (CRUD · Import · Refine) | Create, read, update, delete requests; import Postman/OpenAPI; refine bodies, assertions, environments |
+| **Edit** (CRUD · Import · Refine) | Create, read, update, delete requests; import Postman/OpenAPI/HAR; refine bodies, assertions, environments |
 | **Run** | Execute requests, collections, folders, or suites (HTTP + WebSocket + Socket.IO) |
 | **Report** | Inspect results, diagnose failures, generate HTML/JUnit/Markdown reports |
 | **Fix ↺** | Heal assertions, regenerate stale suites, re-run until green |
@@ -52,7 +52,11 @@ The extension, CLI, and MCP server share one workspace: design in the editor, au
 ## ⚡ Quickstart
 
 1. `npm install -g @http-forge/cli && http-forge launch --examples`
-2. Open the HTTP Forge panel, explore the preloaded sample collections, and send a request to try it out
+   - Clones the `http-forge.examples` repo into `~/.http-forge-launcher/http-forge.examples` (reused on later runs) and activates its demo environment.
+   - Serves that examples workspace in the local web workbench and opens it in your browser, so you can explore preloaded collections, environments, and suites and send a request right away.
+   - Add `--vscode` to open the same examples in the HTTP Forge VS Code profile instead.
+2. Prefer your own project? Run `http-forge view --open` to serve your workspace's QA workbench (docs, request runner, suite editor) in the browser — no VS Code required.
+3. Or open the HTTP Forge panel in VS Code and point it at any folder containing a `.http-forge/` workspace.
 
 Full walkthrough (AI tests, collections, suites, CLI): [Getting Started](docs/user-guide/getting-started.md)
 
@@ -67,7 +71,7 @@ Build requests, inspect responses, and iterate fast — all without leaving VS C
 Ask GitHub Copilot to generate tests, then shape them your way before the first run — adjust CRUD requests and chain them into flows, import an existing Postman collection or OpenAPI spec, refine assertions, bodies, and scripts. Then run, read the report, and when something fails, the agent proposes a fix and re-runs until green. **Every generated assertion is editable and every proposed fix is reviewable.** HTTP Forge ships a native, published MCP server — no build-from-source step.
 
 ### 🏗️ Design an API from an intent
-Tell HTTP Forge "I need a shopping cart" and it designs the whole API — endpoints, DTOs, auth — as an OpenAPI spec, imports it as a collection, and generates the test suite, runnable flow, workflow chains, and docs in one reviewable package. Run it from the Command Palette (**HTTP Forge: Design an API from Intent (AI)**), from the CLI (`http-forge architect`), or via the `design_api_from_intent` MCP tool.
+Tell HTTP Forge "I need a shopping cart" and it designs the whole API — endpoints, DTOs, auth — as an OpenAPI spec, imports it as a collection, and generates the test suite, workflow chains, docs (plus a legacy `.flow.js` artifact) in one reviewable package. Run it from the Command Palette (**HTTP Forge: Design an API from Intent (AI)**), from the CLI (`http-forge architect`), or via the `design_api_from_intent` MCP tool.
 
 ### 🔍 Discover your backend & keep tests in sync
 The **Discovered APIs** tree view (**HTTP Forge: Discover APIs**) scans the workspace folder with six framework providers — Express, Nest, Fastify, AWS Lambda, Spring, and FastAPI — and lists every endpoint grouped by framework, with method, path, confidence, and source provenance. If `http-forge inventory build --out .http-forge/inventory.json` has produced a snapshot, the tree merges those OpenAPI/HAR/cURL/collection endpoints with live source-code results and adds a **Filter Discovered APIs by Source** action. Right-click an endpoint (or a framework group) to act without leaving the editor:
@@ -156,8 +160,13 @@ Your OpenAPI contract is not just for import or export — it can also be reused
 ✅ Design a full API from a plain-English intent — endpoints, DTOs, auth, tests, flow, and docs in one reviewable package (`HTTP Forge: Design an API from Intent (AI)`)  
 ✅ Workspace business context — drop Confluence exports, Jira summaries, or ADRs into `.http-forge/knowledge/**/*.md` and every AI analysis (assertions, env suggestions, coverage, collection enhancement) is grounded in them  
 ✅ Auto-generate request bodies and test scripts from natural language  
+✅ BYOK or Copilot — configure OpenAI, Anthropic, or a custom OpenAI-compatible endpoint once and every AI feature uses it (architect, QA, env/collection enhancement, MCP, inline completion)  
+✅ Inline AI autocomplete in script editors — optional ghost text in the Request Tester and suite flow editor (`httpForge.ai.autocomplete.enabled`, aggressive/debounced/manual trigger modes) plus Ctrl+Shift+Space manual completion and cached suggestions  
+✅ Mock server from a collection, OpenAPI spec, or natural-language description (`HTTP Forge: Start Mock Server`)  
 ✅ Scan collections for hardcoded values → replace with `{{ENV_VAR}}`  
-✅ Analyse test coverage against OpenAPI specs  
+✅ Analyze test coverage against OpenAPI specs  
+✅ Coverage report dashboard with trends over stored runs and HTML export (`HTTP Forge: Show Test Coverage Report`)  
+✅ Reusable agent skills under `.http-forge/skills/` — list/open/create from **HTTP Forge: Skills (AI Agent)**, load via MCP/CLI, and injected into AI prompts with workspace knowledge  
 ✅ Heal broken assertions after API changes  
 ✅ Open GitHub Copilot Chat with suite failure context to analyse failed requests faster  
 ✅ Generate negative/edge-case test scenarios  
@@ -188,7 +197,7 @@ Your OpenAPI contract is not just for import or export — it can also be reused
 ### 📁 Collections
 ✅ Git-friendly folder structure — one file per request  
 ✅ Discovered APIs tree view — endpoints from the workspace's backend (Express/Nest/Fastify/Lambda/Spring/FastAPI) grouped by framework, with confidence + source tooltips  
-✅ Import Postman v2.1, export OpenAPI 3.0  
+✅ Import Postman v2.1 and HAR captures, export OpenAPI 3.0  
 ✅ Drag & drop, duplicate, file-watching auto-reload  
 ✅ Run collections or folders directly from the tree, including folders whose names contain `/`  
 ✅ Cross-collection test suites with iterations  

@@ -1,6 +1,6 @@
 import { EnvSuggestion, ICollectionService, IEnvironmentConfigService, applyEnvSuggestionsToItems, scanCollectionForEnvVarsWithAi } from '@http-forge/core';
 import * as vscode from 'vscode';
-import { CopilotAiProvider } from '../../../../../infrastructure/copilot-ai-provider';
+import { resolveAiProvider } from '../../../../../infrastructure/ai-provider-factory';
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
 import { IPanelContextProvider } from '../interfaces';
 
@@ -55,7 +55,7 @@ export class SuggestEnvHandler implements IMessageHandler {
     }
 
     try {
-      const provider = new CopilotAiProvider();
+      const provider = await resolveAiProvider();
       const suggestions = await scanCollectionForEnvVarsWithAi(collection, provider, this.collectionService);
       messenger.postMessage({ command: 'envScanResult', suggestions, collectionName: collection.name });
     } catch (err: any) {
