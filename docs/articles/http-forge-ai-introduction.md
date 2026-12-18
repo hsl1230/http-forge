@@ -94,7 +94,7 @@ The agent will:
 - Generate an OpenAPI 3.0 spec from the intent
 - Import it as a collection with all endpoints
 - Create test suites with assertions
-- Generate runnable flow files and workflow chains
+- Generate workflow chains (plus a legacy `.flow.js` artifact; the standalone `http-forge.flow` runner is archived)
 - Produce documentation
 
 ### 2. Discover Endpoints from Source Code
