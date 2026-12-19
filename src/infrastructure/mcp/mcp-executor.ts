@@ -20,6 +20,7 @@ import {
     CACHE_BUSTING_TOOLS,
     FileAssertionRepairAuditLog,
     FileMcpMutationAuditLog,
+    SharedProposalRegistry,
     ResultStorageService,
     runCollection as coreRunCollection,
     runRequest as coreRunRequest,
@@ -126,6 +127,7 @@ function applyMcpBodyTruncation(result: unknown, include: string[]): unknown {
 
 export class McpExecutor {
     private readonly runStore = new McpRunStore();
+    private readonly proposalRegistry = new SharedProposalRegistry();
 
     constructor(
         private readonly collectionService: ICollectionService,
@@ -203,6 +205,7 @@ export class McpExecutor {
             assertionRepairAuditLog: new FileAssertionRepairAuditLog(this.configService.getWorkspacePath()),
             mcpMutationAuditLog: new FileMcpMutationAuditLog(this.configService.getWorkspacePath()),
             auditSource: 'extension',
+            proposalRegistry: this.proposalRegistry,
             ...(this.extensionUri ? { docsPath: `${this.extensionUri.fsPath}/resources/docs` } : {}),
             ...(this.aiProvider ? { aiProvider: this.aiProvider } : {}),
             assertionRepairApproval: async (approval) => {

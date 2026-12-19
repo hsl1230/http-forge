@@ -427,7 +427,7 @@ export function handleRunDiagnosisResult(message) {
     const truncated = diagnosis?.truncated
         ? `<p class="diagnosis-note">Showing ${diagnosis.diagnosed} of ${diagnosis.totalFailures} failures. Use the result list to inspect the remaining requests.</p>`
         : '';
-    const content = clusters.length === 0
+    const clustersContent = clusters.length === 0
         ? '<p class="diagnosis-note">No failures were available to classify.</p>'
         : clusters.map(cluster => {
             const requests = (cluster.affectedRequests || []).map(request => {
@@ -449,7 +449,20 @@ export function handleRunDiagnosisResult(message) {
             }).join('');
             return `<article class="diagnosis-cluster"><div class="diagnosis-cluster-title"><strong>${escapeHtml(cluster.category)}</strong><span>${cluster.failureCount} failure(s) · ${escapeHtml(cluster.confidence)} confidence</span></div><code>${escapeHtml(cluster.reasonCode)}</code><p>${escapeHtml(cluster.nextAction)}</p><ul>${requests}</ul></article>`;
         }).join('');
-    panel.innerHTML = `${header}${truncated}${content}`;
+    const cascadeGroups = diagnosis?.cascadeGroups || [];
+    const memberLink = (member) => {
+        const resultIndex = findResultIndex(member);
+        const label = `${escapeHtml(member.requestName)} · iteration ${member.iteration} · ${escapeHtml(member.category)}`;
+        return resultIndex >= 0
+            ? `<li><button type="button" class="diagnosis-request-link" data-result-index="${resultIndex}" title="Open request result">${label}</button></li>`
+            : `<li>${label}</li>`;
+    };
+    const cascadeContent = cascadeGroups.length === 0 ? '' : `<section class="diagnosis-cascade"><h4>Likely cascades</h4>${cascadeGroups.map(group => {
+        const deps = (group.dependencies || []).map(dep => `${dep.fromRequestId} → ${dep.toRequestId} ({{${dep.variable}}})`).join(', ');
+        const members = [group.root, ...(group.members || [])].filter(Boolean).map(memberLink).join('');
+        return `<details class="cascade-group"><summary><strong>${escapeHtml(group.rootRequestName)}</strong> → ${group.originalFailureCount} failure(s) · ${escapeHtml(group.confidence)} confidence</summary><p>${escapeHtml(group.note || 'Downstream failures likely depend on this root cause.')}</p><ul>${members}</ul><small>Dependencies: ${escapeHtml(deps)}</small></details>`;
+    }).join('')}</section>`;
+    panel.innerHTML = `${header}${truncated}${clustersContent}${cascadeContent}`;
     panel.querySelector('[data-close-diagnosis]')?.addEventListener('click', () => panel.classList.add('hidden'));
     panel.querySelectorAll('[data-result-index]').forEach(button => {
         button.addEventListener('click', () => {

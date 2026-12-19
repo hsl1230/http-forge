@@ -2,6 +2,7 @@
 
 import {
   buildResultFileName,
+  buildRunCascadeGroups,
   buildRunFailureClusters,
   buildRunFailureEvidencePage,
   classifyRunFailures,
@@ -116,7 +117,8 @@ export class RunDiagnosisHandler implements IMessageHandler {
         ).catch(() => undefined),
       ));
       const details = detailResults.filter((value): value is FullResultDetails => value !== undefined);
-      const classifications = classifyRunFailures(details.map(toDiagnosticInput));
+      const diagnosticInputs = details.map(toDiagnosticInput);
+      const classifications = classifyRunFailures(diagnosticInputs);
       const evidencePage = buildRunFailureEvidencePage(details.map(toEvidenceInput), MAX_FAILURES);
       const evidenceIdByRequest = new Map<string, string>();
       details.forEach((detail, index) => {
@@ -133,6 +135,15 @@ export class RunDiagnosisHandler implements IMessageHandler {
           diagnosed: classifications.length,
           truncated: manifest.stats.failed > details.length || evidencePage.truncated,
           clusters: buildRunFailureClusters(classifications, evidenceIdByRequest),
+          cascadeGroups: buildRunCascadeGroups({
+            results: diagnosticInputs,
+            classifications,
+            suite,
+            evidenceIdByFailure: new Map(classifications.map((c) => {
+              const id = evidenceIdByRequest.get(`${c.requestId}\u0000${c.iteration}`);
+              return [`${c.requestId}\u0000${c.iteration}`, id ? [id] : []] as const;
+            })),
+          }),
           evidence: evidencePage.evidence,
         },
       });
