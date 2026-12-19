@@ -19,6 +19,7 @@ import {
     buildPromptResult,
     CACHE_BUSTING_TOOLS,
     FileAssertionRepairAuditLog,
+    FileMcpMutationAuditLog,
     ResultStorageService,
     runCollection as coreRunCollection,
     runRequest as coreRunRequest,
@@ -178,6 +179,7 @@ export class McpExecutor {
             resultStorage: new ResultStorageService(this.configService),
             workspaceFolder: this.configService.getWorkspacePath(),
             assertionRepairAuditLog: new FileAssertionRepairAuditLog(this.configService.getWorkspacePath()),
+            mcpMutationAuditLog: new FileMcpMutationAuditLog(this.configService.getWorkspacePath()),
             ...(this.extensionUri ? { docsPath: `${this.extensionUri.fsPath}/resources/docs` } : {}),
             ...(this.aiProvider ? { aiProvider: this.aiProvider } : {}),
             assertionRepairApproval: async (approval) => {
