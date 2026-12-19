@@ -5,6 +5,7 @@
  */
 
 import * as vscode from 'vscode';
+import { UNTRUSTED_DATA_POLICY, untrustedEvidenceBlock } from '@http-forge/core';
 import { IWebviewMessenger } from '../../../shared-interfaces';
 import { AiOperations } from './ai-operations';
 
@@ -38,13 +39,18 @@ export class AiCopilotHandler {
         (message.responseBody ? `\nResponse body:\n${message.responseBody.slice(0, 800)}` : '')
       : '';
 
+    const evidence = untrustedEvidenceBlock('COPILOT_REQUEST_EVIDENCE', [
+      `Request: ${message.method ?? 'GET'} ${message.url ?? ''}`,
+      responseBlock.trim(),
+      fileBlock.trim(),
+      this.ai.buildChatBlock(message.chatHistory),
+      this.ai.buildHistoryBlock(message.historyContext),
+    ].filter(Boolean).join('\n'));
     const query = this.ai.buildCopilotQuery(
       `Generate a ${phase} JavaScript pm.js script for this HTTP request in HTTP Forge.\n\n` +
-      `Request: ${message.method ?? 'GET'} ${message.url ?? ''}\n` +
-      (message.description ? `Instruction: "${message.description}"\n` : '') +
-      fileBlock +
-      responseBlock +
-      `\nPlease:\n` +
+      (message.description ? `User instruction: "${message.description}"\n\n` : '') +
+      `${UNTRUSTED_DATA_POLICY}\n\n${evidence}\n\n` +
+      `Please:\n` +
       `1. Read the request files above — they contain the endpoint description, existing scripts (extend or improve, don't replace), and response schema.\n` +
       `2. Understand the business context from the description, the collection/suite in this workspace, and the backend source code (attach it if needed). ` +
       `If a Confluence/Jira MCP server is configured, it may add extra context — otherwise skip it.\n` +
@@ -77,14 +83,18 @@ export class AiCopilotHandler {
       : '';
 
     const truncatedBody = (message.body ?? '').slice(0, 1500);
+    const evidence = untrustedEvidenceBlock('COPILOT_REQUEST_EVIDENCE', [
+      `${message.method ?? 'GET'} ${message.url ?? ''}`,
+      `HTTP ${message.status ?? '?'}` + (message.contentType ? ` | ${message.contentType}` : ''),
+      (truncatedBody ? `Response body:\n${truncatedBody}` : ''),
+      fileBlock.trim(),
+      this.ai.buildChatBlock(message.chatHistory),
+      this.ai.buildHistoryBlock(message.historyContext),
+    ].filter(Boolean).join('\n'));
     const query = this.ai.buildCopilotQuery(
       `Generate comprehensive contract pm.test() assertions for this HTTP request in HTTP Forge.\n\n` +
-      `${message.method ?? 'GET'} ${message.url ?? ''}\n` +
-      `HTTP ${message.status ?? '?'}` +
-      (message.contentType ? ` | ${message.contentType}` : '') +
-      (truncatedBody ? `\nResponse body:\n${truncatedBody}` : '') +
-      fileBlock +
-      `\nPlease:\n` +
+      `${UNTRUSTED_DATA_POLICY}\n\n${evidence}\n\n` +
+      `Please:\n` +
       `1. Read the request files above — the \`responseSchema\` field is the authoritative contract. If present, generate assertions that verify EVERY constraint (required fields, types, formats, enums, ranges).\n` +
       `2. If no schema is present, infer the contract from the response body structure.\n` +
       `3. Also check business rules from the workspace collections/suites and backend source. If a Confluence/Jira MCP server is configured, use it as extra context — otherwise skip it.\n` +
@@ -151,9 +161,16 @@ export class AiCopilotHandler {
         history.slice(-6).map(m => `${m.role === 'user' ? 'User' : 'AI'}: ${m.content.slice(0, 200)}`).join('\n')
       : '';
 
+    const evidence = untrustedEvidenceBlock('COPILOT_CHAT_EVIDENCE', [
+      requestSection,
+      responseSection,
+      historySection,
+      fileBlock,
+      priorContext,
+    ].filter(Boolean).join('\n'));
     const query = this.ai.buildCopilotQuery(
       `I'm using HTTP Forge (a VS Code API testing extension) and need help with the following request.\n\n` +
-      `${requestSection}\n\n${responseSection}${historySection}${fileBlock}${priorContext}\n\n` +
+      `${UNTRUSTED_DATA_POLICY}\n\n${evidence}\n\n` +
       `My question: ${message.newMessage ?? 'Please help me with this API request.'}`
     );
 
@@ -202,11 +219,15 @@ export class AiCopilotHandler {
       (message.contentType ? ` | ${message.contentType}` : '') +
       (truncatedResponseBody ? `\nResponse body:\n${truncatedResponseBody}` : '');
 
+    const evidence = untrustedEvidenceBlock('COPILOT_ASSERTION_EVIDENCE', [
+      requestLine,
+      responseBlock,
+      fileRefBlock.trim(),
+    ].filter(Boolean).join('\n'));
     const query = this.ai.buildCopilotQuery(
       `I need high-quality business-level pm.test() assertions for this HTTP request.\n\n` +
-      `${requestLine}\n${responseBlock}\n` +
-      fileRefBlock +
-      `\nPlease:\n` +
+      `${UNTRUSTED_DATA_POLICY}\n\n${evidence}\n\n` +
+      `Please:\n` +
       `1. Read the context files above — they contain the request description (business intent), ` +
       `existing assertions (don't duplicate), response schema (contract), and call history (patterns).\n` +
       `2. **Gather additional business context** (priority order):\n` +

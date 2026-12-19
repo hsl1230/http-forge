@@ -209,7 +209,7 @@ export class McpServerService {
                 const requestedVersion = rpc.params?.protocolVersion;
                 return {
                     protocolVersion: negotiateMcpProtocolVersion(requestedVersion),
-                    capabilities: { tools: {}, prompts: {} },
+                    capabilities: { tools: {}, prompts: {}, resources: {} },
                     serverInfo: { name: 'http-forge', version: '1.0.0' },
                     instructions:
                         'You are assisting with HTTP API testing via HTTP Forge. ' +
@@ -298,6 +298,15 @@ export class McpServerService {
                     (promptArgs ?? {}) as Record<string, string>
                 );
                 return result;
+            }
+
+            case 'resources/list':
+                return { resources: await this.executor.listResources() };
+
+            case 'resources/read': {
+                const uri = rpc.params?.uri;
+                if (typeof uri !== 'string' || !uri) throw new Error('Missing resource uri');
+                return { contents: [await this.executor.readResource(uri)] };
             }
 
             default:

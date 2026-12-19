@@ -1,4 +1,4 @@
-import { ICollectionService, UNTRUSTED_DATA_POLICY } from '@http-forge/core';
+import { ICollectionService, UNTRUSTED_DATA_POLICY, redactSensitiveText } from '@http-forge/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -96,7 +96,7 @@ export class AiOperations {
       `> you may consult it as extra context; otherwise skip it.\n` +
       `>\n` +
       `> **No backend code?** Ask the user to attach the relevant service/controller/domain model files.`;
-    return (prompt + mcpFallback).slice(0, 3500);
+    return redactSensitiveText(prompt + mcpFallback).slice(0, 3500);
   }
 
   /** Request directory URI for the current request, when it exists on disk. */

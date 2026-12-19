@@ -32,7 +32,9 @@ import {
     IEnvironmentConfigService,
     ITestSuiteService,
     MCP_PROMPTS,
+    listMcpResources,
     McpRunStore,
+    readMcpResource,
     parseMcpToolName,
     resolveFolderToken,
     resolveToken,
@@ -163,7 +165,27 @@ export class McpExecutor {
 
     /** Build a prompt result for the given prompt name and arguments. */
     async callPrompt(name: string, args: Record<string, string>): Promise<PromptResult> {
-        return buildPromptResult(name, args, this.collectionService, this.runStore);
+        return buildPromptResult(name, args, this.collectionService, this.runStore, this.configService.getWorkspacePath());
+    }
+
+    /** List read-only MCP resources for this workspace. */
+    async listResources() {
+        return listMcpResources({
+            collectionService: this.collectionService,
+            testSuiteService: this.testSuiteService,
+            runStore: this.runStore,
+            workspaceFolder: this.configService.getWorkspacePath(),
+        });
+    }
+
+    /** Read one MCP resource by URI. */
+    async readResource(uri: string) {
+        return readMcpResource(uri, {
+            collectionService: this.collectionService,
+            testSuiteService: this.testSuiteService,
+            runStore: this.runStore,
+            workspaceFolder: this.configService.getWorkspacePath(),
+        });
     }
 
     /**
@@ -180,6 +202,7 @@ export class McpExecutor {
             workspaceFolder: this.configService.getWorkspacePath(),
             assertionRepairAuditLog: new FileAssertionRepairAuditLog(this.configService.getWorkspacePath()),
             mcpMutationAuditLog: new FileMcpMutationAuditLog(this.configService.getWorkspacePath()),
+            auditSource: 'extension',
             ...(this.extensionUri ? { docsPath: `${this.extensionUri.fsPath}/resources/docs` } : {}),
             ...(this.aiProvider ? { aiProvider: this.aiProvider } : {}),
             assertionRepairApproval: async (approval) => {

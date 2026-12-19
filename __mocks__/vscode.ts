@@ -11,8 +11,13 @@ export const commands = {
   registerCommand: () => ({})
 };
 
+export const extensions = {
+  getExtension: () => ({})
+};
+
 export default {
   window,
   workspace,
-  commands
+  commands,
+  extensions
 };
