@@ -68,6 +68,18 @@ up-cookie: session=xyz    → up-cookie: ***
 | Environment files (`environments/*.local.json`) | Yes | No redaction needed — these are source files |
 | Request files (`request.json`, `body.json`) | No | No redaction needed — contain `{{variable}}` templates, not resolved values |
 
+## 1.3.0 — AI/MCP boundary, previews, audit and metrics
+
+These protections are in addition to persisted-file redaction above:
+
+- **MCP result boundary:** every generic MCP result is projected through the shared redaction boundary before leaving the tool dispatcher. Sensitive headers, query/body fields, environment variable values and response excerpts become `***`; placeholders are non-reversible. Execution, response capture and persisted results still receive real values for debugging and retries.
+- **Untrusted evidence framing:** API responses, request bodies, run history, workspace knowledge and Copilot Chat inline data are wrapped in `UNTRUSTED_*` markers with the shared policy. Attached files are user-selected context and are reviewed by the user. Prompt content never grants tool authorization or approval.
+- **Preview and proposal binding:** `dryRun:true` mutation previews and assertion/structural proposals carry a SHA-256 hash. Applying with a stale/mismatched hash is rejected, and deletes still require `confirm:true`. Apply/reject actions are explicit and metadata-audited.
+- **Audit logs:** `.http-forge/audit/assertion-repairs.jsonl` and `.http-forge/audit/mutations.jsonl` contain identifiers, tool/target, hashes, provenance (`source`) and timestamps only — never scripts, bodies or environment values. Retention is bounded (`maxEntries` / default 5000) and local readers expose the events. Audit writes do not change read-only profile tool lists.
+- **Local-first metrics:** `HTTP_FORGE_AI_METRICS=1` optionally records count-only events (proposal generated/applied/rejected, verification outcomes, and retained/edited/rejected-removed artifact outcomes) in `.http-forge/metrics/ai-loop.json`. No request content, headers, URLs or secrets are recorded and there is no upload path; disabled by default.
+
+Pattern-based redaction and tracked-secret replacement still have limits (unknown secrets in arbitrary free text may pass through). Do not treat prompt-injection regression tests as proof that arbitrary models are immune.
+
 ## Best Practices
 
 1. **Use `.local.json` files for secrets** — Store passwords, API keys, and tokens in `{env}.local.json` or `_global.local.json`. These files are gitignored by convention.

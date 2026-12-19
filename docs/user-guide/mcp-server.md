@@ -1143,13 +1143,19 @@ After every run, if some requests have no `pm.test()` assertions, the response i
 
 ### MCP Prompts
 
-In addition to tools, the server exposes three **MCP Prompts** (`prompts/list` + `prompts/get`). Prompts return structured messages that the AI host passes directly to the connected LLM — enabling deeper analysis without any extra configuration.
+In addition to tools, the server exposes **MCP Prompts** (`prompts/list` + `prompts/get`). Prompts return structured messages that the AI host passes directly to the connected LLM — enabling deeper analysis without any extra configuration.
+
+The server also exposes bounded read-only **MCP resources** (`resources/list` + `resources/read`) using the `http-forge://` scheme: collections, suites, latest/selected runs, and the workspace agent guide. Tool results use a shared additive envelope, a 64 KB byte budget with explicit truncation metadata and a follow-up `detail:"summary"` action, and optional `detail: "summary"` projection. Mutating tools accept `dryRun:true` plus `previewHash`; linked proposal/preview hashes must match before apply. Set `mcp.toolProfile` (`full`, `read-only`, `execution`, `diagnose`, `maintain`, `author`) to select deterministic tool presets; the default remains `full`/existing behavior.
 
 | Prompt | When triggered | What it does |
 |---|---|---|
 | `analyze-test-failure` | Automatically after any failed run (via `_nextStep`), or on demand | LLM diagnoses root cause and suggests fixes for each failure, using the full request/response context |
 | `suggest-assertions` | Automatically when ≤ 50% of requests lack assertions (via `_suggestions`), or on demand | LLM writes `pm.test()` scripts based on the request definition and observed response |
 | `review-collection` | Automatically when > 50% of requests lack assertions (via `_suggestions`), or on demand | LLM reviews collection structure, naming, coverage gaps, and assertion quality |
+| `diagnose-and-repair` | On demand after a failed run | Guides deterministic diagnosis, assertion repair preview, and the explicit approval/apply/verify path |
+| `drift-maintenance` | On demand after source drift | Plans `check_drift` → `propose_update` review without auto-applying changes |
+| `assertion-quality` | On demand for weak assertion suggestions | Applies the assertion-quality rubric and flags tautological/status-only/observed-behavior tests |
+| `run-review` | On demand for a completed run | Summarizes failures, coverage gaps, and deterministic next actions |
 
 **Typical auto-diagnosis flow (async run):**
 
@@ -1197,6 +1203,7 @@ Add an `mcp` section to control what gets exposed and how:
     "toolPrefix": "",
     "maxRequestsPerCall": 500,
     "toolMode": "auto",
+    "toolProfile": "full",
     "drilldownThreshold": 100,
     "toolPageSize": 200,
     "cors": {
@@ -1213,6 +1220,7 @@ Add an `mcp` section to control what gets exposed and how:
 | `toolPrefix` | string | `""` | Prefix for every tool name, e.g. `"acme_"` → `acme_request__...` |
 | `maxRequestsPerCall` | number | `500` | Safety cap on requests per collection/suite call. Prevents runaway executions. (min 1, max 10000) |
 | `toolMode` | string | `"auto"` | How tools are exposed: `"auto"` (recommended), `"drilldown"`, or `"flat"`. See [Tool modes](#tool-modes--flat-vs-drill-down). |
+| `toolProfile` | string | `"full"` | Optional capability profile applied after tool mode: `full`, `read-only` (annotation-derived; never exposes writers), `execution`, `diagnose`, `maintain`, or `author`. |
 | `drilldownThreshold` | number | `100` | In `"auto"` mode, switch to drill-down once the per-request tool count would exceed this. (min 10, max 500) |
 | `toolPageSize` | number | `200` | Max tools per `tools/list` page. `0` disables pagination. (min 10, max 1000) |
 | `cors.allowedOrigins` | string[] | `["http://localhost","http://127.0.0.1"]` | Origins the server accepts cross-origin requests from. |
@@ -1246,6 +1254,14 @@ Add an `mcp` section to control what gets exposed and how:
 - `get_failed_requests`
 - `get_request_result`
 - `cancel_run`
+- `diagnose_run`
+- `compare_runs`
+- `get_run_baseline`
+- `list_run_history`
+- `list_proposals`
+- `get_proposal`
+- `reject_proposal`
+- `validate_response_contract`
 - `set_variable`
 
 ### Collection management

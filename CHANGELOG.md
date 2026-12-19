@@ -5,6 +5,24 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.3.0 - 2026-12-19
+
+### Added
+
+- **Agent-native MCP surface:** the extension's MCP server now shares the new envelope/budget/redaction boundary, precise output schemas, tool profiles, guided prompts, bounded resources, proposal listing/preview/reject, baseline/history tools and contract validation exposed by core.
+- **Diagnosis UI:** the Test Suite diagnosis panel now renders expandable cross-request cascade groups (with dependency/evidence details and links back to the original request results) while keeping the flat cluster view.
+- **Trust boundary:** Copilot Chat inline request/response/chat/history data is wrapped in untrusted-evidence markers and redacted; attached file context remains user-reviewable. Diagnosis/audit hooks now record the extension as the audit source.
+- **Proposal and audit wiring:** assertion-repair and structural-improvement proposals are registered with the shared proposal registry; structural apply accepts optional `proposalId`/`proposalHash`.
+
+### Changed
+
+- Updated `@http-forge/core` dependency to `^1.3.0`.
+- Rebuilt checked-in webview bundles for the cascade diagnosis UI.
+
+### Fixed
+
+- Stale preview/proposal hashes and mismatched proposal approvals are rejected; the diagnosis panel keeps original failures visible alongside cascade groups.
+
 ## 1.2.3 - 2026-12-16
 
 ### Added
