@@ -139,6 +139,50 @@ describe('extension MCP HTTP adapter contract', () => {
     });
   });
 
+  it('recovers after a failed start when the port is already in use', async () => {
+    const port = await freePort();
+    const blocker = http.createServer();
+    await new Promise<void>((resolve, reject) => {
+      blocker.once('error', reject);
+      blocker.listen(port, '127.0.0.1', () => resolve());
+    });
+
+    try {
+      const registry = {
+        buildToolList: async () => [DIAGNOSE_TOOL],
+      } as unknown as McpToolRegistry;
+      const executor = {
+        call: async () => '{}',
+        getPromptList: () => [],
+        callPrompt: async () => ({ description: '', messages: [] }),
+      } as unknown as McpExecutor;
+      service = new McpServerService(registry, executor, port, undefined, process.cwd());
+
+      await expect(service.start()).rejects.toThrow(/already in use/);
+      expect(service.isRunning()).toBe(false);
+
+      await new Promise<void>((resolve) => blocker.close(() => resolve()));
+
+      // A retry must bind the port instead of resolving against the failed instance.
+      await service.start();
+      expect(service.isRunning()).toBe(true);
+
+      const health = await new Promise<any>((resolve, reject) => {
+        http.get({ host: '127.0.0.1', port, path: '/health' }, (res) => {
+          let body = '';
+          res.setEncoding('utf8');
+          res.on('data', (chunk) => { body += chunk; });
+          res.on('end', () => resolve(JSON.parse(body)));
+        }).on('error', reject);
+      });
+      expect(health).toEqual({ status: 'ok', port });
+    } finally {
+      if (blocker.listening) {
+        await new Promise<void>((resolve) => blocker.close(() => resolve()));
+      }
+    }
+  });
+
   it('adds a structured diagnosis follow-up to failed run summaries without imperative instructions', async () => {
     const port = await start({
       call: async () => JSON.stringify({

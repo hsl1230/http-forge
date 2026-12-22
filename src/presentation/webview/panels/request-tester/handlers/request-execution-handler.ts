@@ -1,4 +1,4 @@
-import { type ConsoleOutputSource, type ExecutionRequest, type IAsyncCookieService, IEnvironmentConfigService, type IHttpRequestService, type IRequestHistoryService, IRequestPreparer, type IScriptExecutor, type PreparedRequest, type RequestAuth, getSecretValues } from '@http-forge/core';
+import { type ConsoleOutputSource, type ExecutionRequest, type IAsyncCookieService, IEnvironmentConfigService, type IHttpRequestService, type IRequestHistoryService, IRequestPreparer, type IScriptExecutor, type PreparedRequest, type RequestAuth, getSecretValues, resolveCollectionVariables } from '@http-forge/core';
 import * as vscode from 'vscode';
 import { getServiceContainer } from '../../../../../infrastructure/services/service-container';
 import { trackRequestAndPromptReview } from '../../../../../commands/notices';
@@ -177,10 +177,9 @@ export class RequestExecutionHandler implements IMessageHandler {
     });
 
     if (collection) {
-      executorWithCollectionName.setCollectionVariables({
-        ...(collection.variables || {}),
-        ...collectionService.getCollectionVariableLocals(collection.id)
-      });
+      executorWithCollectionName.setCollectionVariables(
+        resolveCollectionVariables(collectionService, collection.id)
+      );
     }
 
     this.currentAbortController = new AbortController();
@@ -347,12 +346,7 @@ export class RequestExecutionHandler implements IMessageHandler {
     messenger: IWebviewMessenger
   ): void {
     const collectionService = getServiceContainer().collection;
-    const collectionVariables = collectionId
-      ? {
-        ...collectionService.getCollectionVariables(collectionId),
-        ...collectionService.getCollectionVariableLocals(collectionId)
-      }
-      : {};
+    const collectionVariables = resolveCollectionVariables(collectionService, collectionId);
 
     messenger.postMessage({
       command: 'variablesUpdated',

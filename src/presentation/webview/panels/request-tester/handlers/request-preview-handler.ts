@@ -1,4 +1,11 @@
-import { type ICollectionService, type IEnvironmentConfigService, type IHttpRequestService } from '@http-forge/core';
+import {
+  createScopedResolver,
+  createVariableScope,
+  resolveCollectionVariables,
+  type ICollectionService,
+  type IEnvironmentConfigService,
+  type IHttpRequestService
+} from '@http-forge/core';
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
 import { IPanelContextProvider } from '../interfaces';
 
@@ -55,15 +62,23 @@ export class RequestPreviewHandler implements IMessageHandler {
     }
 
     try {
-      const extraVariables = this.buildExtraVariables(resolvedEnv.variables || {}, sessionVariables);
+      const scope = createVariableScope(this.envConfigService, {
+        environment: resolvedEnv.variables || {},
+        collectionVariables: resolveCollectionVariables(
+          this.collectionService,
+          this.contextProvider.getCollectionId() ?? undefined
+        ),
+        localVariables: sessionVariables
+      });
+      const resolver = createScopedResolver(scope);
       const endpointUri = request?.path || request?.url || '';
-      const resolvedEndpointUri = this.envConfigService.resolveVariablesWithExtra(endpointUri, extraVariables, environment);
-      const resolvedParams = this.envConfigService.resolveVariablesInObjectWithExtra(request?.params || {}, extraVariables, environment);
-      let resolvedQuery = this.envConfigService.resolveVariablesInObjectWithExtra(request?.query || {}, extraVariables, environment);
+      const resolvedEndpointUri = resolver.resolveString(endpointUri, true);
+      const resolvedParams = resolver.resolveObject(request?.params || {}, true);
+      let resolvedQuery = resolver.resolveObject(request?.query || {}, true);
 
       if (request?.auth?.type === 'apikey' && request.auth.apikey) {
-        const keyName = this.envConfigService.resolveVariablesWithExtra(request.auth.apikey.key || '', extraVariables, environment);
-        const keyValue = this.envConfigService.resolveVariablesWithExtra(request.auth.apikey.value || '', extraVariables, environment);
+        const keyName = resolver.resolveString(request.auth.apikey.key || '', true);
+        const keyValue = resolver.resolveString(request.auth.apikey.value || '', true);
 
         if (request.auth.apikey.in === 'query') {
           resolvedQuery = { ...resolvedQuery, [keyName]: keyValue };
@@ -85,41 +100,5 @@ export class RequestPreviewHandler implements IMessageHandler {
         error: error?.message || String(error)
       });
     }
-  }
-
-  /**
-   * Build variables that should override the environment tier.
-   *
-   * `resolveVariablesWithExtra` places extras above environment variables, but
-   * collection variables are *lower* precedence than environment variables in the
-   * Postman cascade. Skip collection keys that the environment already defines;
-   * session/local writes (pm.variables.set) legitimately win over the environment.
-   */
-  private buildExtraVariables(
-    environmentVariables: Record<string, string>,
-    sessionVariables: Record<string, string>
-  ): Record<string, string> {
-    const collectionVariables = this.getCollectionVariables();
-    const collectionOverrides: Record<string, string> = {};
-
-    for (const [key, value] of Object.entries(collectionVariables)) {
-      if (!(key in environmentVariables)) {
-        collectionOverrides[key] = value;
-      }
-    }
-
-    return { ...collectionOverrides, ...sessionVariables };
-  }
-
-  private getCollectionVariables(): Record<string, string> {
-    const collectionId = this.contextProvider.getCollectionId();
-    if (!collectionId) {
-      return {};
-    }
-
-    return {
-      ...this.collectionService.getCollectionVariables(collectionId),
-      ...this.collectionService.getCollectionVariableLocals(collectionId)
-    };
   }
 }

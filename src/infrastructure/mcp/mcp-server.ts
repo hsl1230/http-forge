@@ -59,12 +59,18 @@ export class McpServerService {
 
     start(): Promise<void> {
         return new Promise((resolve, reject) => {
-            if (this.server) {
+            if (this.server?.listening) {
                 resolve();
                 return;
             }
+            // A previous start may have failed while binding the port. Discard
+            // that instance so a retry actually attempts to listen again.
+            if (this.server) {
+                try { this.server.close(); } catch { /* already closed */ }
+                this.server = null;
+            }
 
-            this.server = http.createServer((req, res) => {
+            const server = http.createServer((req, res) => {
                 // CORS — allow configured local origins
                 const allowedOrigins = this.configService?.getMcpConfig().cors.allowedOrigins
                     ?? ['http://localhost', 'http://127.0.0.1'];
@@ -102,26 +108,52 @@ export class McpServerService {
                 res.end();
             });
 
-            this.server.on('error', (err: NodeJS.ErrnoException) => {
+            this.server = server;
+
+            const onStartupError = (err: NodeJS.ErrnoException) => {
+                server.off('error', onStartupError);
+                if (this.server === server) {
+                    this.server = null;
+                }
+                try { server.close(); } catch { /* already closed */ }
                 if (err.code === 'EADDRINUSE') {
-                    reject(new Error(`Port ${this.port} is already in use. Change the MCP server port in settings.`));
+                    reject(Object.assign(
+                        new Error(
+                            `Port ${this.port} is already in use (possibly another HTTP Forge MCP server from another VS Code window or the CLI). ` +
+                            `Stop it or set "mcp.port" in .http-forge/http-forge.config.json.`
+                        ),
+                        { code: err.code }
+                    ));
                 } else {
                     reject(err);
                 }
-            });
+            };
+            server.once('error', onStartupError);
 
-            this.server.listen(this.port, '127.0.0.1', () => resolve());
+            server.listen(this.port, '127.0.0.1', () => {
+                server.off('error', onStartupError);
+                server.on('error', (err) => console.error('[MCP] Server error:', err));
+                resolve();
+            });
         });
     }
 
     stop(): Promise<void> {
         return new Promise((resolve) => {
-            if (!this.server) {
+            const server = this.server;
+            if (!server) {
                 resolve();
                 return;
             }
-            this.server.close(() => {
+            if (!server.listening) {
                 this.server = null;
+                resolve();
+                return;
+            }
+            server.close(() => {
+                if (this.server === server) {
+                    this.server = null;
+                }
                 resolve();
             });
         });
