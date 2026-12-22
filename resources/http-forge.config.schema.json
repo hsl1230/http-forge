@@ -272,7 +272,20 @@
           "default": "",
           "description": "Optional prefix added to every MCP tool name, e.g. \"acme_\"."
         },
-        "maxRequestsPerCall": {
+        "toolProfile": {
+      "type": "string",
+      "enum": [
+        "full",
+        "read-only",
+        "execution",
+        "diagnose",
+        "maintain",
+        "author"
+      ],
+      "default": "full",
+      "description": "MCP tool profile. 'full' exposes all tools; 'read-only' exposes only read-only tools."
+    },
+    "maxRequestsPerCall": {
           "type": "integer",
           "minimum": 1,
           "default": 500,

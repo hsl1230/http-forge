@@ -35,6 +35,7 @@ import {
     MCP_PROMPTS,
     listMcpResources,
     McpRunStore,
+    McpToolError,
     readMcpResource,
     parseMcpToolName,
     resolveFolderToken,
@@ -142,6 +143,20 @@ export class McpExecutor {
     async call(toolName: string, args: Record<string, any>): Promise<string> {
         const prefix = this.configService.getMcpConfig().toolPrefix ?? '';
         const bare = prefix && toolName.startsWith(prefix) ? toolName.slice(prefix.length) : toolName;
+
+        const profile = this.configService.getMcpConfig().toolProfile ?? 'full';
+        if (profile !== 'full') {
+            const allowedTools = await this.registry.buildToolList();
+            const allowedNames = new Set(allowedTools.map((tool) => {
+                const toolPrefix = this.configService.getMcpConfig().toolPrefix ?? '';
+                return toolPrefix && tool.name.startsWith(toolPrefix)
+                    ? tool.name.slice(toolPrefix.length)
+                    : tool.name;
+            }));
+            if (!allowedNames.has(bare)) {
+                throw new McpToolError('FORBIDDEN', `Tool "${toolName}" is not available under toolProfile "${profile}".`);
+            }
+        }
 
         if ((Object.values(GENERIC_TOOL_NAMES) as string[]).includes(bare)) {
             return JSON.stringify(await this.callGeneric(bare as GenericToolName, args), null, 2);

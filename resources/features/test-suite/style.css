@@ -2423,6 +2423,29 @@ body {
     color: var(--vscode-testing-iconFailed, #f14c4c);
 }
 
+.history-run-id-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.history-run-id {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 10px;
+    color: var(--vscode-descriptionForeground);
+    background: var(--vscode-textCodeBlock-background, rgba(255, 255, 255, 0.05));
+    border-radius: 3px;
+    padding: 1px 4px;
+    user-select: all;
+    word-break: break-all;
+}
+
+.history-run-id-row .btn-link {
+    font-size: 10px;
+    padding: 1px 4px;
+}
+
 .history-entry-actions {
     display: flex;
     gap: 8px;

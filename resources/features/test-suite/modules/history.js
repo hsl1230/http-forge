@@ -227,6 +227,10 @@ export function renderHistoryList() {
                     <span class="history-duration">${duration}</span>
                     <span class="history-iterations">${run.config.iterations} iter</span>
                 </div>
+                <div class="history-run-id-row">
+                    <code class="history-run-id">${escapeHtml(run.runId)}</code>
+                    <button class="btn-link history-copy-id-btn" data-run-id="${escapeHtml(run.runId)}" title="Copy run ID">Copy</button>
+                </div>
                 <div class="history-entry-actions">
                     <button class="btn-link history-load-btn" data-run-id="${escapeHtml(run.runId)}">Load</button>
                     <button class="btn-link danger history-delete-btn" data-run-id="${escapeHtml(run.runId)}">Delete</button>
@@ -248,6 +252,30 @@ export function renderHistoryList() {
         btn.addEventListener('click', () => {
             const runId = btn.dataset.runId;
             if (runId) deleteHistoryRun(runId);
+        });
+    });
+    elements.historyList.querySelectorAll('.history-copy-id-btn').forEach(btn => {
+        btn.addEventListener('click', async (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const runId = btn.dataset.runId;
+            if (!runId) return;
+            try {
+                await navigator.clipboard.writeText(runId);
+                const original = btn.textContent;
+                btn.textContent = 'Copied';
+                setTimeout(() => { btn.textContent = original || 'Copy'; }, 1200);
+            } catch {
+                // Fall back to selecting the adjacent run ID text.
+                const code = btn.parentElement?.querySelector('.history-run-id');
+                if (code) {
+                    const range = document.createRange();
+                    range.selectNodeContents(code);
+                    const selection = window.getSelection();
+                    selection?.removeAllRanges();
+                    selection?.addRange(range);
+                }
+            }
         });
     });
 }
