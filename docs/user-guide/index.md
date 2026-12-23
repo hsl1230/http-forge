@@ -23,6 +23,7 @@ This guide is split by how you use HTTP Forge. Start with the guide that matches
 - [History & Shared History](history-shared.md)
 - [Test Suites](test-suites.md) — node reference (`request`, `script`, `block`, `if`, `switch`, `for`, `while`), flow editing, running, results
 - [MCP Server](mcp-server.md) — expose your collections to AI agents (Claude, Copilot, etc.)
+- [MCP Tool Workflows](mcp-tool-workflows.md) — common MCP tool combinations and use cases
 - [AI Features](extension.md#11-ai-features) — enhance collections, BYOK, inline autocomplete, AI debugging, coverage reports, agent skills (Copilot or BYOK)
 - [Flows](flows.md)
 - [Security & Sensitive Data](security.md) — automatic redaction of tokens, passwords, credentials in persisted files
