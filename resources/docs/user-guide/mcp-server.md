@@ -20,10 +20,10 @@ The server negotiates the MCP protocol revision during `initialize`. On revision
 that support structured tool output, tools return `structuredContent` and
 advertise an `outputSchema`. Envelope-producing tools (including read and
 management tools such as `list_collections`) expose the deduplicated shared
-envelope in `structuredContent` — legacy top-level fields remain in the text
-JSON content block and under `data`. Flat-result tools expose their result
-object. Older revisions omit the schema and `structuredContent` and continue to
-receive the same JSON result in the text content block.
+envelope in `structuredContent`, and the text content block carries the same
+deduplicated JSON. Flat-result tools expose their result object. Older revisions
+omit the schema and `structuredContent` and receive the original text JSON with
+its legacy top-level fields.
 
 Run tools that fail validation or cannot find a requested artifact return the
 usual JSON-RPC error message plus a stable `error.data.code` such as

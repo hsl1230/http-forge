@@ -301,21 +301,28 @@ export class McpServerService {
                     /"uri"\s*:\s*"file:\/\/([^"]+)"/g,
                     (_, filePath) => `"uri":"http://127.0.0.1:${this.port}/report?path=${encodeURIComponent(filePath)}"`
                 );
-                // Append a Markdown link so the URL is clickable in Copilot Chat
-                const reportUrlMatch = rewritten.match(/"uri"\s*:\s*"(http:\/\/127\.0\.0\.1:[0-9]+\/report\?[^"]+)"/);
-                const linkSuffix = reportUrlMatch
-                    ? `\n\n[View HTML Report](${reportUrlMatch[1]})`
-                    : '';
-                const toolResult: Record<string, unknown> = { content: [{ type: 'text', text: rewritten + linkSuffix }] };
+                let structuredContent: Record<string, unknown> | undefined;
                 if (supportsStructuredMcpOutput(protocolVersion) && hasStructuredMcpOutputSchema(name)) {
                     try {
-                        const structuredContent = toMcpStructuredContent(JSON.parse(rewritten));
-                        if (structuredContent) {
-                            toolResult.structuredContent = structuredContent;
-                        }
+                        structuredContent = toMcpStructuredContent(JSON.parse(rewritten));
                     } catch {
                         // Preserve the text response for tools without JSON output.
                     }
+                }
+                // On structured-output revisions the text fallback carries the same
+                // deduplicated payload as structuredContent; legacy revisions keep the
+                // original full payload with its legacy top-level fields.
+                const contentText = structuredContent
+                    ? JSON.stringify(structuredContent, null, 2)
+                    : rewritten;
+                // Append a Markdown link so the URL is clickable in Copilot Chat
+                const reportUrlMatch = contentText.match(/"uri"\s*:\s*"(http:\/\/127\.0\.0\.1:[0-9]+\/report\?[^"]+)"/);
+                const linkSuffix = reportUrlMatch
+                    ? `\n\n[View HTML Report](${reportUrlMatch[1]})`
+                    : '';
+                const toolResult: Record<string, unknown> = { content: [{ type: 'text', text: contentText + linkSuffix }] };
+                if (structuredContent) {
+                    toolResult.structuredContent = structuredContent;
                 }
                 return toolResult;
             }
