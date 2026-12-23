@@ -388,6 +388,90 @@ export function exportStatisticsReport() {
     });
 }
 
+/** Request deterministic, value-safe diagnosis for the visible suite run. */
+export function requestRunDiagnosis() {
+    const runId = state.viewingHistoryRun || state.currentRunId;
+    if (!runId || !state.suiteId) return;
+    if (elements.runDiagnosisPanel) {
+        elements.runDiagnosisPanel.classList.remove('hidden');
+        elements.runDiagnosisPanel.textContent = 'Diagnosing failed requests…';
+    }
+    vscode.postMessage({
+        type: 'diagnoseRun',
+        suiteId: state.suiteId,
+        runId
+    });
+}
+
+/** Render bounded diagnosis clusters returned by the extension host. */
+export function handleRunDiagnosisResult(message) {
+    const panel = elements.runDiagnosisPanel;
+    if (!panel) return;
+    panel.classList.remove('hidden');
+    if (message.error) {
+        panel.textContent = `Could not diagnose this run: ${message.error}`;
+        return;
+    }
+
+    const diagnosis = message.diagnosis;
+    const evidenceById = new Map((diagnosis?.evidence || []).map(item => [item.evidenceId, item]));
+    const clusters = diagnosis?.clusters || [];
+    const results = (state.results || []).map(expandSummary);
+    const findResultIndex = (request) => results.findIndex(result =>
+        result.iteration === request.iteration &&
+        (request.requestId
+            ? result.requestId === request.requestId
+            : result.name === request.requestName)
+    );
+    const header = `<div class="diagnosis-heading"><strong>Run diagnosis</strong><span>${diagnosis?.diagnosed ?? 0} failure(s) analyzed</span><button type="button" class="btn-link" data-close-diagnosis>Close</button></div>`;
+    const truncated = diagnosis?.truncated
+        ? `<p class="diagnosis-note">Showing ${diagnosis.diagnosed} of ${diagnosis.totalFailures} failures. Use the result list to inspect the remaining requests.</p>`
+        : '';
+    const clustersContent = clusters.length === 0
+        ? '<p class="diagnosis-note">No failures were available to classify.</p>'
+        : clusters.map(cluster => {
+            const requests = (cluster.affectedRequests || []).map(request => {
+                const linkedEvidence = request.evidenceIds.map(id => {
+                    const item = evidenceById.get(id);
+                    if (!item) return '';
+                    const shapes = [
+                        ...(item.response?.body?.fields || []).map(field => `response ${field.path}: ${field.type}`),
+                        ...(item.failedAssertions?.names || []).map(name => `failed assertion: ${name}`),
+                    ].slice(0, 8);
+                    return `<div class="diagnosis-evidence"><span>${escapeHtml(id)}</span>${shapes.length ? `<small>${shapes.map(escapeHtml).join('<br>')}</small>` : ''}</div>`;
+                }).join('');
+                const resultIndex = findResultIndex(request);
+                const requestLabel = `${escapeHtml(request.requestName)} · iteration ${request.iteration}`;
+                const requestEntry = resultIndex >= 0
+                    ? `<button type="button" class="diagnosis-request-link" data-result-index="${resultIndex}" title="Open request result">${requestLabel}</button>`
+                    : `<span>${requestLabel}</span>`;
+                return `<li>${requestEntry}${linkedEvidence}</li>`;
+            }).join('');
+            return `<article class="diagnosis-cluster"><div class="diagnosis-cluster-title"><strong>${escapeHtml(cluster.category)}</strong><span>${cluster.failureCount} failure(s) · ${escapeHtml(cluster.confidence)} confidence</span></div><code>${escapeHtml(cluster.reasonCode)}</code><p>${escapeHtml(cluster.nextAction)}</p><ul>${requests}</ul></article>`;
+        }).join('');
+    const cascadeGroups = diagnosis?.cascadeGroups || [];
+    const memberLink = (member) => {
+        const resultIndex = findResultIndex(member);
+        const label = `${escapeHtml(member.requestName)} · iteration ${member.iteration} · ${escapeHtml(member.category)}`;
+        return resultIndex >= 0
+            ? `<li><button type="button" class="diagnosis-request-link" data-result-index="${resultIndex}" title="Open request result">${label}</button></li>`
+            : `<li>${label}</li>`;
+    };
+    const cascadeContent = cascadeGroups.length === 0 ? '' : `<section class="diagnosis-cascade"><h4>Likely cascades</h4>${cascadeGroups.map(group => {
+        const deps = (group.dependencies || []).map(dep => `${dep.fromRequestId} → ${dep.toRequestId} ({{${dep.variable}}})`).join(', ');
+        const members = [group.root, ...(group.members || [])].filter(Boolean).map(memberLink).join('');
+        return `<details class="cascade-group"><summary><strong>${escapeHtml(group.rootRequestName)}</strong> → ${group.originalFailureCount} failure(s) · ${escapeHtml(group.confidence)} confidence</summary><p>${escapeHtml(group.note || 'Downstream failures likely depend on this root cause.')}</p><ul>${members}</ul><small>Dependencies: ${escapeHtml(deps)}</small></details>`;
+    }).join('')}</section>`;
+    panel.innerHTML = `${header}${truncated}${clustersContent}${cascadeContent}`;
+    panel.querySelector('[data-close-diagnosis]')?.addEventListener('click', () => panel.classList.add('hidden'));
+    panel.querySelectorAll('[data-result-index]').forEach(button => {
+        button.addEventListener('click', () => {
+            const index = Number(button.dataset.resultIndex);
+            if (Number.isInteger(index) && index >= 0) showResultDetail(index);
+        });
+    });
+}
+
 /**
  * Fix Errors — opens Copilot Chat with failed requests + suite file context
  * so Copilot can analyse root causes from a business perspective.

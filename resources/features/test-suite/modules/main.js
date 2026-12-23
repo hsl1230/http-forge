@@ -33,6 +33,8 @@ import {
     exportJunitReport,
     exportStatisticsReport,
     fixErrors,
+    handleRunDiagnosisResult,
+    requestRunDiagnosis,
     formatAndDisplayBody,
     handleResultDetails,
     handleResultDetailsError,
@@ -122,6 +124,8 @@ function initialize() {
         resultsList: document.getElementById('results-list'),
         exportJunitBtn: document.getElementById('export-junit-btn'),
         exportHtmlBtn: document.getElementById('export-html-btn'),
+        diagnoseRunBtn: document.getElementById('diagnose-run-btn'),
+        runDiagnosisPanel: document.getElementById('run-diagnosis-panel'),
         fixErrorsBtn: document.getElementById('fix-errors-btn'),
         // Statistics (Response Time table and Error Summary only)
         statsTableBody: document.getElementById('stats-table-body'),
@@ -263,6 +267,7 @@ function setupEventListeners() {
     // Export buttons
     elements.exportJunitBtn?.addEventListener('click', exportJunitReport);
     elements.exportHtmlBtn?.addEventListener('click', exportHtmlReport);
+    elements.diagnoseRunBtn?.addEventListener('click', requestRunDiagnosis);
     elements.fixErrorsBtn?.addEventListener('click', fixErrors);
     elements.exportReportBtn?.addEventListener('click', exportStatisticsReport);
 
@@ -418,6 +423,9 @@ function handleMessage(event) {
             break;
         case 'resultDetailsError':
             handleResultDetailsError(message.error);
+            break;
+        case 'runDiagnosisResult':
+            handleRunDiagnosisResult(message);
             break;
         case 'suiteSaved':
             handleSuiteSaved(message.suite);

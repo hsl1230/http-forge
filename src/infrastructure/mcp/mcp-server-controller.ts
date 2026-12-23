@@ -119,6 +119,7 @@ export class McpServerController {
     if (mcpAutoStart) {
       startMcpServer().catch((e: any) => {
         console.error(`[MCP] Auto-start failed: ${e.message}`);
+        vscode.window.showWarningMessage(`HTTP Forge MCP Server did not auto-start: ${e.message}`);
       });
     }
   }

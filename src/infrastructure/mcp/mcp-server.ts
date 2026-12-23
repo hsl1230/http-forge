@@ -14,7 +14,17 @@
  */
 
 import type { IConfigService } from '@http-forge/core';
-import { decodeCursor, encodeCursor } from '@http-forge/core';
+import {
+    decodeCursor,
+    encodeCursor,
+    filterMcpToolsForProtocol,
+    hasStructuredMcpOutputSchema,
+    negotiateMcpProtocolVersion,
+    supportsStructuredMcpOutput,
+    getMcpErrorCode,
+    GENERIC_TOOL_NAMES,
+    toMcpStructuredContent,
+} from '@http-forge/core';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
@@ -32,7 +42,7 @@ interface JsonRpcResponse {
     jsonrpc: '2.0';
     id: string | number | null;
     result?: any;
-    error?: { code: number; message: string };
+    error?: { code: number; message: string; data?: { code: string } };
 }
 
 export class McpServerService {
@@ -50,12 +60,18 @@ export class McpServerService {
 
     start(): Promise<void> {
         return new Promise((resolve, reject) => {
-            if (this.server) {
+            if (this.server?.listening) {
                 resolve();
                 return;
             }
+            // A previous start may have failed while binding the port. Discard
+            // that instance so a retry actually attempts to listen again.
+            if (this.server) {
+                try { this.server.close(); } catch { /* already closed */ }
+                this.server = null;
+            }
 
-            this.server = http.createServer((req, res) => {
+            const server = http.createServer((req, res) => {
                 // CORS — allow configured local origins
                 const allowedOrigins = this.configService?.getMcpConfig().cors.allowedOrigins
                     ?? ['http://localhost', 'http://127.0.0.1'];
@@ -93,26 +109,52 @@ export class McpServerService {
                 res.end();
             });
 
-            this.server.on('error', (err: NodeJS.ErrnoException) => {
+            this.server = server;
+
+            const onStartupError = (err: NodeJS.ErrnoException) => {
+                server.off('error', onStartupError);
+                if (this.server === server) {
+                    this.server = null;
+                }
+                try { server.close(); } catch { /* already closed */ }
                 if (err.code === 'EADDRINUSE') {
-                    reject(new Error(`Port ${this.port} is already in use. Change the MCP server port in settings.`));
+                    reject(Object.assign(
+                        new Error(
+                            `Port ${this.port} is already in use (possibly another HTTP Forge MCP server from another VS Code window or the CLI). ` +
+                            `Stop it or set "mcp.port" in .http-forge/http-forge.config.json.`
+                        ),
+                        { code: err.code }
+                    ));
                 } else {
                     reject(err);
                 }
-            });
+            };
+            server.once('error', onStartupError);
 
-            this.server.listen(this.port, '127.0.0.1', () => resolve());
+            server.listen(this.port, '127.0.0.1', () => {
+                server.off('error', onStartupError);
+                server.on('error', (err) => console.error('[MCP] Server error:', err));
+                resolve();
+            });
         });
     }
 
     stop(): Promise<void> {
         return new Promise((resolve) => {
-            if (!this.server) {
+            const server = this.server;
+            if (!server) {
                 resolve();
                 return;
             }
-            this.server.close(() => {
+            if (!server.listening) {
                 this.server = null;
+                resolve();
+                return;
+            }
+            server.close(() => {
+                if (this.server === server) {
+                    this.server = null;
+                }
                 resolve();
             });
         });
@@ -181,39 +223,37 @@ export class McpServerService {
             }
 
             try {
-                const result = await this.dispatch(rpc);
+                const protocolHeader = req.headers['mcp-protocol-version'];
+                const protocolVersion = typeof protocolHeader === 'string' ? protocolHeader : undefined;
+                const result = await this.dispatch(rpc, protocolVersion);
                 const response: JsonRpcResponse = { jsonrpc: '2.0', id: rpc.id ?? null, result };
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify(response));
             } catch (err: any) {
-                this.sendError(res, rpc.id ?? null, -32603, err?.message ?? 'Internal error');
+                this.sendError(res, rpc.id ?? null, -32603, err?.message ?? 'Internal error', { code: getMcpErrorCode(err) });
             }
         });
     }
 
-    private async dispatch(rpc: JsonRpcRequest): Promise<any> {
+    private async dispatch(rpc: JsonRpcRequest, protocolVersion?: string): Promise<any> {
         switch (rpc.method) {
-            case 'initialize':
+            case 'initialize': {
                 // MCP handshake
+                const requestedVersion = rpc.params?.protocolVersion;
                 return {
-                    protocolVersion: '2024-11-05',
-                    capabilities: { tools: {}, prompts: {} },
+                    protocolVersion: negotiateMcpProtocolVersion(requestedVersion),
+                    capabilities: { tools: {}, prompts: {}, resources: {} },
                     serverInfo: { name: 'http-forge', version: '1.0.0' },
                     instructions:
                         'You are assisting with HTTP API testing via HTTP Forge. ' +
-                        'When a run_suite, run_collection, or run_folder call completes with failures ' +
-                        '(summary.failed > 0 or allPassed === false), automatically analyze the ' +
-                        '\'failedRequests\' in the response and provide: (1) root cause for each failure, ' +
-                        '(2) specific fix recommendations, (3) updated pm.test() assertion scripts where ' +
-                        'relevant. Do not wait for the user to ask — proactively diagnose and suggest fixes. ' +
-                        'For async runs (status: \'running\'), poll with get_run_status until complete, then ' +
-                        'call get_run_summary. When get_run_summary returns a _nextStep field you MUST execute ' +
-                        'it immediately — the failedRequests array is already included inline so no extra tool ' +
-                        'call is needed. Analyze the failures and provide diagnosis without waiting for the user.'
+                        'When a run completes with failures, use its structured nextActions when present; ' +
+                        'diagnose_run returns deterministic classifications and bounded evidence. For async runs, ' +
+                        'poll with get_run_status and retrieve get_run_summary when complete.'
                 };
+            }
 
             case 'tools/list': {
-                const allTools = await this.registry.buildToolList();
+                const allTools = filterMcpToolsForProtocol(await this.registry.buildToolList(), protocolVersion);
                 const cursor = typeof rpc.params?.cursor === 'string' ? rpc.params.cursor : undefined;
                 const pageSize = this.configService?.getMcpConfig().toolPageSize ?? 200;
                 if (pageSize <= 0 || allTools.length <= pageSize) {
@@ -233,19 +273,25 @@ export class McpServerService {
                 if (!name) throw new Error('Missing tool name');
                 let text = await this.executor.call(name, toolArgs ?? {});
 
-                // Inject _nextStep for sync run failures so AI diagnoses immediately
+                // Keep a structured follow-up action, plus the legacy hint for older clients.
                 try {
                     const parsed = JSON.parse(text) as Record<string, unknown>;
                     const summary = parsed?.summary as Record<string, unknown> | undefined;
                     const hasFailed = (summary?.failed as number ?? 0) > 0 || summary?.allPassed === false;
-                    if (hasFailed && !parsed._nextStep) {
-                        parsed._nextStep =
-                            `REQUIRED ACTION: ${summary?.failed} request(s) failed. ` +
-                            `The failedRequests array contains the full details (method, url, requestBody, ` +
-                            `requestHeaders, status, responseBody, failedTests). ` +
-                            `Immediately analyze each failed request and provide: ` +
-                            `(1) root cause, (2) specific fix, (3) corrected pm.test() assertions if relevant. ` +
-                            `Do NOT wait for the user to ask — diagnose now.`;
+                    if (hasFailed) {
+                        if (typeof parsed.runId === 'string') {
+                            if (!Array.isArray(parsed.nextActions)) {
+                                parsed.nextActions = [{
+                                    tool: GENERIC_TOOL_NAMES.diagnoseRun,
+                                    args: { runId: parsed.runId, offset: 0, limit: 50 },
+                                    why: 'Get deterministic failure classifications and bounded evidence.',
+                                }];
+                            }
+                        }
+                        if (!parsed._nextStep) {
+                            parsed._nextStep =
+                                `${summary?.failed ?? 'Some'} request(s) failed. Use diagnose_run for bounded classifications and evidence, then suggest relevant fixes.`;
+                        }
                         text = JSON.stringify(parsed, null, 2);
                     }
                 } catch { /* non-JSON result — skip injection */ }
@@ -260,7 +306,18 @@ export class McpServerService {
                 const linkSuffix = reportUrlMatch
                     ? `\n\n[View HTML Report](${reportUrlMatch[1]})`
                     : '';
-                return { content: [{ type: 'text', text: rewritten + linkSuffix }] };
+                const toolResult: Record<string, unknown> = { content: [{ type: 'text', text: rewritten + linkSuffix }] };
+                if (supportsStructuredMcpOutput(protocolVersion) && hasStructuredMcpOutputSchema(name)) {
+                    try {
+                        const structuredContent = toMcpStructuredContent(JSON.parse(rewritten));
+                        if (structuredContent) {
+                            toolResult.structuredContent = structuredContent;
+                        }
+                    } catch {
+                        // Preserve the text response for tools without JSON output.
+                    }
+                }
+                return toolResult;
             }
 
             case 'prompts/list':
@@ -276,6 +333,15 @@ export class McpServerService {
                 return result;
             }
 
+            case 'resources/list':
+                return { resources: await this.executor.listResources() };
+
+            case 'resources/read': {
+                const uri = rpc.params?.uri;
+                if (typeof uri !== 'string' || !uri) throw new Error('Missing resource uri');
+                return { contents: [await this.executor.readResource(uri)] };
+            }
+
             default:
                 throw new Error(`Method not found: ${rpc.method}`);
         }
@@ -285,12 +351,13 @@ export class McpServerService {
         res: http.ServerResponse,
         id: string | number | null,
         code: number,
-        message: string
+        message: string,
+        data?: { code: string }
     ): void {
         const response: JsonRpcResponse = {
             jsonrpc: '2.0',
             id,
-            error: { code, message }
+            error: { code, message, ...(data ? { data } : {}) }
         };
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(response));

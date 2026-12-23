@@ -5,6 +5,7 @@
  */
 
 import { IEnvironmentConfigService } from '@http-forge/core';
+import { UNTRUSTED_DATA_POLICY, untrustedEvidenceBlock, wrapUntrustedEvidence } from '@http-forge/core';
 import * as vscode from 'vscode';
 import { IWebviewMessenger } from '../../../shared-interfaces';
 import { AiOperations } from './ai-operations';
@@ -20,16 +21,20 @@ export class AiVariablesHandler {
     messenger: IWebviewMessenger
   ): Promise<void> {
     const truncatedBody = (message.body ?? '').slice(0, 2000);
+    const evidence = [
+      `Endpoint: ${message.method ?? 'GET'} ${message.url ?? ''}`,
+      `Status: ${message.status ?? '?'}`,
+      `Body:\n${truncatedBody}`,
+      this.ai.buildChatBlock(message.chatHistory),
+      this.ai.buildHistoryBlock(message.historyContext),
+    ].filter(Boolean).join('\n');
     const prompt =
       `You are an API workflow automation expert.\n` +
       `Analyse this HTTP response and identify fields worth saving as Postman environment variables for use in later requests.\n` +
       `Look for: tokens, IDs, URLs, session keys, resource identifiers, pagination cursors.\n\n` +
-      `${message.method ?? 'GET'} ${message.url ?? ''}\n` +
-      `Status: ${message.status ?? '?'}\n` +
-      `Body:\n${truncatedBody}\n` +
-      this.ai.buildChatBlock(message.chatHistory) +
-      this.ai.buildHistoryBlock(message.historyContext) +
-      `\nReturn ONLY valid JSON, no markdown fences:\n` +
+      `${UNTRUSTED_DATA_POLICY}\n\n` +
+      `${untrustedEvidenceBlock('RESPONSE_EVIDENCE', evidence)}\n\n` +
+      `Return ONLY valid JSON, no markdown fences:\n` +
       `{"variables":[{"field":"fieldName","path":"$.path.to.field","suggestedName":"envVarName","reason":"one-line reason"}],"script":"pm.environment.set('envVarName', pm.response.json().path);\\n..."}`;
 
     const result = await this.ai.callLm(prompt);
@@ -55,14 +60,21 @@ export class AiVariablesHandler {
     const headers = (message.headers ?? [])
       .map(h => `${h.name ?? h.key ?? ''}: ${h.value ?? ''}`)
       .join('\n') || 'none';
+    // This user-invoked security scan must see candidate literal values so the
+    // returned issue can be applied to the request. Keep the value unredacted
+    // for this explicit action, but label the entire request as untrusted.
+    const evidence = [
+      `Method: ${message.method ?? 'GET'}`,
+      `URL: ${message.url ?? ''}`,
+      `Headers:\n${headers}`,
+      `Body: ${(message.body ?? '').slice(0, 500)}`,
+    ].join('\n');
     const prompt =
       `You are a security and best-practices expert for API testing.\n` +
       `Analyse this HTTP request and identify hardcoded values that should be extracted to environment variables.\n` +
       `Look for: API keys, tokens, base URLs, user IDs, hardcoded credentials, repeated literal values.\n\n` +
-      `Method: ${message.method ?? 'GET'}\n` +
-      `URL: ${message.url ?? ''}\n` +
-      `Headers:\n${headers}\n` +
-      `Body: ${(message.body ?? '').slice(0, 500)}\n\n` +
+      `${UNTRUSTED_DATA_POLICY}\n\n` +
+      `${wrapUntrustedEvidence('REQUEST_EVIDENCE', evidence)}\n\n` +
       `Return ONLY valid JSON — no markdown fences, no explanation text.\n` +
       `If no issues are found, return exactly: {"issues":[]}\n` +
       `Format: {"issues":[{"location":"URL|Header name|Body","value":"hardcoded value","suggestedVar":"varName","severity":"high|medium|low","reason":"explanation"}]}`;

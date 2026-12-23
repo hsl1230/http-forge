@@ -152,6 +152,7 @@ You do not need to copy every default into your project config. A minimal
     "toolPrefix": "",
     "maxRequestsPerCall": 500,
     "toolMode": "auto",
+    "toolProfile": "full",
     "drilldownThreshold": 100,
     "toolPageSize": 200,
     "cors": {
@@ -318,6 +319,7 @@ Supported TLS fields:
 | mcp | `toolPrefix` | `""` | Prefix for MCP tools |
 | mcp | `maxRequestsPerCall` | `500` | Max requests per run call |
 | mcp | `toolMode` | `"auto"` | `auto`, `drilldown`, `flat`, or `execution-only`. `execution-only` exposes only runtime tools (~20) — best for AI agents with workspace file access. In `auto` mode, upgrades to `execution-only` automatically when `.http-forge/AGENTS.md` exists. |
+| mcp | `toolProfile` | `"full"` | Optional tool-list capability filter: `full`, `read-only` (annotation-derived, never exposes writers), `execution`, `diagnose`, `maintain`, or `author`. Applies after the tool-mode filter. |
 | mcp | `drilldownThreshold` | `100` | Auto-switch threshold |
 | mcp | `toolPageSize` | `200` | Max tools per page |
 | mcp | `cors.allowedOrigins` | localhost origins | MCP CORS allowlist |

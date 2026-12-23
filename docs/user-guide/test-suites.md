@@ -586,6 +586,12 @@ The **Statistics** response-time table shows full `Collection > Folder > Request
 - HTTP Forge checks whether GitHub Copilot Chat is installed before opening the analysis flow.
 - The generated prompt asks Copilot to analyse failures from a business perspective, use MCP-backed Confluence/Jira context if available, and avoid suggesting weaker assertions.
 
+### Deterministic run diagnosis and cascade groups
+
+For completed runs with failures, the suite results panel can request **Diagnose failed run**. Diagnosis runs without an AI provider and shows bounded failure clusters with category, confidence, reason code, evidence IDs and links back to each request result. Overlapping warning/truncation notes point to the next page of failures.
+
+When a suite has request ordering and script variable dependencies (for example login writes `token`, later requests reference `{{token}}`), the diagnosis also shows **Likely cascades**. Each expandable group names the failed upstream root cause and its downstream member failures with dependency evidence (variable and producer/consumer order). Groups never replace the flat per-failure classification — expand or inspect the original failures at any time. Ambiguous producers are left ungrouped rather than guessed.
+
 ### Export options (Statistics tab)
 
 Clicking **Export Report** generates a self-contained HTML statistics report with:

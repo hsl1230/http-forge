@@ -132,6 +132,8 @@ export function stopRun() {
 export function handleRunStarted(runId, suiteId, totalRequests, iterations) {
     state.currentRunId = runId;
     state.suiteId = suiteId;
+    if (elements.diagnoseRunBtn) elements.diagnoseRunBtn.hidden = true;
+    elements.runDiagnosisPanel?.classList.add('hidden');
     state.autoScroll = true;
     state.completedRequests = 0;
     if (typeof totalRequests === 'number') {
@@ -299,6 +301,7 @@ export function handleRunComplete(summary, reportPath) {
             duration: finalDuration
         };
     }
+    if (elements.diagnoseRunBtn) elements.diagnoseRunBtn.hidden = state.failed === 0;
 
     updateProgress();
     

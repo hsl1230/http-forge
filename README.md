@@ -156,6 +156,9 @@ Your OpenAPI contract is not just for import or export — it can also be reused
 
 ## 🤖 AI & MCP
 ✅ Built-in MCP server — 60+ tools for GitHub Copilot, Claude, Cursor, Continue  
+✅ Agent-native MCP contract — shared result envelope, bounded output with `detail:summary`/truncation metadata, precise output schemas, tool profiles, guided prompts, bounded resources, and result-boundary secret redaction  
+✅ Diagnosis upgrades — deterministic failure clusters/evidence, expandable cross-request cascade groups, baselines/run history/flaky signals, and assertion-quality warnings  
+✅ Safe repair workflow — hash-bound preview/approval, explicit apply/reject, metadata-only audit logs, and untrusted-evidence framing for Copilot Chat inline data
 ✅ Discovered APIs tree view — scan the workspace with all six framework providers (Express, Nest, Fastify, Lambda, Spring, FastAPI) and browse endpoints by framework with provenance  
 ✅ Design a full API from a plain-English intent — endpoints, DTOs, auth, tests, flow, and docs in one reviewable package (`HTTP Forge: Design an API from Intent (AI)`)  
 ✅ Workspace business context — drop Confluence exports, Jira summaries, or ADRs into `.http-forge/knowledge/**/*.md` and every AI analysis (assertions, env suggestions, coverage, collection enhancement) is grounded in them  

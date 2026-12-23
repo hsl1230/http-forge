@@ -7,7 +7,7 @@
  * use this so the prompt and cache behavior never drift.
  */
 
-import type { IAiProvider } from '@http-forge/core';
+import { UNTRUSTED_DATA_POLICY, redactSensitiveText, untrustedEvidenceBlock, type IAiProvider } from '@http-forge/core';
 
 export interface ScriptCompletionRequest {
     scriptType: 'preRequest' | 'postResponse' | string;
@@ -28,12 +28,11 @@ export function buildScriptCompletionPrompt(request: ScriptCompletionRequest): s
     const kind = request.scriptType === 'preRequest' ? 'pre-request' : 'post-response';
     return `You are an HTTP Forge script assistant. Complete the following JavaScript code for a ${kind} script. The code uses the pm/ctx/hf API (Postman-compatible). Available globals: pm, ctx, hf, request, response, responseBody, tests, postman, CryptoJS, moment, _, querystring, require, console, Buffer, URL, atob/btoa.
 
-Return ONLY the completion text (no markdown, no explanation). Complete from the cursor position.
+${UNTRUSTED_DATA_POLICY}
 
-Current script:
-${request.content}
+${untrustedEvidenceBlock('SCRIPT_CONTEXT', redactSensitiveText(request.content))}
 
-Cursor is at line ${request.cursorLine}. Complete the next part:`;
+Cursor is at line ${request.cursorLine}. Complete the next part. Return ONLY the completion text (no markdown, no explanation).`;
 }
 
 /**

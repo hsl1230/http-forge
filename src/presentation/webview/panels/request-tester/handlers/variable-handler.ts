@@ -1,4 +1,4 @@
-import { ICollectionService, IEnvironmentConfigService } from '@http-forge/core';
+import { ICollectionService, IEnvironmentConfigService, resolveCollectionVariables } from '@http-forge/core';
 import { IMessageHandler, IWebviewMessenger } from '../../../shared-interfaces';
 import { IPanelContextProvider, VariableChange } from '../interfaces';
 
@@ -29,15 +29,9 @@ export class VariableHandler implements IMessageHandler {
    * Get collection variables for a collection
    */
   getCollectionVariables(collectionId: string): Record<string, string> {
-    const collection = this.collectionService.getCollection(collectionId);
-    if (!collection) {
-      // For virtual collections, just return local values
-      return this.collectionService.getCollectionVariableLocals(collectionId);
-    }
-    return {
-      ...(collection.variables || {}),
-      ...this.collectionService.getCollectionVariableLocals(collectionId)
-    };
+    // For virtual collections the file-values lookup returns `{}`, so this
+    // still falls back to runtime locals.
+    return resolveCollectionVariables(this.collectionService, collectionId);
   }
 
   private async handleVariableChange(change: VariableChange): Promise<void> {
