@@ -13,6 +13,20 @@ const DIAGNOSE_TOOL: McpTool = {
   outputSchema: { type: 'object', additionalProperties: true },
 };
 
+const LIST_COLLECTIONS_TOOL: McpTool = {
+  name: 'http_forge_list_collections',
+  description: 'List collections',
+  inputSchema: { type: 'object', properties: {} },
+  outputSchema: { type: 'object', additionalProperties: true },
+};
+
+const LIST_FOLDERS_TOOL: McpTool = {
+  name: 'http_forge_list_folders',
+  description: 'List folders',
+  inputSchema: { type: 'object', properties: {} },
+  outputSchema: { type: 'object', additionalProperties: true },
+};
+
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer();
@@ -117,6 +131,49 @@ describe('extension MCP HTTP adapter contract', () => {
     }, '2024-11-05');
     expect(legacy.result).not.toHaveProperty('structuredContent');
     expect(JSON.parse(legacy.result.content[0].text)).toMatchObject({ status: 'success' });
+  });
+
+  it('deduplicates structuredContent for management tools and passes flat results through', async () => {
+    const legacyResult = {
+      collections: [{ name: 'Demo' }],
+      status: 'success',
+      summary: 'Found 1 collection(s).',
+      data: { collections: [{ name: 'Demo' }] },
+      artifacts: [],
+      warnings: [],
+      truncated: false,
+      nextActions: [],
+    };
+    const port = await start({
+      tools: [LIST_COLLECTIONS_TOOL, LIST_FOLDERS_TOOL],
+      call: async (name) => name === LIST_COLLECTIONS_TOOL.name
+        ? JSON.stringify(legacyResult)
+        : JSON.stringify({ collection: 'Demo', folders: [] }),
+    });
+
+    const modern = await postJson(port, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: LIST_COLLECTIONS_TOOL.name, arguments: {} },
+    }, '2025-06-18');
+    expect(modern.result.structuredContent).toMatchObject({
+      status: 'success',
+      data: { collections: [{ name: 'Demo' }] },
+    });
+    expect(modern.result.structuredContent).not.toHaveProperty('collections');
+    expect(JSON.parse(modern.result.content[0].text)).toMatchObject({
+      collections: [{ name: 'Demo' }],
+      status: 'success',
+    });
+
+    const flat = await postJson(port, {
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: LIST_FOLDERS_TOOL.name, arguments: {} },
+    }, '2025-06-18');
+    expect(flat.result.structuredContent).toEqual({ collection: 'Demo', folders: [] });
   });
 
   it('attaches stable error data codes while preserving JSON-RPC messages', async () => {

@@ -23,6 +23,7 @@ import {
     supportsStructuredMcpOutput,
     getMcpErrorCode,
     GENERIC_TOOL_NAMES,
+    toMcpStructuredContent,
 } from '@http-forge/core';
 import * as fs from 'fs';
 import * as http from 'http';
@@ -308,8 +309,8 @@ export class McpServerService {
                 const toolResult: Record<string, unknown> = { content: [{ type: 'text', text: rewritten + linkSuffix }] };
                 if (supportsStructuredMcpOutput(protocolVersion) && hasStructuredMcpOutputSchema(name)) {
                     try {
-                        const structuredContent = JSON.parse(rewritten) as unknown;
-                        if (structuredContent && typeof structuredContent === 'object' && !Array.isArray(structuredContent)) {
+                        const structuredContent = toMcpStructuredContent(JSON.parse(rewritten));
+                        if (structuredContent) {
                             toolResult.structuredContent = structuredContent;
                         }
                     } catch {
