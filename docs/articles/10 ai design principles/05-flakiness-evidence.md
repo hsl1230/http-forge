@@ -64,7 +64,7 @@ Baselines fall out of the same data: the last green run on a comparable configur
 
 If a model can call something flaky from two data points, so can a random number generator. Require the evidence; let the model explain it afterward.
 
-> **In HTTP Forge.** `list_run_history` groups a suite's runs by environment and a runner-config fingerprint (iterations, stop-on-error, delay between requests). A request is listed as flaky only with at least three comparable runs and at least two outcome changes, and each entry carries `transitions`, `comparableRuns` and a reason such as "Outcome alternated 2 times across 3 comparable runs." `get_run_baseline` returns the last green comparable run, or `incomparable` when the configuration changed.
+> **In HTTP Forge.** `list_run_history` groups a suite's runs by environment and a runner-config fingerprint (iterations, stop-on-error, delay between requests). A request is listed as flaky only with at least three comparable runs and at least two outcome changes, and each entry carries `transitions`, `comparableRuns` and a reason such as "Outcome alternated 2 times across 3 comparable runs." `get_run_baseline` returns the last green comparable run, or `incomparable` when the configuration changed. `http-forge check diagnose` applies the same rule: matching failures carry `flaky: true` and a warning to re-run before changing assertions, and they stay in the failure list.
 
 ---
 

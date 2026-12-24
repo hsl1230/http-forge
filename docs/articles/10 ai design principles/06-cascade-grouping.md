@@ -57,7 +57,7 @@ Variable references (`{{token}}` in a URL, header or body, a script that sets `t
 
 Fewer red rows isn't the goal. Fewer *wrong* conclusions is.
 
-> **In HTTP Forge.** Cascade groups link a failing request to an earlier failed request that sets a `{{variable}}` it reads. Each edge cites the variable, the producer and the execution order, with `high` confidence when both requests come from the suite definition and `medium` otherwise. A failure with more than one failed upstream producer of the same variable stays ungrouped. The Test Suite diagnosis panel shows the groups as expandable rows next to the unchanged flat failure list.
+> **In HTTP Forge.** Cascade groups link a failing request to an earlier failed request that sets a `{{variable}}` it reads. Each edge cites the variable, the producer and the execution order, with `high` confidence when both requests come from the suite definition and `medium` otherwise. A failure with more than one failed upstream producer of the same variable stays ungrouped. Suites saved on disk hold only request references, so each request is looked up in its collection to find the variables it sets and reads. The Test Suite diagnosis panel shows the groups as expandable rows next to the unchanged flat failure list, and `diagnose_run` and `http-forge check diagnose` return them as `cascadeGroups` beside the full `diagnoses`.
 
 ---
 
