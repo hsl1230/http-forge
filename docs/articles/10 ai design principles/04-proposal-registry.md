@@ -15,19 +15,21 @@ A proposal is a small structured object persisted outside the conversation:
 ```
 id            — stable identifier
 kind          — e.g. assertion_repair, structural_improvement
-state         — draft | reviewed | applied | rejected
+state         — pending | applying | applied | rejected
 target        — what resource it changes
 diff          — exact proposed change
-provenance    — which surface/agent created it, from what evidence
-contentHash   — hash of the proposed content
+evidence      — what the proposal was derived from (run, failure, source)
+proposalHash  — hash of the proposed content
 createdAt / updatedAt
 ```
 
-Two operations govern it: **apply** and **reject**. Both are explicit, both are audited, and apply must match the recorded `contentHash`.
+Two operations govern it: **apply** and **reject**. Both are explicit, both are audited, and apply must match the recorded `proposalHash`.
 
 ## Why the state machine matters
 
-The states force a decision. A `draft` is not something that silently becomes real. Moving to `applied` or `rejected` is an event you can query. This lets you answer questions that otherwise stay folklore:
+The states force a decision. A `pending` proposal is not something that silently becomes real. Moving to `applied` or `rejected` is an event you can query.
+
+The `applying` state is easy to skip and worth keeping. Apply is usually several steps: claim the proposal, ask a human, write, verify. If two surfaces (an editor panel and an agent, say) try to apply the same proposal at once, the first one to claim it moves it to `applying` and the second is refused. If the process dies mid-apply, a restart should move `applying` records back to `pending` rather than leave them stuck or assume they succeeded. This lets you answer questions that otherwise stay folklore:
 
 - How many proposals did agents create this month?
 - Of the ones humans reviewed, what fraction were accepted?
@@ -56,6 +58,8 @@ If proposals can be applied, they should reuse the preview/apply machinery from 
 **Anything an agent proposes that might be accepted later belongs in a durable registry with explicit states, content hashes, and provenance.**
 
 If it isn't recorded, it isn't reviewable. If it isn't reviewable, it isn't a proposal — it's just noise in a transcript.
+
+> **In HTTP Forge.** Assertion-repair and structural-improvement proposals are stored as one JSON file each in `.http-forge/proposals/` (schema version 1, written atomically, readable only by the owner), so they survive editor and server restarts. `list_proposals`, `get_proposal` and `reject_proposal` read and close them. `apply_assertion_repair` requires the proposal's id, its matching `proposalHash` and `approved: true`; `apply_structural_improvements` goes through the Part 3 preview flow and, when given a `proposalId`, also checks the proposal's hash. On load, `applying` records go back to `pending`, unreadable files are skipped, and applied or rejected records older than 30 days are removed. In the VS Code extension, applying an assertion repair also asks for confirmation in a modal that shows the current and proposed script.
 
 ---
 

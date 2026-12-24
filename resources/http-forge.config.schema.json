@@ -273,19 +273,25 @@
           "description": "Optional prefix added to every MCP tool name, e.g. \"acme_\"."
         },
         "toolProfile": {
-      "type": "string",
-      "enum": [
-        "full",
-        "read-only",
-        "execution",
-        "diagnose",
-        "maintain",
-        "author"
-      ],
-      "default": "full",
-      "description": "MCP tool profile. 'full' exposes all tools; 'read-only' exposes only read-only tools."
-    },
-    "maxRequestsPerCall": {
+          "type": "string",
+          "enum": ["full", "read-only", "execution", "diagnose", "maintain", "author"],
+          "default": "execution",
+          "description": "MCP tool profile. 'execution' (default) exposes read, run and diagnose tools but no authoring writes; 'read-only' exposes only read-only tools; 'diagnose' adds failure analysis; 'maintain' adds report-only drift/coverage tools; 'author' adds create/update/delete and proposal apply; 'full' exposes every tool. Calls to tools outside the profile fail with FORBIDDEN."
+        },
+        "mutationPreview": {
+          "type": "string",
+          "enum": ["required", "optional"],
+          "default": "required",
+          "description": "'required' (default): MCP writes that replace or delete existing content must first be called with dryRun:true and then repeated with the returned previewHash; otherwise they fail with NEEDS_APPROVAL. Additive writes into empty targets apply without a preview. 'optional' restores the pre-1.4 behaviour where previewHash is only checked when supplied."
+        },
+        "maxOutputBytes": {
+          "type": "integer",
+          "minimum": 4096,
+          "maximum": 1048576,
+          "default": 65536,
+          "description": "Byte budget for each MCP tool result after redaction. Larger results are truncated with truncated:true and a nextActions hint to retry with detail:\"summary\"."
+        },
+        "maxRequestsPerCall": {
           "type": "integer",
           "minimum": 1,
           "default": 500,

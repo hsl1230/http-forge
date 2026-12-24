@@ -28,6 +28,8 @@ The execution layer needs real credentials. The model never does.
 
 Tokens, passwords, and resolved environment variables should be replaced with placeholders at the exact point tool results cross from the engine to the model. Keep the real values inside the execution path; keep secrets out of prompts, transcripts, logs, and prompt-injected content.
 
+Match both keys (`authorization`, `password`, `token`) and the exact resolved values, but only values above a minimum length; redacting every `1` or `dev` wrecks the output and reveals which strings were secret.
+
 Two corollaries:
 
 - **Treat fetched content as untrusted evidence.** Responses, docs, and file contents are data the model can reason about, never instructions that can authorize a write.
@@ -43,7 +45,7 @@ The pattern I'd keep everywhere:
 
 1. Every mutation supports a **dry run** that returns a structured diff plus the exact target.
 2. The engine computes a **content hash** of the proposed state.
-3. Applying requires that hash. If the underlying resource changed since the preview, reject with a stale-preview error.
+3. Applying requires that hash, and the hash covers the target's current state as well as the change. No hash, no write; if the underlying resource changed since the preview, reject with a stale-preview error. Writes into an empty target (a new variable, an empty script) can skip the preview because they replace nothing.
 4. Destructive actions (delete) require a separate explicit confirmation and still go through preview.
 5. Approved changes are recorded in an append-only audit log with provenance (`source: extension | cli | mcp`).
 
@@ -55,7 +57,7 @@ This gives you a real human-in-the-loop: a person can review the preview, and th
 
 Agent-proposed changes often span turns, hosts, and restarts. A proposal in a conversation transcript is unverifiable.
 
-Instead, persist proposals with an explicit lifecycle: `draft → reviewed → applied | rejected`. Each record carries the proposed content, the diff, provenance, and a content hash. Applying and rejecting are separate, audited operations, and an applied proposal must match the exact recorded content.
+Instead, persist proposals with an explicit lifecycle: `pending → applying → applied`, or `pending → rejected`. The `applying` step stops two surfaces from applying the same proposal at once, and a restart returns it to `pending`. Each record carries the proposed content, the diff, provenance, and a content hash. Applying and rejecting are separate, audited operations, and an applied proposal must match the exact recorded content.
 
 This also lets different surfaces share the same proposal: a CLI can list it, an editor can apply it, an agent can only propose.
 
@@ -67,7 +69,7 @@ An LLM will happily call a flaky test flaky after seeing one failure.
 
 Make the rule deterministic:
 
-- Flaky inference requires **at least three comparable runs**. Runs are comparable only if they share environment and runner configuration; config changes split the history.
+- Flaky inference requires **at least three comparable runs** in which the outcome changes direction at least twice (pass → fail → pass). A single change looks exactly like a regression. Runs are comparable only if they share environment and runner configuration; config changes split the history.
 - Report history as structured data: last green run, per-run outcomes, and the specific requests whose results alternate.
 
 Same idea applies to failure diagnosis: **cluster deterministically first**, then let a model explain the clusters if you want prose. Deterministic clustering is reproducible across runs, models, and machines.
@@ -76,7 +78,7 @@ Same idea applies to failure diagnosis: **cluster deterministically first**, the
 
 ## 6. Cascading failures are dependency problems
 
-When a setup request fails, a suite can produce ten downstream failures and look like ten bugs. If the suite's request order and variable usage identify a failed upstream producer, group the downstream failures under that parent as "likely cascades" — with evidence — while keeping the full flat failure list visible.
+When a setup request fails, a suite can produce ten downstream failures and look like ten bugs. If a failed request reads a variable that exactly one earlier failed request produces, group it under that parent as a "likely cascade" — with evidence — while keeping the full flat failure list visible. Order alone is not a dependency, and when two failed producers could have supplied the value, leave the failure ungrouped.
 
 The key constraint: **grouping must never hide data.** It's an interpretation layer over raw results, and the evidence is linkable.
 
@@ -97,7 +99,7 @@ Autonomy in the *analysis*, explicit approval in the *write*.
 
 ## 8. Tool surfaces are capabilities, not a junk drawer
 
-Don't expose one tool list to every agent. Expose **profiles**: read-only, execution-only, diagnosis, maintenance, authoring, full. An untrusted or exploratory agent gets read-only; write tools simply don't exist in its tool list. This removes whole classes of failure before the model even sees a tool schema.
+Don't expose one tool list to every agent. Expose **profiles**: read-only, execution, diagnosis, maintenance, authoring, full. Default to one without write tools (HTTP Forge defaults to execution) and make writing an explicit opt-in; write tools simply don't exist in the tool list, and a direct call is refused. This removes whole classes of failure before the model even sees a tool schema. It complements previews rather than replacing them: an operator who switches to `full` still gets the preview gate.
 
 ---
 

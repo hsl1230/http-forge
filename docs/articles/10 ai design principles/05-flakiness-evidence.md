@@ -13,11 +13,12 @@ Flakiness is an empirical claim. It should require evidence, and the rules for e
 A workable rule:
 
 - Flakiness is only inferred from **at least three comparable runs**.
+- Within those runs, a request's outcome must **change direction at least twice** (pass → fail → pass, or fail → pass → fail).
 - Runs are **comparable** only if they share environment and runner configuration. A change to either splits the history; you don't compare before/after a config change.
 - Flakiness is attributed to **specific requests**, not just the suite, whenever per-request outcomes are available.
 - The output states the evidence: which runs, what outcomes, and why they're comparable.
 
-Three is not magic; it's a floor that eliminates the dominant noise source (two runs have only four possible outcome sequences, and alternating outcomes are common by chance). Pick your own number, but make it a constant in code and report it.
+The run count alone isn't the point; the transitions are. With two runs, a pass followed by a fail is one change, and one change looks exactly like a regression: something broke and stayed broken. Three runs with only one change (pass, pass, fail) still look like that. Only when the outcome flips and flips back do you have evidence of instability rather than change. Pick your own numbers, but make them constants in code and report them with the verdict.
 
 ## Separate two kinds of "flaky"
 
@@ -27,6 +28,8 @@ There's a difference between:
 - **Changed**: a request failed consistently after a deployment. This is a regression or a moved contract, not flakiness.
 
 Only intermittent alternating outcomes across comparable runs should count. A single pass/fail pair around a config change is a signal that something changed, not that something is unstable.
+
+There's also a third case that looks like the first: the test is fine, but **the data behind it moves**. A shared test account gets modified by another suite, a record expires, a rate limit kicks in on busy days, an endpoint returns "today's" items. The outcomes alternate, so the deterministic rule correctly flags the request, but "flaky test" is the wrong diagnosis; the fix belongs in test data or environment isolation. The verdict should say what was observed (alternating outcomes) and leave the cause open, so the model's explanation can consider data as well as timing.
 
 ## Don't let the model be the judge
 
@@ -60,6 +63,8 @@ Baselines fall out of the same data: the last green run on a comparable configur
 **Flakiness is a claim backed by comparable-run evidence, computed deterministically, attributable to specific requests.**
 
 If a model can call something flaky from two data points, so can a random number generator. Require the evidence; let the model explain it afterward.
+
+> **In HTTP Forge.** `list_run_history` groups a suite's runs by environment and a runner-config fingerprint (iterations, stop-on-error, delay between requests). A request is listed as flaky only with at least three comparable runs and at least two outcome changes, and each entry carries `transitions`, `comparableRuns` and a reason such as "Outcome alternated 2 times across 3 comparable runs." `get_run_baseline` returns the last green comparable run, or `incomparable` when the configuration changed.
 
 ---
 

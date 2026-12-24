@@ -16,8 +16,13 @@
 import * as vscode from 'vscode';
 
 import {
+    applyMcpBodyTruncation,
+    assertToolAllowed,
     buildPromptResult,
     CACHE_BUSTING_TOOLS,
+    DEFAULT_MCP_TOOL_PROFILE,
+    finalizeMcpResult,
+    proposalRegistryDirectory,
     FileAssertionRepairAuditLog,
     FileMcpMutationAuditLog,
     SharedProposalRegistry,
@@ -35,7 +40,6 @@ import {
     MCP_PROMPTS,
     listMcpResources,
     McpRunStore,
-    McpToolError,
     readMcpResource,
     parseMcpToolName,
     resolveFolderToken,
@@ -83,52 +87,13 @@ function countSuiteRequestNodes(suite: { nodes?: unknown[] }): number {
     return walk(suite.nodes) || 0;
 }
 
-// ─── MCP-layer body truncation (mirrors mcp-dispatcher.ts in core) ────────────
-// Applied only here so CLI / SDK consumers always receive full bodies.
-
-const MCP_MAX_BODY_CHARS = 4096;
-
-function truncateMcpBodyField(raw: unknown, include: string[]): unknown {
-    if (include.includes('fullBody') || raw == null) return raw;
-    const str = typeof raw === 'string' ? raw : JSON.stringify(raw);
-    if (str.length <= MCP_MAX_BODY_CHARS) return raw;
-    let excerpt: unknown;
-    try { excerpt = JSON.parse(str.slice(0, MCP_MAX_BODY_CHARS)); } catch { excerpt = str.slice(0, MCP_MAX_BODY_CHARS); }
-    return {
-        _truncated: true,
-        excerpt,
-        totalLength: str.length,
-        hint: 'Body truncated. Pass include:["fullBody"] to get the complete body, or include:["report"] (collection/suite runs only) to generate an HTML report with full details.',
-    };
-}
-
-function applyMcpBodyTruncation(result: unknown, include: string[]): unknown {
-    if (include.includes('fullBody') || result == null || typeof result !== 'object') return result;
-    const r = result as Record<string, unknown>;
-    let changed = false;
-    const out: Record<string, unknown> = { ...r };
-    if ('body' in out) {
-        const t = truncateMcpBodyField(out.body, include);
-        if (t !== out.body) { out.body = t; changed = true; }
-    }
-    if (Array.isArray(out.failedRequests)) {
-        out.failedRequests = (out.failedRequests as unknown[]).map((req) => {
-            if (req == null || typeof req !== 'object') return req;
-            const r2 = req as Record<string, unknown>;
-            if (!('body' in r2)) return r2;
-            const tb = truncateMcpBodyField(r2.body, include);
-            return tb !== r2.body ? { ...r2, body: tb } : r2;
-        });
-        changed = true;
-    }
-    return changed ? out : result;
-}
-
 // ─── Executor ─────────────────────────────────────────────────────────────
+// Body truncation (applyMcpBodyTruncation) is applied only on MCP paths so
+// CLI / SDK consumers always receive full bodies.
 
 export class McpExecutor {
     private readonly runStore = new McpRunStore();
-    private readonly proposalRegistry = new SharedProposalRegistry();
+    private proposalRegistryInstance?: SharedProposalRegistry;
 
     constructor(
         private readonly collectionService: ICollectionService,
@@ -141,38 +106,50 @@ export class McpExecutor {
     ) {}
 
     async call(toolName: string, args: Record<string, any>): Promise<string> {
-        const prefix = this.configService.getMcpConfig().toolPrefix ?? '';
-        const bare = prefix && toolName.startsWith(prefix) ? toolName.slice(prefix.length) : toolName;
+        const mcpCfg = this.configService.getMcpConfig();
+        const prefix = mcpCfg.toolPrefix ?? '';
+        const stripPrefix = (name: string) => prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name;
+        const bare = stripPrefix(toolName);
 
-        const profile = this.configService.getMcpConfig().toolProfile ?? 'full';
+        const profile = mcpCfg.toolProfile ?? DEFAULT_MCP_TOOL_PROFILE;
         if (profile !== 'full') {
             const allowedTools = await this.registry.buildToolList();
-            const allowedNames = new Set(allowedTools.map((tool) => {
-                const toolPrefix = this.configService.getMcpConfig().toolPrefix ?? '';
-                return toolPrefix && tool.name.startsWith(toolPrefix)
-                    ? tool.name.slice(toolPrefix.length)
-                    : tool.name;
-            }));
-            if (!allowedNames.has(bare)) {
-                throw new McpToolError('FORBIDDEN', `Tool "${toolName}" is not available under toolProfile "${profile}".`);
-            }
+            assertToolAllowed(bare, new Set(allowedTools.map((tool) => stripPrefix(tool.name))), profile, toolName);
         }
 
         if ((Object.values(GENERIC_TOOL_NAMES) as string[]).includes(bare)) {
+            // dispatchGenericTool already applies the result boundary.
             return JSON.stringify(await this.callGeneric(bare as GenericToolName, args), null, 2);
         }
 
         const parsed = parseMcpToolName(bare);
+        let flatResult: object;
         switch (parsed.kind) {
             case 'request':
-                return JSON.stringify(await this.executeRequest(parsed.tokens, args), null, 2);
+                flatResult = await this.executeRequest(parsed.tokens, args);
+                break;
             case 'collection':
-                return JSON.stringify(await this.runCollection(parsed.tokens, args), null, 2);
+                flatResult = await this.runCollection(parsed.tokens, args);
+                break;
             case 'folder':
-                return JSON.stringify(await this.runFolder(parsed.tokens, args), null, 2);
+                flatResult = await this.runFolder(parsed.tokens, args);
+                break;
             case 'suite':
-                return JSON.stringify(await this.runTestSuite(parsed.tokens, args), null, 2);
+                flatResult = await this.runTestSuite(parsed.tokens, args);
+                break;
         }
+        // Flat run tools get the same boundary as generic tools:
+        // redaction → detail projection → output byte budget.
+        const bounded = finalizeMcpResult(bare, args, flatResult, { maxBytes: mcpCfg.maxOutputBytes });
+        return JSON.stringify(bounded, null, 2);
+    }
+
+    /** Proposal registry persisted under the workspace's .http-forge/proposals. */
+    private get proposalRegistry(): SharedProposalRegistry {
+        this.proposalRegistryInstance ??= new SharedProposalRegistry({
+            directory: proposalRegistryDirectory(this.configService.getWorkspacePath()),
+        });
+        return this.proposalRegistryInstance;
     }
 
     /** Return the list of available MCP prompts. */
@@ -211,6 +188,7 @@ export class McpExecutor {
      * cache when the tool modifies collection / suite structure.
      */
     private async callGeneric(tool: GenericToolName, args: Record<string, any>): Promise<object> {
+        const mcpCfg = this.configService.getMcpConfig();
         const services: McpDispatchServices = {
             collection: this.collectionService,
             testSuite: this.testSuiteService,
@@ -221,6 +199,8 @@ export class McpExecutor {
             mcpMutationAuditLog: new FileMcpMutationAuditLog(this.configService.getWorkspacePath()),
             auditSource: 'extension',
             proposalRegistry: this.proposalRegistry,
+            mutationPreview: mcpCfg.mutationPreview,
+            maxOutputBytes: mcpCfg.maxOutputBytes,
             ...(this.extensionUri ? { docsPath: `${this.extensionUri.fsPath}/resources/docs` } : {}),
             ...(this.aiProvider ? { aiProvider: this.aiProvider } : {}),
             assertionRepairApproval: async (approval) => {

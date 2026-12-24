@@ -5,6 +5,21 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased (1.4.0)
+
+### Breaking changes
+
+- **Default MCP tool profile is now `execution`** (was `full`). Agents can read, run and diagnose, but cannot create, edit or delete requests, suites or environments until you set `"mcp": { "toolProfile": "author" }` (or `"full"`) in `http-forge.config.json`. Calls to hidden tools fail with `FORBIDDEN` and name the setting.
+- **Replacing or deleting writes need a preview.** Call the tool with `dryRun: true`, review the diff, then repeat with the returned `previewHash`; otherwise the call fails with `NEEDS_APPROVAL`. Writes into empty targets are unaffected. Set `"mcp": { "mutationPreview": "optional" }` to restore the old behaviour.
+
+### Changed
+
+- Flat `request__…`, `collection__…`, `folder__…` and `suite__…` run tools now go through the same redaction and output budget as the other MCP tools, and are available in the `execution`, `diagnose` and `maintain` profiles.
+- Proposals persist in `.http-forge/proposals/` and survive a VS Code restart.
+- Tool-profile enforcement and body truncation now come from `@http-forge/core` instead of local copies.
+- New settings `mcp.mutationPreview` and `mcp.maxOutputBytes` in the config schema and user guide, with a new "Write safety" section in the MCP server guide.
+- Requires `@http-forge/core` 1.4.0.
+
 ## 1.3.0 - 2026-12-19
 
 ### Added

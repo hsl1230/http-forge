@@ -27,7 +27,7 @@ The pattern that holds up: **one envelope for every tool result, enforced at the
 Every tool returns the same top-level shape:
 
 ```
-status      — ok | error | needs_approval | truncated
+status      — success | running | error
 summary     — one-line human/agent-readable outcome
 data        — the tool-specific payload
 artifacts   — references (ids, paths, uris) that are cheap to pass around
@@ -35,6 +35,8 @@ warnings    — non-fatal caveats
 truncated   — boolean
 nextActions — suggested follow-up call when more detail is needed
 ```
+
+Keep each field to one job. `status` says whether the operation worked; `truncated` says whether the agent is seeing all of the result. A truncated result is still a success, so don't make "truncated" a status value. Likewise "needs approval" is a refusal the agent must act on, so model it as an error with a specific code, not a fourth status.
 
 The dispatcher, not the individual handler, computes the serialized size against a single budget. If a result exceeds it, the dispatcher:
 
@@ -68,6 +70,8 @@ This matters for error recovery. If truncation silently drops the field the agen
 **Bound output in the gateway, keep the shape stable, and tell the actor what it can't see.**
 
 An untrusted or merely confused actor can't flood itself, can't silently lose structure, and always has a documented path to the detail it actually needs.
+
+> **In HTTP Forge.** Every MCP tool result, including the per-request `request__…` and per-run `collection__…` / `folder__…` / `suite__…` tools, passes through one boundary (`finalizeMcpResult`): redaction, then `detail: "summary"` projection, then a byte budget of `mcp.maxOutputBytes` (64 KiB by default, 4 KiB–1 MiB). An over-budget result comes back with `truncated: true` and a `nextActions` entry suggesting `detail: "summary"`. Response bodies over 4,096 characters are cut to a plain-text excerpt with `_truncated: true` and `totalLength`; pass `include: ["fullBody"]` to get them whole.
 
 ---
 
