@@ -162,10 +162,9 @@ describe('extension MCP HTTP adapter contract', () => {
       data: { collections: [{ name: 'Demo' }] },
     });
     expect(modern.result.structuredContent).not.toHaveProperty('collections');
-    expect(JSON.parse(modern.result.content[0].text)).toMatchObject({
-      collections: [{ name: 'Demo' }],
-      status: 'success',
-    });
+    const modernText = JSON.parse(modern.result.content[0].text);
+    expect(modernText).toEqual(modern.result.structuredContent);
+    expect(modernText).not.toHaveProperty('collections');
 
     const flat = await postJson(port, {
       jsonrpc: '2.0',
