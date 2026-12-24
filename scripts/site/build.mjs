@@ -228,7 +228,7 @@ for (const file of docsFiles) {
   const parsed = parseFrontMatter(raw);
   const entry = addPage({
     pagePath,
-    source: `docs/${file}`,
+    source: `docs/user-guide/${file}`,
     canonicalPath: `docs/user-guide/${file}`,
     slug,
     title: parsed.data.title || firstHeading(parsed.body) || slug,
@@ -535,7 +535,12 @@ for (const entry of pages.values()) {
     const target = decodeURIComponent(pathPart.split('?')[0]);
     if (!target) continue;
     const resolved = path.resolve(path.dirname(file), target);
-    if (!fs.existsSync(resolved)) {
+    const insideOut = path.relative(outRoot, resolved);
+    if (insideOut.startsWith('..') || path.isAbsolute(insideOut)) {
+      // A relative link that escapes site-dist/ cannot work on Pages; it must
+      // be rewritten to an absolute GitHub URL by the resolver.
+      missing.push(`${entry.pagePath} -> ${value} (escapes site output)`);
+    } else if (!fs.existsSync(resolved)) {
       missing.push(`${entry.pagePath} -> ${value}`);
     } else if (fragment && resolved.endsWith('.html')) {
       const rel = toPosix(path.relative(outRoot, resolved));
