@@ -317,7 +317,7 @@ export class TestSuitePanel {
             browseDataHandler,
             exportHandler,
             historyHandler,
-            new RunDiagnosisHandler(this._resultStorage, this._suiteStore),
+            new RunDiagnosisHandler(this._resultStorage, this._suiteStore, getServiceContainer().collection),
             editRequestHandler,
             suiteFileHandler,
             new FlowNodesHandler(this._suiteStore),

@@ -6,6 +6,7 @@ import {
   buildRunFailureClusters,
   buildRunFailureEvidencePage,
   classifyRunFailures,
+  type CascadeRequestSource,
   type FullResultDetails,
   type IResultStorageService,
   type ITestSuiteStore,
@@ -78,6 +79,8 @@ export class RunDiagnosisHandler implements IMessageHandler {
   constructor(
     private readonly resultStorage: IResultStorageService,
     private readonly suiteStore: ITestSuiteStore,
+    /** Resolves request scripts/URLs: saved suites hold only request references. */
+    private readonly collections?: CascadeRequestSource,
   ) {}
 
   getSupportedCommands(): string[] {
@@ -139,6 +142,7 @@ export class RunDiagnosisHandler implements IMessageHandler {
             results: diagnosticInputs,
             classifications,
             suite,
+            collections: this.collections,
             evidenceIdByFailure: new Map(classifications.map((c) => {
               const id = evidenceIdByRequest.get(`${c.requestId}\u0000${c.iteration}`);
               return [`${c.requestId}\u0000${c.iteration}`, id ? [id] : []] as const;
