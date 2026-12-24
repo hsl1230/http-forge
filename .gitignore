@@ -172,3 +172,12 @@ generate-icon.js
 
 http-forge-assets/
 
+
+# Reproducible demo renders and temporary probes
+scripts/demo/out/
+.tmp/
+.tmp-*
+
+# Generated docs site and marketing bundles
+site-dist/
+marketing-dist/

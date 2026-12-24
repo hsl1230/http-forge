@@ -1,0 +1,46 @@
+{
+  "id": "orders_api_demo_suite",
+  "name": "Orders API flow",
+  "requests": [
+    {
+      "collectionId": "orders_api_demo01",
+      "requestId": "list_orders_demo0101",
+      "name": "List orders",
+      "method": "GET",
+      "collectionName": "Orders API",
+      "folderPath": "01 - Orders",
+      "enabled": true,
+      "slug": "list-orders"
+    },
+    {
+      "collectionId": "orders_api_demo01",
+      "requestId": "create_order_demo0102",
+      "name": "Create order",
+      "method": "POST",
+      "collectionName": "Orders API",
+      "folderPath": "01 - Orders",
+      "enabled": true,
+      "slug": "create-order"
+    },
+    {
+      "collectionId": "orders_api_demo01",
+      "requestId": "get_order_demo0103",
+      "name": "Get order by id",
+      "method": "GET",
+      "collectionName": "Orders API",
+      "folderPath": "01 - Orders",
+      "enabled": true,
+      "slug": "get-order"
+    }
+  ],
+  "config": {
+    "iterations": 1,
+    "delay": 0,
+    "stopOnError": false,
+    "readFromSharedSession": false,
+    "writeToSharedSession": false
+  },
+  "isTemporary": false,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z"
+}

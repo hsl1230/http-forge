@@ -1,0 +1,5 @@
+{
+  "id": "orders_demo01",
+  "name": "01 - Orders",
+  "order": ["list-orders", "create-order", "get-order"]
+}

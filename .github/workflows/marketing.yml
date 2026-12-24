@@ -1,0 +1,49 @@
+name: Marketing bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'marketing/**'
+      - 'scripts/marketing/**'
+      - 'scripts/site/**'
+      - 'docs/**'
+      - 'CHANGELOG.md'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/marketing.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build docs site
+        run: npm run site:build
+      - name: Build marketing bundle
+        run: npm run marketing:build
+      - name: Summarize
+        run: |
+          VERSION=$(node -e "console.log(require('./package.json').version)")
+          echo "### HTTP Forge $VERSION marketing bundle" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifact: release-marketing-${GITHUB_RUN_NUMBER}" >> "$GITHUB_STEP_SUMMARY"
+          echo "No tags or releases were created." >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload marketing artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-marketing-${{ github.run_number }}
+          path: |
+            marketing-dist
+            site-dist
+          if-no-files-found: error

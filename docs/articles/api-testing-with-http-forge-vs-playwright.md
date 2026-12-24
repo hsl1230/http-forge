@@ -8,12 +8,12 @@ Both approaches can test the same API, but they produce very different artifacts
 
 ## Table of Contents
 
-1. [HTTP Forge Test Suites (declarative, MCP-native)](#http-forge-test-suites-declarative-mcp-native)
-2. [Generated API Clients + Playwright (code-first)](#generated-api-clients--playwright-code-first)
-3. [Comparison](#comparison)
-4. [Recommendation](#recommendation)
-5. [Combining Both](#combining-both)
-6. [Generating API Clients Directly from Code](#generating-api-clients-directly-from-code)
+1. [HTTP Forge Test Suites (declarative, MCP-native)](#1-http-forge-test-suites-declarative-mcp-native)
+2. [Generated API Clients + Playwright (code-first)](#2-generated-api-clients--playwright-code-first)
+3. [Comparison](#3-comparison)
+4. [Recommendation](#4-recommendation)
+5. [Combining Both](#5-combining-both)
+6. [Generating API Clients Directly from Code](#6-generating-api-clients-directly-from-code)
 
 ---
 

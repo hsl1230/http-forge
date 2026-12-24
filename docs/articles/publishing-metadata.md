@@ -1,6 +1,8 @@
 # Article publishing metadata
 
-Copy-paste front matter and platform tags for the five articles in this folder.
+Copy-paste front matter and platform tags for the five main articles in this
+folder. The AI introduction and the Playwright comparison are also published on
+the docs site, but are not part of this syndication set.
 
 The articles intentionally do **not** contain YAML front matter: GitHub renders
 it as visible text. Use the blocks below in a static-site build, Hashnode
@@ -8,8 +10,10 @@ import, or as the fields for a dev.to post.
 
 ## Canonical strategy
 
-- The canonical URL below points at the GitHub source until a docs domain
-  exists. Replace it with the docs page when one is available.
+- The canonical URL below points at the generated docs site
+  (`https://hsl1230.github.io/http-forge/`), built by
+  `.github/workflows/pages.yml`. Make sure the Pages site is live before
+  syndicating; replace the base URL if a custom domain is configured.
 - If dev.to becomes the canonical home, set `canonical_url` to the dev.to post
   URL instead, then syndicate to Hashnode/Medium 2–3 days later with the same
   canonical URL.
@@ -43,7 +47,7 @@ article below.
 - **Search intent:** high — people already search for running Postman
   collections in CI without Postman/Newman.
 - **Primary CTA:** try the CLI workflow; link to the CI guide.
-- **Canonical:** `https://github.com/hsl1230/http-forge/blob/main/docs/articles/run-postman-collections-in-ci-without-postman.md`
+- **Canonical:** `https://hsl1230.github.io/http-forge/articles/run-postman-collections-in-ci-without-postman.html`
 
 ```yaml
 ---
@@ -55,7 +59,7 @@ tags:
   - api
   - testing
   - githubactions
-canonical_url: "https://github.com/hsl1230/http-forge/blob/main/docs/articles/run-postman-collections-in-ci-without-postman.md"
+canonical_url: "https://hsl1230.github.io/http-forge/articles/run-postman-collections-in-ci-without-postman.html"
 ---
 ```
 
@@ -68,7 +72,7 @@ Hashnode extras: `ci`, `devops`, `newman`, `automation`.
 - **Search intent:** medium — MCP and AI-agent developers looking for real
   server patterns and tool design.
 - **Primary CTA:** inspect the MCP server / try the agent loop.
-- **Canonical:** `https://github.com/hsl1230/http-forge/blob/main/docs/articles/how-i-built-an-mcp-server.md`
+- **Canonical:** `https://hsl1230.github.io/http-forge/articles/how-i-built-an-mcp-server.html`
 
 ```yaml
 ---
@@ -80,7 +84,7 @@ tags:
   - ai
   - agents
   - api
-canonical_url: "https://github.com/hsl1230/http-forge/blob/main/docs/articles/how-i-built-an-mcp-server.md"
+canonical_url: "https://hsl1230.github.io/http-forge/articles/how-i-built-an-mcp-server.html"
 ---
 ```
 
@@ -93,7 +97,7 @@ Hashnode extras: `llm`, `devtools`, `automation`, `testing`.
 - **Search intent:** medium — backend developers with stale or missing OpenAPI
   specs.
 - **Primary CTA:** link to the discovery docs and supported frameworks.
-- **Canonical:** `https://github.com/hsl1230/http-forge/blob/main/docs/articles/discovering-api-endpoints-from-source.md`
+- **Canonical:** `https://hsl1230.github.io/http-forge/articles/discovering-api-endpoints-from-source.html`
 
 ```yaml
 ---
@@ -105,7 +109,7 @@ tags:
   - opensource
   - node
   - java
-canonical_url: "https://github.com/hsl1230/http-forge/blob/main/docs/articles/discovering-api-endpoints-from-source.md"
+canonical_url: "https://hsl1230.github.io/http-forge/articles/discovering-api-endpoints-from-source.html"
 ---
 ```
 
@@ -118,7 +122,7 @@ Hashnode extras: `typescript`, `spring`, `fastapi`, `python`, `nodejs`.
 - **Search intent:** low — founder story and positioning, not a search-driven
   how-to.
 - **Primary CTA:** try HTTP Forge / read the open-source core.
-- **Canonical:** `https://github.com/hsl1230/http-forge/blob/main/docs/articles/why-i-built-http-forge.md`
+- **Canonical:** `https://hsl1230.github.io/http-forge/articles/why-i-built-http-forge.html`
 
 ```yaml
 ---
@@ -130,7 +134,7 @@ tags:
   - mcp
   - api
   - opensource
-canonical_url: "https://github.com/hsl1230/http-forge/blob/main/docs/articles/why-i-built-http-forge.md"
+canonical_url: "https://hsl1230.github.io/http-forge/articles/why-i-built-http-forge.html"
 ---
 ```
 
@@ -142,7 +146,7 @@ Hashnode extras: `agents`, `testing`, `devtools`, `discuss`.
 
 - **Search intent:** low — architecture and tool-design story.
 - **Primary CTA:** try the CLI; link to the CLI reference.
-- **Canonical:** `https://github.com/hsl1230/http-forge/blob/main/docs/articles/why-i-built-a-cli.md`
+- **Canonical:** `https://hsl1230.github.io/http-forge/articles/why-i-built-a-cli.html`
 
 ```yaml
 ---
@@ -154,7 +158,7 @@ tags:
   - devtools
   - api
   - opensource
-canonical_url: "https://github.com/hsl1230/http-forge/blob/main/docs/articles/why-i-built-a-cli.md"
+canonical_url: "https://hsl1230.github.io/http-forge/articles/why-i-built-a-cli.html"
 ---
 ```
 

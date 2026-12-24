@@ -60,6 +60,10 @@ The extension, CLI, and MCP server share one workspace: design in the editor, au
 
 Full walkthrough (AI tests, collections, suites, CLI): [Getting Started](docs/user-guide/getting-started.md)
 
+**Want a deterministic local demo?** The repository includes a [demo workspace](demo/README.md) — a local mock API, one collection, and one suite — with no external service or account required.
+
+**Prefer reading first?** Start with [why HTTP Forge exists](docs/articles/why-i-built-http-forge.md), the [AI introduction](docs/articles/http-forge-ai-introduction.md), or a practical guide: [Run Postman collections in CI without Postman](docs/articles/run-postman-collections-in-ci-without-postman.md).
+
 ---
 
 ## 🎯 Use Cases
@@ -138,17 +142,14 @@ Import your OpenAPI 3.0 spec, scaffold a full collection in one command, then va
 | No account required | ✅ | ❌ Mandatory | ✅ | ✅ | ❌ |
 | Local / offline | ✅ | ❌ Cloud | ✅ | ✅ | ❌ |
 | Git-friendly storage | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Native MCP server, ready to use | ✅ 60+ tools | ❌ | [待核实] | ❌ | ❌ |
-| GitHub Copilot native | ✅ | ❌ Postbot | [待核实] | ❌ | ❌ |
-| OpenAPI import + export | ✅ | ✅ import only | ❌ | ❌ | ✅ import only |
-| TypeScript codegen | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Playwright integration | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Cloud secrets (AWS/Azure/GCP…) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Design API from intent | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Native MCP server, ready to use | ✅ 60+ tools | ❌ | [待核实] | ❌ | ❌ |
-| Closed lifecycle: design/discover → generate → edit → run → report → fix → re-run | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Human-in-the-loop edit & fix review | ✅ | N/A | N/A | N/A | N/A |
-| GitHub Copilot native | ✅ | ❌ Postbot | [待核实] | ❌ | ❌ |
+| Native MCP server, ready to use | ✅ 60+ tools | ❌ | — | — | — |
+| OpenAPI import + export | ✅ | ✅ import only | — | — | ✅ import only |
+| TypeScript codegen | ✅ | — | — | — | — |
+| Playwright integration | ✅ | — | — | — | — |
+| Cloud secrets (AWS/Azure/GCP…) | ✅ | — | — | — | — |
+| Design API from intent | ✅ | — | — | — | — |
+| Closed lifecycle: design/discover → generate → edit → run → report → fix → re-run | ✅ | — | — | — | — |
+| Human-in-the-loop edit & fix review | ✅ | — | — | — | — |
 
 Your OpenAPI contract is not just for import or export — it can also be reused by your own team for documentation, testing, and downstream tooling.
 

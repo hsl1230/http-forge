@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "storage": {
+    "format": "folder",
+    "root": ".",
+    "history": ".cache/histories",
+    "results": ".cache/results"
+  },
+  "environments": {
+    "default": "demo"
+  },
+  "scripts": {
+    "modulePaths": []
+  }
+}
