@@ -1177,6 +1177,25 @@ No user prompt needed — the AI acts on `_nextStep` automatically.
 
 ---
 
+## Write safety — previews and profiles
+
+HTTP Forge treats an AI agent as an untrusted advisor: it can read, run and propose, but changes to existing files need a reviewed preview.
+
+**Profiles.** By default (`mcp.toolProfile: "execution"`) agents see read, run and diagnose tools only. To let an agent create or edit requests, suites and environments, set `"toolProfile": "author"` (or `"full"`). A call to a tool outside the active profile fails with `FORBIDDEN` and names the setting to change.
+
+**Previews.** With `mcp.mutationPreview: "required"` (the default), any write that replaces or deletes existing content is a two-step call:
+
+1. Call the tool with `dryRun: true`. Nothing is written; the result has a `diff`, the `target` and a `previewHash`.
+2. Show the diff to the user. If they approve, repeat the same call with `previewHash` set to the returned value.
+
+The hash covers the arguments and the target's current state. If the target changed between the two calls, the write is rejected as a stale preview; preview again. A replacing write without `previewHash` fails with `NEEDS_APPROVAL` ("Preview required: …"). Writes into empty targets (a new environment, an unset variable, an empty script) apply without a preview. Every apply, rejection and missing-preview refusal is logged, without values, to `.http-forge/audit/mutations.jsonl`.
+
+**Proposals.** Assertion-repair and structural-improvement proposals are stored in `.http-forge/proposals/` and survive a VS Code restart. Use `list_proposals`, `get_proposal` and `reject_proposal` to review them.
+
+**Output.** Every tool result, including flat `request__…` / `collection__…` / `folder__…` / `suite__…` runs, is redacted and capped at `mcp.maxOutputBytes` (64 KiB by default). A capped result has `truncated: true` and suggests retrying with `detail: "summary"`.
+
+---
+
 ## Settings reference
 
 ### VS Code settings (`settings.json`) — per machine / developer
@@ -1203,7 +1222,9 @@ Add an `mcp` section to control what gets exposed and how:
     "toolPrefix": "",
     "maxRequestsPerCall": 500,
     "toolMode": "auto",
-    "toolProfile": "full",
+    "toolProfile": "execution",
+    "mutationPreview": "required",
+    "maxOutputBytes": 65536,
     "drilldownThreshold": 100,
     "toolPageSize": 200,
     "cors": {
@@ -1220,7 +1241,9 @@ Add an `mcp` section to control what gets exposed and how:
 | `toolPrefix` | string | `""` | Prefix for every tool name, e.g. `"acme_"` → `acme_request__...` |
 | `maxRequestsPerCall` | number | `500` | Safety cap on requests per collection/suite call. Prevents runaway executions. (min 1, max 10000) |
 | `toolMode` | string | `"auto"` | How tools are exposed: `"auto"` (recommended), `"drilldown"`, or `"flat"`. See [Tool modes](#tool-modes--flat-vs-drill-down). |
-| `toolProfile` | string | `"full"` | Optional capability profile applied after tool mode: `full`, `read-only` (annotation-derived; never exposes writers), `execution`, `diagnose`, `maintain`, or `author`. |
+| `toolProfile` | string | `"execution"` | Capability profile applied after tool mode: `execution` (default: read, run and diagnose; no authoring writes), `read-only` (annotation-derived; never exposes writers), `diagnose`, `maintain` (report-only), `author` (adds writes and proposal apply), or `full`. Calls to hidden tools fail with `FORBIDDEN`. See [Write safety](#write-safety--previews-and-profiles). |
+| `mutationPreview` | string | `"required"` | `"required"`: replacing or deleting writes need a `dryRun:true` preview and the returned `previewHash`. `"optional"`: the hash is checked only when supplied. |
+| `maxOutputBytes` | number | `65536` | Byte budget per tool result after redaction (min 4096, max 1048576). |
 | `drilldownThreshold` | number | `100` | In `"auto"` mode, switch to drill-down once the per-request tool count would exceed this. (min 10, max 500) |
 | `toolPageSize` | number | `200` | Max tools per `tools/list` page. `0` disables pagination. (min 10, max 1000) |
 | `cors.allowedOrigins` | string[] | `["http://localhost","http://127.0.0.1"]` | Origins the server accepts cross-origin requests from. |

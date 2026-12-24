@@ -46,6 +46,8 @@ Because "safe" is decided by the same tool that proposes the change. A single ac
 
 The safest self-maintenance loop is one that can fail without changing a single file.
 
+> **In HTTP Forge.** `check_drift` compares the project's current git hash and source modification times against those recorded when suites were generated, and `propose_update` returns a three-way merge with conflicts marked; neither writes. The `drift-maintenance` MCP prompt plans a pass without applying it, and `runMaintenanceWorkflow` in `@http-forge/core` returns a report with `hasConflicts` and a per-suite action plan for CI to gate on. The `maintain` tool profile contains only these report and suggestion tools; applying a change needs the `author` profile and the preview flow from Part 3.
+
 ---
 
 *Next: not every agent should see every tool. — Part 8 on capability profiles.*

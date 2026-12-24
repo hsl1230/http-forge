@@ -152,7 +152,9 @@ You do not need to copy every default into your project config. A minimal
     "toolPrefix": "",
     "maxRequestsPerCall": 500,
     "toolMode": "auto",
-    "toolProfile": "full",
+    "toolProfile": "execution",
+    "mutationPreview": "required",
+    "maxOutputBytes": 65536,
     "drilldownThreshold": 100,
     "toolPageSize": 200,
     "cors": {
@@ -319,7 +321,9 @@ Supported TLS fields:
 | mcp | `toolPrefix` | `""` | Prefix for MCP tools |
 | mcp | `maxRequestsPerCall` | `500` | Max requests per run call |
 | mcp | `toolMode` | `"auto"` | `auto`, `drilldown`, `flat`, or `execution-only`. `execution-only` exposes only runtime tools (~20) — best for AI agents with workspace file access. In `auto` mode, upgrades to `execution-only` automatically when `.http-forge/AGENTS.md` exists. |
-| mcp | `toolProfile` | `"full"` | Optional tool-list capability filter: `full`, `read-only` (annotation-derived, never exposes writers), `execution`, `diagnose`, `maintain`, or `author`. Applies after the tool-mode filter. |
+| mcp | `toolProfile` | `"execution"` | Tool-list capability filter: `execution` (default: read, run and diagnose tools, no authoring writes), `read-only` (annotation-derived, never exposes writers), `diagnose`, `maintain` (report-only drift/coverage), `author` (adds writes and proposal apply), or `full`. Applies after the tool-mode filter; calls to hidden tools fail with `FORBIDDEN`. |
+| mcp | `mutationPreview` | `"required"` | `required`: MCP writes that replace or delete existing content must be called with `dryRun:true` first and repeated with the returned `previewHash`, else they fail with `NEEDS_APPROVAL`. Additive writes into empty targets need no preview. `optional`: `previewHash` is checked only when supplied. |
+| mcp | `maxOutputBytes` | `65536` | Byte budget per MCP tool result (4096–1048576). Larger results are truncated with `truncated:true` and a hint to retry with `detail:"summary"`. |
 | mcp | `drilldownThreshold` | `100` | Auto-switch threshold |
 | mcp | `toolPageSize` | `200` | Max tools per page |
 | mcp | `cors.allowedOrigins` | localhost origins | MCP CORS allowlist |

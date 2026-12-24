@@ -26,6 +26,8 @@ Treat every model-bound value as suspect, no matter how it was produced:
 
 A redactor at the boundary can be key-based (fields named like `password`, `token`, `secret`, `authorization`) and value-based (any exact match to a resolved secret string, regardless of key). The value-based check matters: a secret can end up in a `description` or an error string.
 
+Value matching needs a floor. If a "secret" variable holds `1`, `dev` or `true`, replacing every occurrence of that string wrecks the output (every status code containing `1` becomes `***`) and tells the agent which characters were secret. Only match values above a minimum length, and rely on key-based rules for the short ones.
+
 Replacement should be a stable opaque placeholder (e.g. `***`), not the first and last characters. Prefix/suffix hints leak more than people expect.
 
 ## Untrusted content is data, not instructions
@@ -53,6 +55,8 @@ Log **events**, not payloads: tool name, target identifier, a content hash, time
 **Execution gets real values. The model gets placeholders. Fetched content is evidence, never authority.**
 
 If a secret never enters the transcript, you don't have to trust every downstream logger, provider, and prompt-injection defense to keep it safe.
+
+> **In HTTP Forge.** Redaction runs in the same MCP boundary as the output budget, so it covers every tool, not just the ones that remember to call it. Sensitive header, query and body keys and resolved environment values are replaced with `***`; exact-value matching skips values shorter than 4 characters. Previews of environment changes show only `(set)` or `(unset)`, never the old or new value. Copilot Chat wraps inline request/response data in untrusted-evidence markers. The mutation audit log (`.http-forge/audit/mutations.jsonl`) records tool, target, hashes, outcome and source, and no values.
 
 ---
 

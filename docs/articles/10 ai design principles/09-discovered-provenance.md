@@ -59,6 +59,8 @@ If generated artifacts record which endpoint/source they were derived from (e.g.
 
 An agent can work with "I'm not sure about this endpoint." It can't work with a confident lie.
 
+> **In HTTP Forge.** Each endpoint discovered from backend source (by `generate_test_suite`, `generate_workflow` or `qa_api`) carries its `framework`, a `source` location, `confidence` (`high`, `medium` or `low`) and, when it was merged from several inputs, every contributing `sourceRefs` entry. Generated suites record the endpoint ids they came from (`derived_from`) along with the project's git hash and latest source modification time, which is what `check_drift` compares later. Express, Fastify, NestJS, Spring, FastAPI and Lambda each have a fixture app with an `expected.endpoints.golden.json` that the test suite compares against.
+
 ---
 
 *Next: if you measure the AI loop, don't turn telemetry into surveillance. — Part 10 on local-only metrics.*

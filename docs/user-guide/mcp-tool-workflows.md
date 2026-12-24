@@ -229,7 +229,7 @@ For tool schemas, see the MCP server documentation and the tool list returned by
 - `generate_request_from_intent({ collection, intent, folder? })`
 - `design_api_from_intent({ intent, collectionName?, baseUrl?, environmentName?, apply?, flowOut?, docsOut?, openapiOut? })`
 
-**Safety:** agentic tools return structured tasks and may call follow-up tools automatically. Review generated changes before applying in production workspaces.
+**Safety:** agentic tools return structured tasks. Changes to existing requests or environments go through a preview: call the apply tool with `dryRun: true`, show the diff, then repeat with the returned `previewHash`. New content (generated scenarios, new requests) is added directly.
 
 ---
 
@@ -238,7 +238,7 @@ For tool schemas, see the MCP server documentation and the tool list returned by
 **Use when:** you need to control which tools an agent can see or call.
 
 - `toolMode`: `full`, `flat`, `drilldown`, `auto`, or `execution-only`
-- `toolProfile`: `full`, `read-only`, `execution`, `diagnose`, `maintain`, or `author`
+- `toolProfile`: `execution` (default), `read-only`, `diagnose`, `maintain`, `author`, or `full`. Authoring tools (create/update/delete, proposal apply) need `author` or `full`.
 - `toolPrefix`: optional namespace prefix for tool names
 
 `read-only` filters the tool list and blocks disallowed direct calls. It does not make the server read-only by name alone; the profile controls access.
@@ -257,9 +257,9 @@ For tool schemas, see the MCP server documentation and the tool list returned by
 
 ## Safety notes
 
-- Previews and proposals use content-bound hashes. Apply only with the exact preview/proposal hash.
+- Writes that replace or delete existing content require a preview: call with `dryRun: true`, then repeat with the returned `previewHash`. The hash covers the target's current state, so a preview goes stale if the target changes. Without it the call fails with `NEEDS_APPROVAL`.
 - Mutations are audited in `.http-forge/audit/mutations.jsonl`.
 - Redaction happens at the MCP/AI boundary; execution still receives real values.
-- `toolProfile: "read-only"` hides write tools and blocks direct calls to them.
+- The default `toolProfile: "execution"` hides authoring tools; `read-only` hides every writer. Calls to hidden tools fail with `FORBIDDEN`.
 - Maintenance and drift workflows are report-only unless explicitly applied.
 - Do not commit generated cache, reports, or temporary demo files unless they are intentional workspace artifacts.

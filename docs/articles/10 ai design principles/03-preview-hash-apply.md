@@ -35,6 +35,16 @@ The engine recomputes the hash at apply time from the current target state and t
 
 This is optimistic concurrency control applied to human review. The hash is the version token. Approving an action means approving a specific content-addressed change, not a mood.
 
+Three details decide whether this is a control or a decoration:
+
+- **The hash must be required, not optional.** If apply works without a hash and only checks it "when supplied", an agent can skip the preview entirely, and the gate only stops callers who were already careful. Refuse a replacing write that arrives without a hash, with an error that tells the agent how to get one.
+- **The hash must cover the target's current state, not just the arguments.** A hash of `{ requestId, newUrl }` doesn't change when someone else edits the request, so a stale preview still matches. Fingerprint the target as it is when previewed and again when applied.
+- **Recompute it immediately before the write, in the same code path.** If the check and the write are separate calls, the window between them is a new race. In a file-backed tool a small window remains unless you lock; keep it as short as the storage allows.
+
+## Additive writes are the exception
+
+Not every write replaces something. Creating a new environment, setting a variable that isn't set yet, or writing a script into an empty slot destroys nothing, and making them a two-step call adds friction with no safety gain. A reasonable rule: **writes that overwrite or remove existing content need a preview; writes into an empty target don't.** Decide "empty" from the stored state at apply time, not from what the agent claims.
+
 ## Destructive actions get their own gate
 
 Delete is special: it cannot be "reviewed then applied" through the same casual path as an update. A delete preview should:
@@ -47,7 +57,7 @@ Two distinct actions — preview, then confirmed apply — prevents an agent fro
 
 ## Why audits need provenance
 
-If previews are audited, log the event shape: tool, target, preview hash, outcome (`applied`, `apply_rejected`), reason (`stale-preview`, `approval-required`), timestamp, and the **originating surface** (`editor`, `cli`, `agent`). Provenance matters when you're investigating "who changed this, from where?" and when you want to measure how often agents propose things humans reject.
+If previews are audited, log the event shape: tool, target, preview hash, outcome (`applied`, `apply_rejected`), reason (`stale-preview`, `preview-required`), timestamp, and the **originating surface** (for example `extension`, `cli`, `mcp`). Provenance matters when you're investigating "who changed this, from where?" and when you want to measure how often agents propose things humans reject.
 
 ## What you give up
 
@@ -60,6 +70,8 @@ If previews are audited, log the event shape: tool, target, preview hash, outcom
 **Review a diff, bind apply to a content hash, reject stale previews, and gate destructive actions separately.**
 
 "Are you sure?" asks about intent. A hash asks about content. Only the second one is a control.
+
+> **In HTTP Forge.** Replacing and deleting MCP writes (`update_request`, `delete_request`, `rename_collection`, `set_environment_variable` on a set variable, suite edits, `apply_request_enhancements`, `apply_env_vars` and others) accept `dryRun: true` and return a `diff`, `target` and SHA-256 `previewHash` that covers the arguments and a fingerprint of the target's current state. Repeating the call without `previewHash` fails with `NEEDS_APPROVAL` ("Preview required: call … with the same arguments and dryRun:true …") and logs a `preview-required` event; a hash from an outdated preview fails and logs `stale-preview`. Deletes also need `confirm: true`. Writes into empty targets apply directly. Workspaces that need the old behaviour can set `mcp.mutationPreview: "optional"`, which checks the hash only when one is supplied.
 
 ---
 

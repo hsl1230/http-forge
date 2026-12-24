@@ -50,6 +50,8 @@ The same boundary from Part 2 applies to metrics: if content never leaves the en
 
 Trust is the feature. Telemetry that undermines it is a bug.
 
+> **In HTTP Forge.** AI-loop metrics are off unless the environment variable `HTTP_FORGE_AI_METRICS=1` is set. When on, counts are written to `.http-forge/metrics/ai-loop.json` in the workspace and nowhere else: no prompts, bodies, variable values or file contents, and no upload path.
+
 ---
 
 *End of the 10-part series. Each post is designed to stand alone; the through-line is the same: compute facts deterministically, bound and redact what crosses to the model, and keep writes behind explicit review.*
