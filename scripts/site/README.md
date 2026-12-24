@@ -44,6 +44,19 @@ and deployment → Source = GitHub Actions** (or use the `github-pages`
 environment created by the first run). No custom domain/CNAME is configured;
 the canonical base is `https://hsl1230.github.io/http-forge/`.
 
+Search-engine verification is driven by GitHub Actions repository
+variables (Settings → Secrets and variables → Actions → Variables):
+
+- `GOOGLE_SITE_VERIFICATION` — the token (or full `<meta>` tag) from Google
+  Search Console's HTML-tag verification method.
+- `BING_SITE_VERIFICATION` — the `msvalidate.01` token from Bing Webmaster
+  Tools, if you verify manually instead of importing from Search Console.
+- `SITE_URL` — optional canonical base override for a custom domain.
+
+The Pages workflow passes these to `npm run site:build`, which emits the
+corresponding `<meta>` tags. Add or change a variable, then re-run the **Docs
+site** workflow so the new `<head>` is deployed.
+
 Override the canonical base for a custom domain:
 
 ```bash

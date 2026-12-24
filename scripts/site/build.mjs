@@ -198,6 +198,15 @@ function renderMarkdown(markdown) {
   return marked.parse(markdown, { renderer, mangle: false, headerIds: false, gfm: true });
 }
 
+function verificationToken(value) {
+  const raw = (value || '').trim();
+  if (!raw) return '';
+  const meta = raw.match(/content=(["'])(.*?)\1/i);
+  return meta ? meta[2] : raw;
+}
+const googleVerification = verificationToken(process.env.GOOGLE_SITE_VERIFICATION);
+const bingVerification = verificationToken(process.env.BING_SITE_VERIFICATION);
+
 const cssSource = path.join(here, 'styles.css');
 const cssTarget = path.join(outRoot, 'assets/site.css');
 fs.rmSync(outRoot, { recursive: true, force: true });
@@ -357,6 +366,8 @@ function layout(page, content, { docsNav = '' } = {}) {
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
 <meta name="robots" content="index,follow">
+${googleVerification ? `<meta name="google-site-verification" content="${escapeHtml(googleVerification)}">` : ''}
+${bingVerification ? `<meta name="msvalidate.01" content="${escapeHtml(bingVerification)}">` : ''}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="HTTP Forge">
 <meta property="og:title" content="${escapeHtml(fullTitle)}">

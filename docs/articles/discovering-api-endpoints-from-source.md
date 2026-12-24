@@ -205,7 +205,7 @@ http-forge generate-suite --path ./backend --collection "my-api" --dry-run
 
 Or from an agent, via `create_request_from_endpoint` and `generate_test_suite`.
 
-- **Getting started:** [docs/user-guide/getting-started.md](../user-guide/getting-started.md)
+- **Getting started:** [docs/getting-started.html](https://hsl1230.github.io/http-forge/docs/getting-started.html)
 - **CLI reference:** https://github.com/hsl1230/http-forge.cli/blob/main/docs/cli-reference.md
 - **HTTP Forge for VS Code:** https://marketplace.visualstudio.com/items?itemName=henry-huang.http-forge
 
