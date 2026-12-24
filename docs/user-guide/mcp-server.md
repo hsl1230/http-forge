@@ -99,7 +99,7 @@ Once connected, the AI automatically discovers all tools. In the default **flat*
 | `collection__<colId>` | Run all requests in a collection sequentially |
 | `suite__<suiteId>` | Run a test suite (with full script and assertion support) |
 
-> For very large workspaces you can switch to **drill-down** mode, which exposes a small fixed set of generic tools instead. See [Tool modes — flat vs drill-down](#tool-modes--flat-vs-drill-down).
+> For very large workspaces you can switch to **drill-down** mode, which exposes a small fixed set of generic tools instead. See [Tool modes — flat vs drill-down](#tool-modes--flat-vs-drill-down-vs-execution-only).
 
 ---
 
@@ -1145,7 +1145,7 @@ After every run, if some requests have no `pm.test()` assertions, the response i
 
 In addition to tools, the server exposes **MCP Prompts** (`prompts/list` + `prompts/get`). Prompts return structured messages that the AI host passes directly to the connected LLM — enabling deeper analysis without any extra configuration.
 
-The server also exposes bounded read-only **MCP resources** (`resources/list` + `resources/read`) using the `http-forge://` scheme: collections, suites, latest/selected runs, and the workspace agent guide. Tool results use a shared additive envelope, a 64 KB byte budget with explicit truncation metadata and a follow-up `detail:"summary"` action, and optional `detail: "summary"` projection. Mutating tools accept `dryRun:true` plus `previewHash`; linked proposal/preview hashes must match before apply. Set `mcp.toolProfile` (`full`, `read-only`, `execution`, `diagnose`, `maintain`, `author`) to select deterministic tool presets; the default remains `full`/existing behavior.
+The server also exposes bounded read-only **MCP resources** (`resources/list` + `resources/read`) using the `http-forge://` scheme: collections, suites, latest/selected runs, and the workspace agent guide. Tool results use a shared additive envelope, a 64 KB byte budget with explicit truncation metadata and a follow-up `detail:"summary"` action, and optional `detail: "summary"` projection. Mutating tools accept `dryRun:true` plus `previewHash`; linked proposal/preview hashes must match before apply. Set `mcp.toolProfile` (`full`, `read-only`, `execution`, `diagnose`, `maintain`, `author`) to select deterministic tool presets; the default is `execution`.
 
 | Prompt | When triggered | What it does |
 |---|---|---|
@@ -1176,6 +1176,8 @@ AI analyzes failedRequests immediately and provides:
 No user prompt needed — the AI acts on `_nextStep` automatically.
 
 ---
+
+<a id="write-safety"></a>
 
 ## Write safety — previews and profiles
 
@@ -1240,7 +1242,7 @@ Add an `mcp` section to control what gets exposed and how:
 | `excludedSuites` | string[] | `[]` (none) | Suite IDs or names to **hide** from the AI. Empty = expose all. |
 | `toolPrefix` | string | `""` | Prefix for every tool name, e.g. `"acme_"` → `acme_request__...` |
 | `maxRequestsPerCall` | number | `500` | Safety cap on requests per collection/suite call. Prevents runaway executions. (min 1, max 10000) |
-| `toolMode` | string | `"auto"` | How tools are exposed: `"auto"` (recommended), `"drilldown"`, or `"flat"`. See [Tool modes](#tool-modes--flat-vs-drill-down). |
+| `toolMode` | string | `"auto"` | How tools are exposed: `"auto"` (recommended), `"drilldown"`, or `"flat"`. See [Tool modes](#tool-modes--flat-vs-drill-down-vs-execution-only). |
 | `toolProfile` | string | `"execution"` | Capability profile applied after tool mode: `execution` (default: read, run and diagnose; no authoring writes), `read-only` (annotation-derived; never exposes writers), `diagnose`, `maintain` (report-only), `author` (adds writes and proposal apply), or `full`. Calls to hidden tools fail with `FORBIDDEN`. See [Write safety](#write-safety--previews-and-profiles). |
 | `mutationPreview` | string | `"required"` | `"required"`: replacing or deleting writes need a `dryRun:true` preview and the returned `previewHash`. `"optional"`: the hash is checked only when supplied. |
 | `maxOutputBytes` | number | `65536` | Byte budget per tool result after redaction (min 4096, max 1048576). |

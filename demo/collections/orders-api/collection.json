@@ -1,0 +1,8 @@
+{
+  "id": "orders_api_demo01",
+  "name": "Orders API",
+  "description": "A small local REST API: list orders, create an order, then fetch it.",
+  "variables": {},
+  "auth": { "type": "none" },
+  "order": ["01-orders"]
+}

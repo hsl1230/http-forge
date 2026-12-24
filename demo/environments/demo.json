@@ -1,0 +1,11 @@
+{
+  "name": "demo",
+  "description": "Local deterministic demo API",
+  "variables": {
+    "base_url": "http://127.0.0.1:4317",
+    "order_id": "1",
+    "content_type": "application/json",
+    "new_item": "Headphones",
+    "new_quantity": "3"
+  }
+}

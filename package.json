@@ -1064,7 +1064,10 @@
     "test": "jest --colors",
     "test:watch": "jest --watch",
     "package": "npm run clean && npm run build:prod && vsce package",
-    "package:dev": "npm run clean && npm run build:dev && vsce package"
+    "package:dev": "npm run clean && npm run build:dev && vsce package",
+    "site:build": "node scripts/site/build.mjs",
+    "marketing:build": "node scripts/marketing/build-release.mjs",
+    "demo:capture": "node scripts/demo/capture.mjs"
   },
   "devDependencies": {
     "@apidevtools/json-schema-ref-parser": "^11.0.0",
@@ -1083,6 +1086,7 @@
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-prettier": "^4.2.1",
     "jest": "^30.5.2",
+    "marked": "^4.3.0",
     "prettier": "^2.8.0",
     "ts-jest": "^29.4.0",
     "typescript": "^5.x",

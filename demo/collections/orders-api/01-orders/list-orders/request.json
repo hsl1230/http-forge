@@ -1,0 +1,8 @@
+{
+  "id": "list_orders_demo0101",
+  "name": "List orders",
+  "method": "GET",
+  "url": "{{base_url}}/orders",
+  "query": [],
+  "headers": []
+}

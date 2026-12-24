@@ -1,0 +1,8 @@
+{
+  "id": "get_order_demo0103",
+  "name": "Get order by id",
+  "method": "GET",
+  "url": "{{base_url}}/orders/{{order_id}}",
+  "query": [],
+  "headers": []
+}

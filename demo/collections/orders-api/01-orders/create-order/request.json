@@ -1,0 +1,18 @@
+{
+  "id": "create_order_demo0102",
+  "name": "Create order",
+  "method": "POST",
+  "url": "{{base_url}}/orders",
+  "query": [],
+  "headers": [
+    {
+      "key": "Content-Type",
+      "value": "{{content_type}}",
+      "enabled": true
+    }
+  ],
+  "body": {
+    "type": "raw",
+    "format": "json"
+  }
+}

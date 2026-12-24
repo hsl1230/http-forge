@@ -5,20 +5,7 @@ All notable changes to HTTP Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
-
-### Fixed
-
-- **Cascade groups in the Test Suite diagnosis panel:** suites saved on disk hold only request references, so the panel never found the variable a failed request set and never grouped the failures that used it. Requests are now looked up in their collection.
-- **Proposals rejected elsewhere:** the MCP server read `.http-forge/proposals` only at startup, so a proposal rejected from the CLI (`http-forge proposals reject`) or another window could still be applied, and new proposals from other processes were not listed. It now re-reads the folder before listing, claiming or closing a proposal (from `@http-forge/core`).
-- **MCP tool profiles in flat mode:** generic tools such as `list_collections` and `get_run_summary` were refused under every profile except `full` in flat tool mode, which `"toolMode": "auto"` uses for workspaces under 100 requests (from `@http-forge/core`).
-
-### Changed
-
-- The generated `AGENTS.md` (version 11) tells agents to use `--agent` on CLI commands, adds an "MCP write safety" section and mentions `http-forge proposals`. Existing guides show as out of date until refreshed.
-
-## 1.3.0 - 2026-12-19
-
+## 1.3.0 - 2026-12-24
 ### Added
 
 - **Agent-native MCP surface:** the extension's MCP server now shares the new envelope/budget/redaction boundary, precise output schemas, tool profiles, guided prompts, bounded resources, proposal listing/preview/reject, baseline/history tools and contract validation exposed by core.
@@ -36,9 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rebuilt checked-in webview bundles for the cascade diagnosis UI.
 - Tool-profile enforcement and body truncation now come from `@http-forge/core` instead of local copies.
 - New settings `mcp.mutationPreview` and `mcp.maxOutputBytes` in the config schema and user guide, with a new "Write safety" section in the MCP server guide.
+- The generated `AGENTS.md` (version 11) tells agents to use `--agent` on CLI commands, adds an "MCP write safety" section and mentions `http-forge proposals`. Existing guides show as out of date until refreshed.
 
 ### Fixed
 
+- **Cascade groups in the Test Suite diagnosis panel:** suites saved on disk hold only request references, so the panel never found the variable a failed request set and never grouped the failures that used it. Requests are now looked up in their collection.
+- **Proposals rejected elsewhere:** the MCP server read `.http-forge/proposals` only at startup, so a proposal rejected from the CLI (`http-forge proposals reject`) or another window could still be applied, and new proposals from other processes were not listed. It now re-reads the folder before listing, claiming or closing a proposal (from `@http-forge/core`).
+- **MCP tool profiles in flat mode:** generic tools such as `list_collections` and `get_run_summary` were refused under every profile except `full` in flat tool mode, which `"toolMode": "auto"` uses for workspaces under 100 requests (from `@http-forge/core`).
 - Stale preview/proposal hashes and mismatched proposal approvals are rejected; the diagnosis panel keeps original failures visible alongside cascade groups.
 
 ## 1.2.3 - 2026-12-16
