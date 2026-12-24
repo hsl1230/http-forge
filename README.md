@@ -16,7 +16,7 @@ Coming from Postman, Bruno, or Thunder Client? Import and run in under a minute.
 [![MCP Server](https://img.shields.io/badge/MCP-60%2B%20tools-blueviolet)](docs/user-guide/mcp-server.md)
 [![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-native-blue?logo=github)](docs/user-guide/extension.md#11-ai-features)
 
-[📖 Docs](docs/user-guide/index.md) • [🐛 Issues](https://github.com/hsl1230/http-forge/issues) • [📝 Changelog](CHANGELOG.md)
+[🌐 Docs site](https://hsl1230.github.io/http-forge/) • [📖 Docs](docs/user-guide/index.md) • [🐛 Issues](https://github.com/hsl1230/http-forge/issues) • [📝 Changelog](CHANGELOG.md)
 
 </div>
 
