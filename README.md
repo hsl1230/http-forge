@@ -10,7 +10,7 @@ A local-first, Postman-compatible API client and test runner. No account, no clo
 
 [![Marketplace](https://img.shields.io/visual-studio-marketplace/v/henry-huang.http-forge?label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=henry-huang.http-forge)
 [![Downloads](https://img.shields.io/visual-studio-marketplace/d/henry-huang.http-forge)](https://marketplace.visualstudio.com/items?itemName=henry-huang.http-forge)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/hsl1230/http-forge/blob/main/LICENSE)
 [![MCP Server](https://img.shields.io/badge/MCP-60%2B%20tools-blueviolet)](https://hsl1230.github.io/http-forge/docs/mcp-server.html)
 [![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-native-blue?logo=github)](https://hsl1230.github.io/http-forge/docs/extension.html#11-ai-features)
 
@@ -54,7 +54,7 @@ AI agents are treated as **untrusted advisors** by default — they can read, ru
 - **Auditable and persistent.** Applies, rejections, and missing-preview refusals are logged to `.http-forge/audit/mutations.jsonl` without values. Repair proposals persist in `.http-forge/proposals/` across restarts.
 - **Bounded, redacted output.** Every tool result, including flat run outputs, is redacted and capped at `mcp.maxOutputBytes` (64 KiB by default), with truncation metadata when cut.
 
-*Details: [MCP write safety](https://hsl1230.github.io/http-forge/docs/mcp-server.html#write-safety--previews-and-profiles) · [Security & redaction](https://hsl1230.github.io/http-forge/docs/security.html) · [1.3.0 changelog](CHANGELOG.md).*
+*Details: [MCP write safety](https://hsl1230.github.io/http-forge/docs/mcp-server.html#write-safety--previews-and-profiles) · [Security & redaction](https://hsl1230.github.io/http-forge/docs/security.html) · [1.3.0 changelog](https://github.com/hsl1230/http-forge/blob/main/CHANGELOG.md).*
 
 ---
 
@@ -76,13 +76,17 @@ http-forge launch --examples
 
 `http-forge init` scaffolds `.http-forge/AGENTS.md`, an environment, and collections/suites folders. `launch --examples` clones the examples workspace and serves it in the local web workbench; add `--vscode` to open it in the VS Code profile instead.
 
-**Want a deterministic local demo?** The [demo workspace](demo/README.md) has one collection (`Orders API`), three chained requests, a local mock server, and one suite (`Orders API flow`):
+**Want a deterministic local demo?** The [demo workspace](https://github.com/hsl1230/http-forge/tree/main/demo) has one collection (`Orders API`), three chained requests, a local mock server, one suite (`Orders API flow`), and a Playwright test for the generated clients:
 
 ```bash
 node demo/mock-server.mjs
 
 # terminal 2
 npx -y -p @http-forge/cli http-forge run suite "Orders API flow" --workspace demo --env demo --format table
+
+# generate typed clients and run them in Playwright (see demo/README.md)
+npx -y -p @http-forge/cli http-forge generate client --input demo/collections --out demo/playwright/api-clients
+npm install --prefix demo/playwright && npm test --prefix demo/playwright
 ```
 
 Full walkthrough, including AI-assisted tests and suites: [Getting Started](https://hsl1230.github.io/http-forge/docs/getting-started.html).
@@ -209,11 +213,11 @@ Export a Postman v2.1 collection, import it into HTTP Forge (or import a Postman
 
 | Component | Purpose |
 |---|---|
-| `http-forge` (VS Code extension) | Main UI for collections, requests, environments, suites, discovery, and AI workflows. |
-| `@http-forge/cli` | Terminal and CI entry point: run, view, init, generate, mcp, qa, architect, and more. |
-| `@http-forge/codegen` | Typed TypeScript API clients generated from collections. |
-| `@http-forge/playwright` | Runtime and fixtures for generated clients in Playwright tests. |
-| `@http-forge/core` | Open-source (MIT) execution engine, Postman compatibility layer, and redaction. |
+| [`http-forge`](https://marketplace.visualstudio.com/items?itemName=henry-huang.http-forge) (VS Code extension) | Main UI for collections, requests, environments, suites, discovery, and AI workflows. |
+| [`@http-forge/cli`](https://hsl1230.github.io/http-forge/docs/cli-standalone.html) | Terminal and CI entry point: run, view, init, generate, mcp, qa, architect, and more. |
+| [`@http-forge/codegen`](https://hsl1230.github.io/http-forge/docs/codegen.html) | Typed TypeScript API clients generated from collections. |
+| [`@http-forge/playwright`](https://hsl1230.github.io/http-forge/docs/playwright.html) | Runtime and fixtures for generated clients in Playwright tests. |
+| [`@http-forge/core`](https://github.com/hsl1230/http-forge.core) | Open-source (MIT) execution engine, Postman compatibility layer, and redaction. |
 
 *Core source: [https://github.com/hsl1230/http-forge.core](https://github.com/hsl1230/http-forge.core).*
 
@@ -227,9 +231,9 @@ Export a Postman v2.1 collection, import it into HTTP Forge (or import a Postman
 - **[MCP Server](https://hsl1230.github.io/http-forge/docs/mcp-server.html)** — setup, tools, profiles, and write safety.
 - **[CLI & CI/CD](https://hsl1230.github.io/http-forge/docs/cli-standalone.html)** — commands, reporters, and pipeline patterns.
 - **[Configuration](https://hsl1230.github.io/http-forge/docs/configuration.html)** — workspace config, storage layout, and settings.
-- **[Architecture](resources/architecture.png)** — how the extension, CLI, and MCP server share one workspace.
-- **[Contributing](CONTRIBUTING.md)** — development workflow and conventions.
-- **[Changelog](CHANGELOG.md)** — what changed in each release.
+- **[Architecture](https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/architecture.png)** — how the extension, CLI, and MCP server share one workspace.
+- **[Contributing](https://github.com/hsl1230/http-forge/blob/main/CONTRIBUTING.md)** — development workflow and conventions.
+- **[Changelog](https://github.com/hsl1230/http-forge/blob/main/CHANGELOG.md)** — what changed in each release.
 - **[Troubleshooting](https://hsl1230.github.io/http-forge/docs/troubleshooting.html)** — common fixes and FAQs.
 
 ---

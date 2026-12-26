@@ -28,3 +28,6 @@ out/resources/screenshots/*.png
 # Exclude webview source modules (only bundle.js is needed)
 out/resources/features/**/modules/
 node_modules
+
+# Demo Playwright test package (dev-only; generated clients and deps are local)
+demo/playwright

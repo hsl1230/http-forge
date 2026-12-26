@@ -181,3 +181,8 @@ scripts/demo/out/
 # Generated docs site and marketing bundles
 site-dist/
 marketing-dist/
+
+# Demo Playwright generated clients and test artifacts
+demo/playwright/api-clients/
+demo/playwright/test-results/
+demo/playwright/playwright-report/

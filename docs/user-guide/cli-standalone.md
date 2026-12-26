@@ -2,6 +2,9 @@
 
 Use the standalone tooling when you need HTTP Forge outside VS Code, such as CI, pipelines, or scripted runs.
 
+- [CLI guide](/docs/cli-standalone.html) · [Codegen](/docs/codegen.html) · [Playwright](/docs/playwright.html)
+- [NPM: @http-forge/cli](https://www.npmjs.com/package/@http-forge/cli) · [Source](https://github.com/hsl1230/http-forge.cli)
+
 ---
 
 ## Launcher (Standalone GUI)
@@ -75,32 +78,35 @@ CLI source on GitHub: [http-forge.cli](https://github.com/hsl1230/http-forge.cli
 
 ```bash
 # Start MCP server (foreground)
-http-forge mcp-server start --workspace . --host 127.0.0.1 --port 3100
+http-forge mcp start --workspace . --host 127.0.0.1 --port 3100
 
 # Stop previously started managed MCP server
-http-forge mcp-server stop --workspace .
+http-forge mcp stop --workspace .
 
 # Check managed MCP server status
-http-forge mcp-server status --workspace .
+http-forge mcp status --workspace .
 ```
 
 ### Direct execution
 
 ```bash
 # Run one request
-http-forge run-request --workspace . --collection my-api --request get-users --environment dev --output json
+http-forge run request --workspace . --collection my-api --request get-users --env dev --format json
 
 # Run a collection
-http-forge run-collection --workspace . --collection my-api --iterations 3 --stop-on-error --include perRequest --output json
+http-forge run collection --workspace . --collection my-api --iterations 3 --stop-on-error --include perRequest --format json
 
 # Run a single folder within a collection (recursive by default)
-http-forge run-folder --workspace . --collection my-api --folder "Auth/Login" --environment dev --include perRequest --output json
+http-forge run folder --workspace . --collection my-api --folder "Auth/Login" --env dev --include perRequest --format json
 
 # Run only the requests directly in a folder (exclude subfolders)
-http-forge run-folder --workspace . --collection my-api --folder Users --no-recursive --include report
+http-forge run folder --workspace . --collection my-api --folder Users --no-recursive --include report
 
 # Run a suite
-http-forge run-suite --workspace . --suite smoke --environment staging --include perRequest --include report --output json
+http-forge run suite --workspace . --suite smoke --env staging --include perRequest --include report --format json
+
+# Generate typed TypeScript clients from the same workspace
+http-forge generate client --input ./collections --out ./api-clients
 ```
 
 ### Import collections
@@ -175,7 +181,7 @@ http-forge skills list
 http-forge skills run generate-tests
 ```
 
-All run modes (`run request`, `run collection`, `run folder`, `run suite`) accept `--agent` for LLM-friendly JSON output with `summary`, `failedRequests`, and `nextSteps`.
+All run modes (`run request`, `run collection`, `run folder`, `run suite`) accept `--agent` for the shared redacted, byte-bounded agent envelope (`status`, `summary`, `data`, `artifacts`, `warnings`, `truncated`, `nextActions`). Use `--detail summary|full`, `--offset`, and `--limit` to control payload size.
 
 ### Suggest and apply environment variables
 
@@ -209,20 +215,20 @@ Use `--reporter <name>` or `--reporter <name>:<path>` to generate machine-readab
 
 ```bash
 # JUnit XML — machine-readable, parsed by every CI system
-http-forge run-suite --workspace . --suite smoke-tests \
+http-forge run suite --workspace . --suite smoke-tests \
   --reporter junit:results/junit.xml
 
 # HTML report — human-friendly, opens in a browser
-http-forge run-suite --workspace . --suite smoke-tests \
+http-forge run suite --workspace . --suite smoke-tests \
   --reporter html:reports/run.html
 
 # Both at once
-http-forge run-suite --workspace . --suite smoke-tests \
+http-forge run suite --workspace . --suite smoke-tests \
   --reporter junit:results/junit.xml \
   --reporter html:reports/run.html
 
-# Gate the CI build: exit 1 when any assertion fails
-http-forge run-suite --workspace . --suite smoke-tests \
+# Gate the CI build: exit 3 when any assertion fails
+http-forge run suite --workspace . --suite smoke-tests \
   --reporter junit:results/junit.xml \
   --exit-code
 ```
@@ -236,17 +242,17 @@ When no `:<path>` is specified, the file is written to the HTTP Forge cache (`.h
 
 ### CI integration quick-start
 
-For a complete guide covering GitHub Actions (composite action and npm install), Docker, Jenkins/GitLab/CircleCI/Azure Pipelines, multi-environment matrices, PR annotations, and troubleshooting, see **[ci-guide.md](../../../http-forge.cli/docs/ci-guide.md)** in the CLI package.
+For a complete guide covering GitHub Actions (composite action and npm install), Docker, Jenkins/GitLab/CircleCI/Azure Pipelines, multi-environment matrices, PR annotations, and troubleshooting, see **[the CLI CI guide](https://github.com/hsl1230/http-forge.cli/blob/main/docs/ci-guide.md)** in the CLI package.
 
 **Minimal GitHub Actions example:**
 
 ```yaml
 - name: Run API tests
   run: |
-    http-forge run-suite \
-      --workspace ./.http-forge/assets \
+    http-forge run suite \
+      --workspace . \
       --suite smoke-tests \
-      --environment staging \
+      --env staging \
       --reporter junit:test-results/junit.xml \
       --exit-code
   env:
@@ -262,8 +268,8 @@ For a complete guide covering GitHub Actions (composite action and npm install),
 
 Common options:
 - `--workspace <path>`
-- `--environment <name>`
-- `--output json|table`
+- `--env <name>` (`--environment` is accepted as an alias)
+- `--format json|table`
 - `--include <value>` (repeatable)
 
 > **Addressing by id, slug, or name.** `--collection`, `--request`, and each
@@ -272,22 +278,52 @@ Common options:
 > you can pass whichever is handiest. How each value resolved is printed to
 > stderr (stdout stays reserved for the result). If a name matches more than one
 > item, the command lists the candidates and exits non-zero; pass the id or slug
-> to disambiguate. For `run-request`, an optional `--folder` narrows request
+> to disambiguate. For `run request`, an optional `--folder` narrows request
 > resolution to that folder's subtree.
 >
 > ```bash
 > # All three address the same collection
-> http-forge run-collection --workspace . --collection http_forge_showcase_abc123   # id
-> http-forge run-collection --workspace . --collection http-forge-showcase           # slug
-> http-forge run-collection --workspace . --collection "HTTP Forge Showcase"         # name
+> http-forge run collection --workspace . --collection http_forge_showcase_abc123   # id
+> http-forge run collection --workspace . --collection http-forge-showcase           # slug
+> http-forge run collection --workspace . --collection "HTTP Forge Showcase"         # name
 >
 > # Scope a request by folder when the name is shared across folders
-> http-forge run-request --workspace . --collection my-api --folder Auth --request "Get User"
+> http-forge run request --workspace . --collection my-api --folder Auth --request "Get User"
 > ```
 
-> **Run Folder.** `run-folder` requires `--collection` **and** `--folder` (a slash-separated folder path; each segment may be an id, slug, or name, e.g. `"Auth/Login"`). It runs every request under that folder — including nested subfolders — using the exact same engine, grouping, and reports as `run-collection`. Pass `--no-recursive` (or `--recursive false`) to run only the requests directly in that folder. If a folder name itself contains `/`, use the display form with spaces around the separator between folder levels, for example `"agl-page-composition / TRAY/EPG / AVS5-5304 - TRAY/EPG"`. All other `run-collection` options apply.
+> **Run Folder.** `run folder` requires `--collection` **and** `--folder` (a slash-separated folder path; each segment may be an id, slug, or name, e.g. `"Auth/Login"`). It runs every request under that folder — including nested subfolders — using the exact same engine, grouping, and reports as `run collection`. Pass `--no-recursive` (or `--recursive false`) to run only the requests directly in that folder. If a folder name itself contains `/`, use the display form with spaces around the separator between folder levels, for example `"agl-page-composition / TRAY/EPG / AVS5-5304 - TRAY/EPG"`. All other `run collection` options apply.
 
 > **Results are always saved.** Collection and suite runs always persist their manifest, per-iteration results, and result index to `storage.results` (`.http-forge/.cache/results/<suiteId>/<runId>/`) — you do **not** need `--include report` for this. Because of that, CLI runs automatically show up in the VS Code **History** tab and can be loaded into the Results/Statistics tabs. `--include report` only additionally generates the self-contained `report.html`.
+
+## Codegen and Playwright
+
+The same workspace drives collection runs, typed clients, and Playwright tests:
+
+```bash
+# 1) Generate typed clients from your collections
+http-forge generate client --input ./collections --out ./api-clients
+
+# 2) Run the collection headlessly (existing suites/requests)
+http-forge run suite "Orders API flow" --workspace . --env demo --format table
+```
+
+Then call the generated clients from a Playwright test with the workspace fixture:
+
+```ts
+import { test, expect } from '@http-forge/playwright/test';
+import { listOrders } from './api-clients/orders-api/01-orders';
+
+test.use({ forgeEnvironment: 'demo' });
+
+test('list orders', async ({ forge, forgeRequest }) => {
+    const response = await listOrders({ request: forgeRequest, env: forge });
+    expect(response.ok()).toBeTruthy();
+});
+```
+
+- [Codegen guide](/docs/codegen.html) — generated types, options, and programmatic API.
+- [Playwright guide](/docs/playwright.html) — workspace fixtures, environments, secrets, and limitations.
+- [Runnable demo](/docs/getting-started.html) or the [demo workspace](https://github.com/hsl1230/http-forge/tree/main/demo).
 
 ## Configure
 Create `.http-forge/http-forge.config.json` in the working directory and set:

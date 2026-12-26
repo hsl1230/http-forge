@@ -1,83 +1,107 @@
-# @http-forge/codegen Guide
+# Generate Typed API Clients
 
-Generate typed TypeScript API clients directly from HTTP Forge collections.
+`@http-forge/codegen` turns HTTP Forge collections into typed, Playwright-ready TypeScript client functions. One collection powers your tests, your CI run, and your Playwright suite.
 
-## Features
-- CLI and programmatic generation
-- Full TypeScript typings for params, query, headers, and body
-- Variable resolution with `{{var}}`
-- Barrel exports for easy imports
-- Generate all collections, one collection, or one request
+## Quickstart
 
-## Install
-Install `@http-forge/codegen` from npm and use the CLI or programmatic API.
-
-## Input structure
-Codegen expects collections under `storage.root/collections`.
-Each collection folder can contain:
-- `collection.json`
-- request folders with `request.json`
-
-## CLI usage
-Common examples include:
-- Generate all collections
-- Generate a single collection
-- Generate a single request
-
-For CLI flags and options, see the package README in this repo.
-
-### Example: generate all collections
 ```bash
-npx http-forge-codegen --input ./http-forge/collections --output ./api-clients
+# Install the family CLI
+npm install --global @http-forge/cli
+
+# Generate every collection in the workspace
+http-forge generate client --input ./collections --out ./api-clients
 ```
 
-### Example: using an npm script
+Or generate one collection or request:
+
 ```bash
-npm run codegen
+http-forge generate client --input ./collections --out ./api-clients --collection user-api
+http-forge generate client --input ./collections --out ./api-clients --request user-api/get-user
 ```
 
-If your project defines script arguments, you can run:
-```bash
-npm run codegen -- --input ./http-forge/collections --output ./api-clients
-```
+`--out` and `--output` are both accepted; `--input` / `-i` points at the collections folder.
 
-### Example: generate a single collection
-```bash
-npx http-forge-codegen -i ./http-forge/collections -o ./api-clients -c auth
-```
+## What it produces
 
-### Example: generate a single request
-```bash
-npx http-forge-codegen -i ./http-forge/collections -o ./api-clients -r auth/login
-```
+For each request you get a typed function with request/response interfaces, resolved `{{variables}}`, and barrel `index.ts` files:
 
-## Programmatic usage
-Use `generateClients`, `generateCollection`, or `generateSingleRequest`.
-
-### Example
 ```ts
-import { generateClients } from '@http-forge/codegen';
+import type { HttpHeaders, BaseRequestContext, BaseApiOptions } from '@http-forge/playwright';
+import type { APIResponse } from '@playwright/test';
 
-await generateClients({
-	input: './http-forge/collections',
-	output: './api-clients',
-	overwrite: true
+export interface CreateOrderOptions extends BaseRequestContext<CreateOrderHeaders>, BaseApiOptions {
+    body?: CreateOrderBody;
+}
+
+export async function createOrder(options: CreateOrderOptions): Promise<APIResponse> {
+    const { request, env } = options;
+    const url = env.resolve('{{base_url}}/orders');
+    return request.post(url, { headers, data: env.resolveObject(body) });
+}
+```
+
+- `body.schema.json` and `response.schema.json` take priority for precise interfaces; otherwise types are inferred from sample bodies.
+- Path parameter constraints (`:id`, `:version(v1|v2)`) become union types or documented `string` params.
+- Generated functions accept a Playwright `APIRequestContext` and an environment such as `ForgeEnv` or the `forge` fixture.
+
+## Use generated clients in Playwright
+
+```ts
+// tests/orders.spec.ts
+import { test, expect } from '@http-forge/playwright/test';
+import { listOrders, createOrder } from '../api-clients/orders-api/01-orders';
+
+test.use({ forgeWorkspace: process.cwd(), forgeEnvironment: 'demo' });
+
+test('orders API flow', async ({ forge, forgeRequest }) => {
+    const listed = await listOrders({ request: forgeRequest, env: forge });
+    expect(listed.ok()).toBeTruthy();
+
+    const created = await createOrder({
+        request: forgeRequest,
+        env: forge,
+        body: { item: 'Headphones', quantity: '3' },
+    });
+    expect(created.status()).toBe(201);
 });
 ```
 
-## Using generated clients
-1. Import the generated collection client.
-2. Create a `ForgeEnv` instance with variables.
-3. Call request functions with `env`, `query`, `params`, `headers`, and `body`.
+Install the Playwright stack:
 
-## ForgeEnv
-`ForgeEnv` manages variables and resolves `{{var}}` placeholders.
+```bash
+npm install --save-dev @playwright/test @http-forge/playwright @http-forge/core
+npx playwright test
+```
 
-## Tips
-- Keep collection names and request names stable
-- Regenerate after collection changes
-- Store generated clients in a dedicated folder
+The `forge` fixture loads workspace environments, variables, and secrets. From Postman: import the collection with the CLI, run it, then generate a client from the workspace files.
+
+## Programmatic API
+
+```ts
+import { generateClients, generateCollection, generateSingleRequest } from '@http-forge/codegen';
+
+await generateClients({ input: './collections', output: './api-clients', overwrite: true });
+await generateCollection({ input: './collections', output: './api-clients', collection: 'user-api' });
+await generateSingleRequest({ input: './collections', output: './api-clients', request: 'user-api/get-user' });
+```
+
+## Standalone codegen
+
+The legacy standalone CLI and library still work:
+
+```bash
+npm install --global @http-forge/codegen
+http-forge-codegen --input ./collections --output ./api-clients
+```
+
+`http-forge-codegen` is a legacy alias; prefer `http-forge generate client --input <collections> --out <clients>`.
 
 ## Reference
-- Collections and requests: collections-requests.md
-- Environments and variables: environments-variables.md
+
+- [CLI guide](cli-standalone.md)
+- [Playwright integration](playwright.md)
+- [Collections and requests](collections-requests.md)
+- [Environments and variables](environments-variables.md)
+- [NPM: @http-forge/codegen](https://www.npmjs.com/package/@http-forge/codegen)
+- [NPM: @http-forge/playwright](https://www.npmjs.com/package/@http-forge/playwright)
+- [Codegen repository](https://github.com/hsl1230/http-forge.codegen)
