@@ -20,7 +20,7 @@ A local-first, Postman-compatible API client and test runner. No account, no clo
 
 <img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/http-forge-loop.gif" alt="The HTTP Forge loop: design or discover, generate, run, report, fix, and re-run until green" width="100%"/>
 
-*The full loop in 22 seconds. [Watch the full demo (98s)](https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/e2e-api-testing-through-ai.mp4) · [Longer walkthrough (4 min)](https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/e2e-api-testing-through-ai-2.mp4) · [Introduction (64s)](https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/introduction.mp4).*
+*The full loop in 22 seconds. [Watch the full demo (98s)](https://cdn.jsdelivr.net/gh/hsl1230/http-forge@main/docs/videos/e2e-api-testing-through-ai.mp4) · [Longer walkthrough (4 min)](https://cdn.jsdelivr.net/gh/hsl1230/http-forge@main/docs/videos/e2e-api-testing-through-ai-2.mp4) · [Introduction (64s)](https://cdn.jsdelivr.net/gh/hsl1230/http-forge@main/docs/videos/introduction.mp4).*
 
 ---
 
