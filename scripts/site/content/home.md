@@ -6,7 +6,7 @@ description: "Design or discover APIs, generate tests, edit, run, report, and fi
 <div class="hero">
   <div class="hero-inner">
     <div class="hero-copy">
-      <p class="eyebrow">VS Code · CLI · MCP · local files</p>
+      <p class="eyebrow">VS Code · CLI · Codegen · Playwright · MCP · local files</p>
       <h1>API testing that closes the loop.</h1>
       <p class="lede">Design or discover APIs, generate tests, edit them, run, report, and fix — then run again. Keep requests, environments, and suites in your repository. Drive the same workspace from VS Code, a terminal, or an AI agent.</p>
       <div class="buttons">
@@ -39,7 +39,7 @@ description: "Design or discover APIs, generate tests, edit, run, report, and fi
 
 <div class="section section-alt">
   <div class="section-inner">
-    <h2>Three surfaces, one workspace</h2>
+    <h2>Five surfaces, one workspace</h2>
     <div class="cards">
       <div class="card">
         <h3>VS Code extension</h3>
@@ -50,6 +50,16 @@ description: "Design or discover APIs, generate tests, edit, run, report, and fi
         <h3>Headless CLI</h3>
         <p>Run collections and suites in pipelines, emit JUnit/HTML, build an inventory, discover endpoints, and serve the local QA workbench with <code>http-forge view</code>.</p>
         <p class="small"><a href="/docs/cli-standalone.html">CLI guide →</a></p>
+      </div>
+      <div class="card">
+        <h3>Codegen</h3>
+        <p>Turn the same collections into typed TypeScript clients. Schema-first request and response types, path constraints as unions, and barrel exports — one command.</p>
+        <p class="small"><a href="/docs/codegen.html">Codegen guide →</a></p>
+      </div>
+      <div class="card">
+        <h3>Playwright</h3>
+        <p>Use generated clients in Playwright tests with workspace-aware <code>forge</code> and <code>forgeRequest</code> fixtures. Load environments, variables, and secrets without extra glue.</p>
+        <p class="small"><a href="/docs/playwright.html">Playwright guide →</a></p>
       </div>
       <div class="card">
         <h3>MCP server</h3>
@@ -99,7 +109,14 @@ http-forge run suite "Orders API flow" --workspace demo --env demo --format tabl
 http-forge view --workspace demo --env demo --open
 ```
 
-    <p>Prefer to read first? Start with <a href="/articles/why-i-built-http-forge.html">why HTTP Forge exists</a>, <a href="/articles/http-forge-ai-introduction.html">the AI introduction</a>, or <a href="/articles/run-postman-collections-in-ci-without-postman.html">running Postman collections in CI without Postman</a>.</p>
+    <p>Turn the same collection into typed clients and run them in Playwright:</p>
+
+```bash
+http-forge generate client --input ./collections --out ./api-clients
+npx playwright test
+```
+
+    <p>Prefer to read first? Start with <a href="/articles/why-i-built-http-forge.html">why HTTP Forge exists</a>, <a href="/articles/http-forge-ai-introduction.html">the AI introduction</a>, or the guides <a href="/guides/postman-collection-to-typescript-client.html">from Postman collection to typed TypeScript client</a> and <a href="/guides/playwright-api-testing-http-forge.html">Playwright API testing with HTTP Forge</a>.</p>
   </div>
 </div>
 
