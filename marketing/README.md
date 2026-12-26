@@ -13,6 +13,7 @@ marketing/
     utm-canonical-map.md    ← canonical URLs and UTM link table
     social-posts.md         ← ready-to-post drafts
     landing/*.md            ← SEO landing pages (built into /guides/ on the docs site)
+    assets/                 ← social images (e.g. LinkedIn cover), copied to the release bundle
 ```
 
 Landing page drafts carry YAML front matter (`title`, `description`, `slug`,

@@ -120,6 +120,10 @@ for (const file of ['README.md', 'utm-canonical-map.md', 'social-posts.md']) {
   const source = path.join(marketingDir, file);
   if (fs.existsSync(source)) fs.copyFileSync(source, path.join(out, file));
 }
+const assetsDir = path.join(marketingDir, 'assets');
+if (fs.existsSync(assetsDir)) {
+  fs.cpSync(assetsDir, path.join(out, 'assets'), { recursive: true });
+}
 
 fs.writeFileSync(path.join(out, 'seo-metadata.json'), `${JSON.stringify({
   version,

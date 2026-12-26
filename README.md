@@ -4,292 +4,236 @@
 
 # HTTP Forge 🔨
 
-**An AI-native, fully Postman-compatible API client for VS Code.**
+**Design, run, and fix API tests — in VS Code, in CI, and with AI agents.**
 
-Build, test, automate, and version REST, GraphQL, WebSocket/Socket.IO, and OpenAPI APIs in one local workspace — offline, Git-native, merge-friendly, and ready for AI agents.
-
-Coming from Postman, Bruno, or Thunder Client? Import and run in under a minute.
+A local-first, Postman-compatible API client and test runner. No account, no cloud, MIT-licensed.
 
 [![Marketplace](https://img.shields.io/visual-studio-marketplace/v/henry-huang.http-forge?label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=henry-huang.http-forge)
 [![Downloads](https://img.shields.io/visual-studio-marketplace/d/henry-huang.http-forge)](https://marketplace.visualstudio.com/items?itemName=henry-huang.http-forge)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![MCP Server](https://img.shields.io/badge/MCP-60%2B%20tools-blueviolet)](docs/user-guide/mcp-server.md)
-[![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-native-blue?logo=github)](docs/user-guide/extension.md#11-ai-features)
+[![MCP Server](https://img.shields.io/badge/MCP-60%2B%20tools-blueviolet)](https://hsl1230.github.io/http-forge/docs/mcp-server.html)
+[![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-native-blue?logo=github)](https://hsl1230.github.io/http-forge/docs/extension.html#11-ai-features)
 
-[🌐 Docs site](https://hsl1230.github.io/http-forge/) • [📖 Docs](docs/user-guide/index.md) • [🐛 Issues](https://github.com/hsl1230/http-forge/issues) • [📝 Changelog](CHANGELOG.md)
+[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=henry-huang.http-forge) · [Try the 60-second demo](https://github.com/hsl1230/http-forge/tree/main/demo) · [Docs site](https://hsl1230.github.io/http-forge/) · [MCP server](https://hsl1230.github.io/http-forge/docs/mcp-server.html)
 
 </div>
 
+<img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/http-forge-loop.gif" alt="The HTTP Forge loop: design or discover, generate, run, report, fix, and re-run until green" width="100%"/>
+
+*The full loop in 22 seconds. [Watch the full demo (98s)](https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/e2e-api-testing-through-ai.mp4) · [Longer walkthrough (4 min)](https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/e2e-api-testing-through-ai-2.mp4) · [Introduction (64s)](https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/introduction.mp4).*
+
 ---
 
-## The Lifecycle: Design or Discover → Generate → Edit → Run → Report → Fix ↺
+## Why HTTP Forge
+
+- **One workspace for the whole API lifecycle.** Requests, assertions, suites, environments, scripts, and run results live in your repository as plain files.
+- **Git-native by design.** One file per request, readable diffs, shared history, and suite storage that works with code review.
+- **AI agents that can help without rewriting your files.** A built-in MCP server with safe defaults: read, run, and diagnose first; reviewed previews before any replacement or deletion.
+- **No account, no cloud, no lock-in.** Run locally in VS Code or headlessly in CI. Import Postman v2.1 collections, OpenAPI 3.0, and HAR.
+- **Closes the loop.** Design or discover APIs, generate tests, run them, diagnose failures, propose fixes, and re-run until green — with you in control at every edit.
 
 | Stage | What happens |
 |---|---|
-| **Design** (manual or from intent) | Create an API by hand (import OpenAPI, build requests) or let AI design one from a plain-English intent | 
-| **Discover** (from source code) | Scan a backend project for endpoints with provenance and confidence |
-| **Generate** | Turn endpoints into requests, suites, flows, and workflow chains |
-| **Edit** (CRUD · Import · Refine) | Create, read, update, delete requests; import Postman/OpenAPI/HAR; refine bodies, assertions, environments |
-| **Run** | Execute requests, collections, folders, or suites (HTTP + WebSocket + Socket.IO) |
-| **Report** | Inspect results, diagnose failures, generate HTML/JUnit/Markdown reports |
-| **Fix ↺** | Heal assertions, regenerate stale suites, re-run until green |
+| **Design** or **Discover** | Create an API by hand, design one from a plain-English intent, or scan a backend for endpoints with provenance and confidence. |
+| **Generate** | Turn endpoints into requests, suites, workflows, and docs. |
+| **Edit** | Refine requests, bodies, assertions, environments, and scripts; import Postman, OpenAPI, or HAR. |
+| **Run** | Execute requests, collections, folders, and suites — HTTP, GraphQL, WebSocket, and Socket.IO. |
+| **Report** | Inspect results and statistics, diagnose failures, and export HTML or JUnit reports. |
+| **Fix ↺** | Review assertion repairs and stale-suite updates, then re-run until green. |
 
-The agent can drive every stage above; you can step in at any point. A pipeline stops at 'report.' HTTP Forge closes the loop — with AI in the driver's seat, a human in the loop, or both.
-
-<img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/e2e-api-testing-through-ai.gif" alt="The HTTP Forge Loop" width="100%"/>
+*See the full loop in the [Getting Started guide](https://hsl1230.github.io/http-forge/docs/getting-started.html).*
 
 ---
+
+## Safe agent defaults in 1.3.0
+
+AI agents are treated as **untrusted advisors** by default — they can read, run, and propose, but changes to existing files need a reviewed preview.
+
+- **Read, run, diagnose first.** The default `mcp.toolProfile` is `execution`. Authoring tools require opting in with `author` or `full`.
+- **Previews before replacing or deleting.** With the default `mcp.mutationPreview: "required"`, a write that replaces or deletes existing content takes two steps: call with `dryRun: true` to get a diff and `previewHash`, then repeat with the hash once a human approves. Stale previews are rejected. Writes into empty targets apply directly.
+- **Auditable and persistent.** Applies, rejections, and missing-preview refusals are logged to `.http-forge/audit/mutations.jsonl` without values. Repair proposals persist in `.http-forge/proposals/` across restarts.
+- **Bounded, redacted output.** Every tool result, including flat run outputs, is redacted and capped at `mcp.maxOutputBytes` (64 KiB by default), with truncation metadata when cut.
+
+*Details: [MCP write safety](https://hsl1230.github.io/http-forge/docs/mcp-server.html#write-safety--previews-and-profiles) · [Security & redaction](https://hsl1230.github.io/http-forge/docs/security.html) · [1.3.0 changelog](CHANGELOG.md).*
+
+---
+
+## Quickstart in VS Code
+
+1. **Install** [HTTP Forge from the Marketplace](https://marketplace.visualstudio.com/items?itemName=henry-huang.http-forge).
+2. **Open a workspace folder.** If it does not have a workspace yet, run `http-forge init` from the [CLI](https://hsl1230.github.io/http-forge/docs/cli-standalone.html) or create `.http-forge/http-forge.config.json` (see [Configuration](https://hsl1230.github.io/http-forge/docs/configuration.html)).
+3. **Create a request.** In the HTTP Forge sidebar, choose **New Collection**, then right-click it and choose **New Request**; set the method, URL, and environment.
+4. **Send it.** Inspect the response. If the request has no assertions, review the suggested `pm.test()` checks and apply them to the post-response script, where you can edit them.
+5. **Run a suite.** Add requests to a suite and run it in VS Code, or run it headlessly in CI.
+
+**Prefer the terminal?**
+
+```bash
+npm install -g @http-forge/cli
+http-forge init
+http-forge launch --examples
+```
+
+`http-forge init` scaffolds `.http-forge/AGENTS.md`, an environment, and collections/suites folders. `launch --examples` clones the examples workspace and serves it in the local web workbench; add `--vscode` to open it in the VS Code profile instead.
+
+**Want a deterministic local demo?** The [demo workspace](demo/README.md) has one collection (`Orders API`), three chained requests, a local mock server, and one suite (`Orders API flow`):
+
+```bash
+node demo/mock-server.mjs
+
+# terminal 2
+npx -y -p @http-forge/cli http-forge run suite "Orders API flow" --workspace demo --env demo --format table
+```
+
+Full walkthrough, including AI-assisted tests and suites: [Getting Started](https://hsl1230.github.io/http-forge/docs/getting-started.html).
+
+---
+
+## Screenshots
+
+| Suggest assertions from the last response | Run a collection or suite |
+|---|---|
+| <img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/suggest-assertions.png" width="100%" alt="Suggest assertions from a response"/> | <img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/run-a-collection.png" width="100%" alt="Running a collection in VS Code with per-request results"/> |
+| *Suggested assertions are written into the request's post-response script, where you can edit them.* | *Run in VS Code and see pass/fail, timings, and per-request results.* |
+
+| Discovered APIs and reports | Review and apply a fix |
+|---|---|
+| <img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/discovery-and-report.png" width="100%" alt="Discovered APIs tree and HTML test report"/> | <img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/run-and-fix-collection-in-ai.png" width="100%" alt="Run and fix a collection with AI assistance"/> |
+| *Endpoints discovered from backend source, next to run reports.* | *Agent-proposed fixes are reviewable and nothing replaces your files without approval.* |
+
+More captures (request builder, auth, environments, script completion, OpenAPI schemas): [Send a request](https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/send-a-request.png) · [OAuth 2.0](https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/oauth2.0.png) · [Environment editor](https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/edit-environment.png) · [Template completion](https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/template-code-completion.png) · [OpenAPI schema](https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/open-api-type.png) · [Import Postman collection](https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/import-postman-collection.png).
+
+---
+
+## Use cases
+
+### AI-assisted API testing — with the human in the loop
+Ask GitHub Copilot (or your configured OpenAI, Anthropic, or OpenAI-compatible model) to draft tests, refine assertions, or explain a failure. Review the proposed changes, apply them, and re-run. The MCP server lets agents drive the same lifecycle, while safe defaults keep authoring explicit and every replacement previewed.
+
+### Discover a backend and keep tests in sync
+Scan a workspace with six framework providers — Express, Nest, Fastify, AWS Lambda, Spring, and FastAPI — and browse endpoints with method, path, confidence, and source provenance. Generate requests or a runnable suite from discovered endpoints, detect drift when source changes, and regenerate while preserving hand edits.
+
+*Links: [Discovered APIs](https://hsl1230.github.io/http-forge/docs/extension.html#12-discover-apis) · [Discovering endpoints from source](https://hsl1230.github.io/http-forge/articles/discovering-api-endpoints-from-source.html) · [Getting Started](https://hsl1230.github.io/http-forge/docs/getting-started.html).*
+
+### QA gate in one command
+Run **HTTP Forge: QA Check API (Discover, Generate, Run, Report)** from the Command Palette, or `http-forge qa` in CI (exit codes: 0 pass/dry-run, 2 infrastructure or usage error, 3 gate failure on assertions or drift, with `--fail-on-drift`). The same gate is available to agents through the `qa_api` MCP tool.
+
+*Links: [MCP workflows](https://hsl1230.github.io/http-forge/docs/mcp-tool-workflows.html) · [CLI guide](https://hsl1230.github.io/http-forge/docs/cli-standalone.html).*
+
+### Design an API from an intent
+Describe what you need in plain English and get a reviewable package: OpenAPI spec, imported collection, generated suite and workflow chains, and docs. Run it from the Command Palette (**Design an API from Intent (AI)**), with `http-forge architect "<intent>"`, or via the `design_api_from_intent` MCP tool.
+
+*Links: [Getting Started](https://hsl1230.github.io/http-forge/docs/getting-started.html) · [AI features](https://hsl1230.github.io/http-forge/docs/extension.html#11-ai-features).*
+
+---
+
+## Migrate from Postman
+
+Export a Postman v2.1 collection, import it into HTTP Forge (or import a Postman environment with **HTTP Forge: Import Postman Environment**), and run it in VS Code or headlessly in CI. The built-in `pm.*` compatibility layer plus `pm.test()` / `pm.expect()` assertions cover most collection scripts. Check the [compatibility matrix](https://hsl1230.github.io/http-forge/docs/postman-compatibility-matrix.html) and [script compatibility reference](https://hsl1230.github.io/http-forge/docs/postman-compatibility.html) for exact coverage and known gaps before migrating large suites.
+
+*More: [Import/Export guide](https://hsl1230.github.io/http-forge/docs/import-export.html) · [HTTP Forge vs Postman](https://hsl1230.github.io/http-forge/docs/comparison-postman.html).*
+
+**How HTTP Forge is different**
+
+- **Local-first and Git-friendly** — inspect and review collections as files; no account required.
+- **Native MCP server** — agents work in the same workspace and respect write-safety previews.
+- **Closed lifecycle** — design/discover, generate, edit, run, report, and fix, not just send requests.
+- **OpenAPI round-trip and TypeScript codegen** — reuse one collection for tests, docs, typed clients, and Playwright.
+- **Secrets without hardcoding** — OS keychain and cloud secret providers, with automatic redaction in persisted output.
+- **Open-source core** — MIT-licensed `@http-forge/core` you can audit.
+
+---
+
+<details>
+<summary><strong>Full feature reference (click to expand)</strong></summary>
 
 <br>
 
-<img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/introduction.gif" alt="Introduction" width="100%"/>
+**Request builder and tester**
+- HTTP methods and request types: HTTP, WebSocket, and Socket.IO requests in the same collection; GraphQL bodies with schema introspection.
+- Query, header, and path parameters with enable/disable toggles.
+- Auth: OAuth 2.0 (Authorization Code + PKCE, Client Credentials, Password, Implicit), Bearer, Basic, and API Key.
+- Body types: JSON, form-data, raw text, binary, and GraphQL; per-request scripts and tests.
+- Response viewer: status, time, and size; headers and cookies tables; body formatting; HTML preview toggle; test results; and visualizer.
+- WebSocket/Socket.IO: saved text and binary messages (Base64/Hex), frame inspector with search, diff, hexdump, and copy; Socket.IO events, listeners, and acknowledgements. Headless runs assert against a JSON frame transcript.
+- [Request Tester guide](https://hsl1230.github.io/http-forge/docs/request-tester.html) · [WebSocket examples](https://github.com/hsl1230/http-forge/blob/main/docs/reference/websocket-examples.md)
 
-<br>
-The extension, CLI, and MCP server share one workspace: design in the editor, automate in the terminal, and let your agent drive the full lifecycle — design, discover, generate, edit, run, report, fix, and re-run until green. Edits and fixes can come from the agent or from you; the cycle works either way.
+**Collections, environments, and secrets**
+- Per-request files in a folder layout for clean Git diffs, drag-and-drop, duplicate, and file-watching auto-reload.
+- Variable levels, resolution order, environment selection, and the template engine with filters, expressions, and dynamic variables.
+- OS keychain secrets; cloud providers for AWS Secrets Manager, Azure Key Vault, GCP Secret Manager, HashiCorp Vault, 1Password, and Doppler via `{{secret:alias/path}}`.
+- Local history and shared history for team runs.
+- Automatic redaction of tokens, passwords, and credentials in persisted files and agent results.
+- [Collections & requests](https://hsl1230.github.io/http-forge/docs/collections-requests.html) · [Environments & variables](https://hsl1230.github.io/http-forge/docs/environments-variables.html) · [Template syntax](https://hsl1230.github.io/http-forge/docs/template-syntax.html) · [Secret providers](https://hsl1230.github.io/http-forge/docs/secret-providers.html) · [Security](https://hsl1230.github.io/http-forge/docs/security.html) · [History](https://hsl1230.github.io/http-forge/docs/history-shared.html)
 
----
+**Scripts, assertions, suites, and reports**
+- Pre-request and post-response scripts with the `pm` and `hf` APIs: variables, `pm.sendRequest`, cookies, CryptoJS, dynamic template resolution, and execution flow control.
+- `pm.test()` and `pm.expect()` assertions, JSON Schema checks, console output, and visualizer support.
+- Cross-collection test suites with request, script, block, if/else, switch, for, and while nodes, a tree flow editor, and branch controls.
+- Request-count estimates with live adjustment, iterations, pass/fail summary, latency statistics (P50/P90/P95/P99), pass rate, and error breakdown.
+- Run history, HTML reports, JUnit XML, CLI and CI execution, AI failure analysis, and deterministic diagnosis with evidence clusters and cascade groups.
+- [Scripts & assertions](https://hsl1230.github.io/http-forge/docs/scripts-assertions.html) · [Test suites](https://hsl1230.github.io/http-forge/docs/test-suites.html) · [Debugging & diagnosis](https://hsl1230.github.io/http-forge/docs/debugging.html)
 
-## ⚡ Quickstart
+**AI and MCP**
+- GitHub Copilot by default, or bring your own key for OpenAI, Anthropic, or an OpenAI-compatible endpoint.
+- Suggest assertions, explain failures, fix tests, generate scripts and request bodies, generate scenarios, heal assertions, scan for hardcoded values, enhance collections, and analyze test coverage.
+- Inline ghost-text autocomplete in script editors, plus manual completion.
+- Agent skills in `.http-forge/skills/` and workspace business context in `.http-forge/knowledge/**/*.md`, both loaded into AI prompts.
+- Built-in MCP server with 60+ tools, tool modes (`flat`, `drilldown`, `execution-only`), capability profiles (`execution`, `read-only`, `diagnose`, `maintain`, `author`, `full`), guided prompts, bounded resources, and bounded, redacted output.
+- Auto-generated `.http-forge/AGENTS.md` teaches agents the workspace schema and safe authoring path.
+- [AI features](https://hsl1230.github.io/http-forge/docs/extension.html#11-ai-features) · [MCP server guide](https://hsl1230.github.io/http-forge/docs/mcp-server.html) · [MCP workflows](https://hsl1230.github.io/http-forge/docs/mcp-tool-workflows.html)
 
-1. `npm install -g @http-forge/cli && http-forge launch --examples`
-   - Clones the `http-forge.examples` repo into `~/.http-forge-launcher/http-forge.examples` (reused on later runs) and activates its demo environment.
-   - Serves that examples workspace in the local web workbench and opens it in your browser, so you can explore preloaded collections, environments, and suites and send a request right away.
-   - Add `--vscode` to open the same examples in the HTTP Forge VS Code profile instead.
-2. Prefer your own project? Run `http-forge view --open` to serve your workspace's QA workbench (docs, request runner, suite editor) in the browser — no VS Code required.
-3. Or open the HTTP Forge panel in VS Code and point it at any folder containing a `.http-forge/` workspace.
+**Discovery, API design, and OpenAPI**
+- Scan Express, Nest, Fastify, AWS Lambda, Spring, and FastAPI projects for endpoints, grouped by framework with method, path, confidence, and source provenance.
+- Generate requests, runnable suites, and workflow chains from discovered endpoints; detect drift when source changes and propose updates while preserving hand edits.
+- Design a complete API from an intent: OpenAPI spec, collection, suite, workflows, and docs in one reviewable package.
+- Import OpenAPI 3.0, Postman v2.1, HAR, and curl; export OpenAPI, Postman, and REST Client files.
+- [Discovered APIs](https://hsl1230.github.io/http-forge/docs/extension.html#12-discover-apis) · [Import/Export](https://hsl1230.github.io/http-forge/docs/import-export.html) · [OpenAPI solution](https://github.com/hsl1230/http-forge/blob/main/docs/developer/OPENAPI-SOLUTION.md)
 
-Full walkthrough (AI tests, collections, suites, CLI): [Getting Started](docs/user-guide/getting-started.md)
+**TypeScript codegen and Playwright**
+- Generate typed TypeScript API clients from collections with `@http-forge/codegen`.
+- Use generated clients in Playwright tests with `@http-forge/playwright`.
+- [Codegen guide](https://hsl1230.github.io/http-forge/docs/codegen.html) · [Playwright guide](https://hsl1230.github.io/http-forge/docs/playwright.html)
 
-**Want a deterministic local demo?** The repository includes a [demo workspace](demo/README.md) — a local mock API, one collection, and one suite — with no external service or account required.
+**Custom modules and advanced workflows**
+- Extend script behavior with custom modules via `scripts.modulePaths` in the workspace config.
+- Run suites, folders, or collections headlessly; emit HTML and JUnit reports; gate CI with exit codes.
+- Generate docs for a collection with the CLI.
+- [Custom modules](https://hsl1230.github.io/http-forge/docs/custom-modules.html) · [CLI & standalone guide](https://hsl1230.github.io/http-forge/docs/cli-standalone.html) · [Configuration](https://hsl1230.github.io/http-forge/docs/configuration.html)
 
-**Prefer reading first?** Start with [why HTTP Forge exists](docs/articles/why-i-built-http-forge.md), the [AI introduction](docs/articles/http-forge-ai-introduction.md), or a practical guide: [Run Postman collections in CI without Postman](docs/articles/run-postman-collections-in-ci-without-postman.md).
-
----
-
-## 🎯 Use Cases
-
-### 🧑‍💻 Explore & debug APIs
-Build requests, inspect responses, and iterate fast — all without leaving VS Code. No account, no cloud, no subscription.
-
-### 🤖 AI-assisted API testing — the full lifecycle, with you in control
-Ask GitHub Copilot to generate tests, then shape them your way before the first run — adjust CRUD requests and chain them into flows, import an existing Postman collection or OpenAPI spec, refine assertions, bodies, and scripts. Then run, read the report, and when something fails, the agent proposes a fix and re-runs until green. **Every generated assertion is editable and every proposed fix is reviewable.** HTTP Forge ships a native, published MCP server — no build-from-source step.
-
-### 🏗️ Design an API from an intent
-Tell HTTP Forge "I need a shopping cart" and it designs the whole API — endpoints, DTOs, auth — as an OpenAPI spec, imports it as a collection, and generates the test suite, workflow chains, docs (plus a legacy `.flow.js` artifact) in one reviewable package. Run it from the Command Palette (**HTTP Forge: Design an API from Intent (AI)**), from the CLI (`http-forge architect`), or via the `design_api_from_intent` MCP tool.
-
-### 🔍 Discover your backend & keep tests in sync
-The **Discovered APIs** tree view (**HTTP Forge: Discover APIs**) scans the workspace folder with six framework providers — Express, Nest, Fastify, AWS Lambda, Spring, and FastAPI — and lists every endpoint grouped by framework, with method, path, confidence, and source provenance. If `http-forge inventory build --out .http-forge/inventory.json` has produced a snapshot, the tree merges those OpenAPI/HAR/cURL/collection endpoints with live source-code results and adds a **Filter Discovered APIs by Source** action. Right-click an endpoint (or a framework group) to act without leaving the editor:
-
-- **Discover Request from Endpoint** — scaffold a working request from a discovered endpoint into any collection (auth header + path/query params + request body schema included).
-- **Generate Test Suite from Discovered Endpoints** — create requests and a runnable suite (one node per endpoint asserting the discovered status) for a framework group or the whole scan.
-- **Generate Collection from Discovered Endpoints** — create requests only (no suite) via CLI (`http-forge generate-collection --path <root> --collection <ref>`) or `http-forge discover --generate-collection <ref>`.
-
-- **Check Discovery Drift** — compare project freshness against the last scan; when source has changed, offer to regenerate the derived suite while preserving your hand edits.
-
-The same loop is available to agents via MCP: `create_request_from_endpoint`, `generate_test_suite`, `suggest_workflow`/`generate_workflow` for AUTH/CRUD chains, and `check_drift`/`propose_update` to detect stale generated suites while preserving hand edits.
-
-### ✅ QA-gate your backend in one shot
-Run **HTTP Forge: QA Check API (Discover, Generate, Run, Report)** from the Command Palette: pick a collection, point at a backend project and a running server (or dry-run the plan first), optionally add Copilot-written assertion suggestions, then review the per-endpoint report with one-click JSON save. Reruns reuse existing requests — nothing is duplicated unless the source changed. Same gate for agents via the `qa_api` MCP tool, and for CI via `http-forge qa` (exit codes 0 pass, 1 failures, 2 infra error, 3 drift).
-
-### 🔄 Postman migration
-Import your Postman v2.1 collection — all `pm.*` scripts, environments, and globals work unchanged. No rewriting, no learning curve.
-
-### 🔐 Enterprise / secrets management
-Connect to AWS Secrets Manager, Azure Key Vault, GCP Secret Manager, HashiCorp Vault, 1Password, or Doppler. Credentials never touch your filesystem.
-
-### 🚀 CI/CD pipeline testing
-Run `http-forge run my-collection --reporter junit` in any pipeline. Zero GUI dependencies, JUnit XML output, exit codes for pass/fail.
-
-### 🧪 Contract testing with OpenAPI
-Import your OpenAPI 3.0 spec, scaffold a full collection in one command, then validate every response against the spec — catch drift before it reaches production and reuse the same contract for docs, QA, and automation.
+</details>
 
 ---
 
-## 📸 Screenshots
+## HTTP Forge family
 
-<table width="100%">
-  <tr>
-    <th width="50%">The Loop</th>
-    <th width="50%">Discovered APIs tree and HTML test report</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/docs/videos/e2e-api-testing-through-ai.gif" width="100%" alt="The Loop"></td>
-    <td width="50%"><img src="resources/screenshots/discovery-and-report.png" width="100%" alt="Discovered APIs & HTML test report"></td>
-  </tr>
-</table>
-
-| Http Request | Test suite|
+| Component | Purpose |
 |---|---|
-| <a href="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/send-a-request.png"><img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/send-a-request.png" width="100%" alt="Send a Request"></a> | <a href="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/run-a-collection.png"><img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/run-a-collection.png" width="100%" alt="Run a Collection"></a> |
+| `http-forge` (VS Code extension) | Main UI for collections, requests, environments, suites, discovery, and AI workflows. |
+| `@http-forge/cli` | Terminal and CI entry point: run, view, init, generate, mcp, qa, architect, and more. |
+| `@http-forge/codegen` | Typed TypeScript API clients generated from collections. |
+| `@http-forge/playwright` | Runtime and fixtures for generated clients in Playwright tests. |
+| `@http-forge/core` | Open-source (MIT) execution engine, Postman compatibility layer, and redaction. |
 
-| Environment | Request Authorization|
-|---|---|
-| <a href="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/edit-environment.png"><img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/edit-environment.png" width="100%" alt="Edit Environment"></a> | <a href="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/oauth2.0.png"><img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/oauth2.0.png" width="100%" alt="OAuth 2.0"></a> |
-
-
-| Script assistant | Schema definition |
-|---|---|
-| <a href="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/template-code-completion.png"><img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/template-code-completion.png" width="100%" alt="Template Completion"></a> | <a href="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/open-api-type.png"><img src="https://raw.githubusercontent.com/hsl1230/http-forge/main/resources/screenshots/open-api-type.png" width="100%" alt="OpenAPI"></a> |
-
+*Core source: [https://github.com/hsl1230/http-forge.core](https://github.com/hsl1230/http-forge.core).*
 
 ---
 
-## 🆚 vs Postman / Bruno / Thunder Client / Insomnia
+## Documentation
 
-| | HTTP Forge | Postman | Bruno | Thunder Client | Insomnia |
-|---|---|---|---|---|---|
-| Price | ✅ Free (MIT) | Free tier + paid tiers | ✅ Free | ✅ Free | Free tier + paid |
-| No account required | ✅ | ❌ Mandatory | ✅ | ✅ | ❌ |
-| Local / offline | ✅ | ❌ Cloud | ✅ | ✅ | ❌ |
-| Git-friendly storage | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Native MCP server, ready to use | ✅ 60+ tools | ❌ | — | — | — |
-| OpenAPI import + export | ✅ | ✅ import only | — | — | ✅ import only |
-| TypeScript codegen | ✅ | — | — | — | — |
-| Playwright integration | ✅ | — | — | — | — |
-| Cloud secrets (AWS/Azure/GCP…) | ✅ | — | — | — | — |
-| Design API from intent | ✅ | — | — | — | — |
-| Closed lifecycle: design/discover → generate → edit → run → report → fix → re-run | ✅ | — | — | — | — |
-| Human-in-the-loop edit & fix review | ✅ | — | — | — | — |
-
-Your OpenAPI contract is not just for import or export — it can also be reused by your own team for documentation, testing, and downstream tooling.
+- **[Docs site](https://hsl1230.github.io/http-forge/)** — guides, references, and articles.
+- **[Getting Started](https://hsl1230.github.io/http-forge/docs/getting-started.html)** — setup, first request, AI tests, and suites.
+- **[User Guide](https://hsl1230.github.io/http-forge/docs/index.html)** — every guide and reference chapter.
+- **[MCP Server](https://hsl1230.github.io/http-forge/docs/mcp-server.html)** — setup, tools, profiles, and write safety.
+- **[CLI & CI/CD](https://hsl1230.github.io/http-forge/docs/cli-standalone.html)** — commands, reporters, and pipeline patterns.
+- **[Configuration](https://hsl1230.github.io/http-forge/docs/configuration.html)** — workspace config, storage layout, and settings.
+- **[Architecture](resources/architecture.png)** — how the extension, CLI, and MCP server share one workspace.
+- **[Contributing](CONTRIBUTING.md)** — development workflow and conventions.
+- **[Changelog](CHANGELOG.md)** — what changed in each release.
+- **[Troubleshooting](https://hsl1230.github.io/http-forge/docs/troubleshooting.html)** — common fixes and FAQs.
 
 ---
 
-## 🤖 AI & MCP
-✅ Built-in MCP server — 60+ tools for GitHub Copilot, Claude, Cursor, Continue  
-✅ Agent-native MCP contract — shared result envelope, bounded output with `detail:summary`/truncation metadata, precise output schemas, tool profiles, guided prompts, bounded resources, and result-boundary secret redaction  
-✅ Diagnosis upgrades — deterministic failure clusters/evidence, expandable cross-request cascade groups, baselines/run history/flaky signals, and assertion-quality warnings  
-✅ Safe repair workflow — hash-bound preview/approval, explicit apply/reject, metadata-only audit logs, and untrusted-evidence framing for Copilot Chat inline data
-✅ Discovered APIs tree view — scan the workspace with all six framework providers (Express, Nest, Fastify, Lambda, Spring, FastAPI) and browse endpoints by framework with provenance  
-✅ Design a full API from a plain-English intent — endpoints, DTOs, auth, tests, flow, and docs in one reviewable package (`HTTP Forge: Design an API from Intent (AI)`)  
-✅ Workspace business context — drop Confluence exports, Jira summaries, or ADRs into `.http-forge/knowledge/**/*.md` and every AI analysis (assertions, env suggestions, coverage, collection enhancement) is grounded in them  
-✅ Auto-generate request bodies and test scripts from natural language  
-✅ BYOK or Copilot — configure OpenAI, Anthropic, or a custom OpenAI-compatible endpoint once and every AI feature uses it (architect, QA, env/collection enhancement, MCP, inline completion)  
-✅ Inline AI autocomplete in script editors — optional ghost text in the Request Tester and suite flow editor (`httpForge.ai.autocomplete.enabled`, aggressive/debounced/manual trigger modes) plus Ctrl+Shift+Space manual completion and cached suggestions  
-✅ Mock server from a collection, OpenAPI spec, or natural-language description (`HTTP Forge: Start Mock Server`)  
-✅ Scan collections for hardcoded values → replace with `{{ENV_VAR}}`  
-✅ Analyze test coverage against OpenAPI specs  
-✅ Coverage report dashboard with trends over stored runs and HTML export (`HTTP Forge: Show Test Coverage Report`)  
-✅ Reusable agent skills under `.http-forge/skills/` — list/open/create from **HTTP Forge: Skills (AI Agent)**, load via MCP/CLI, and injected into AI prompts with workspace knowledge  
-✅ Heal broken assertions after API changes  
-✅ Open GitHub Copilot Chat with suite failure context to analyse failed requests faster  
-✅ Generate negative/edge-case test scenarios  
-✅ Full agent mode — AI drives the entire test lifecycle autonomously, with human review at every edit and fix step  
-✅ Auto-generated `.http-forge/AGENTS.md` enables execution-only MCP mode for AI agents with workspace file access, reducing tool-list token overhead  
-✅ **Two entry points** — design an API from plain-English intent, or discover endpoints from source code  
-✅ **Full closed lifecycle** — design/discover, generate, edit (CRUD, import, refine), run, report, propose fixes, re-run until green  
-✅ **Human-in-the-loop** — every generated assertion is editable and every agent-proposed fix is reviewable  
+## License
 
-### 🔧 Request Builder
-✅ All HTTP methods — GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS  
-✅ Request bodies supported for all methods, including DELETE, GET, HEAD, and OPTIONS  
-✅ Query params, headers, path variables with enable/disable toggles  
-✅ JSON, form-data, raw text, binary, GraphQL body types  
-✅ OAuth 2.0 (all 4 grant types + PKCE), Bearer, Basic, API Key  
-✅ Pre/post scripts with full `pm.*` Postman API compatibility  
-✅ IntelliSense for variables, filters, dynamic vars, and scripting API  
-✅ Split/stack layout modes — view request and response side-by-side or stacked with resizable dividers  
-
-### 🔌 WebSocket & Socket.IO
-✅ Raw WebSocket and Socket.IO requests alongside HTTP in the same collection  
-✅ Text and binary frames — Base64/hex encoding, JSON/XML/HTML formatting and beautify  
-✅ Saved messages, Socket.IO event listeners, event args and acknowledgements  
-✅ Frame inspector — search, direction filter, wrap, hexdump, diff, copy, and save  
-✅ Handshake timeout, max message size, subprotocols, and reconnect settings  
-✅ Headless raw WebSocket runs — collection, suite, CLI and MCP execution with `pm.test` assertions on the frame transcript
-
-### 📁 Collections
-✅ Git-friendly folder structure — one file per request  
-✅ Discovered APIs tree view — endpoints from the workspace's backend (Express/Nest/Fastify/Lambda/Spring/FastAPI) grouped by framework, with confidence + source tooltips  
-✅ Import Postman v2.1 and HAR captures, export OpenAPI 3.0  
-✅ Drag & drop, duplicate, file-watching auto-reload  
-✅ Run collections or folders directly from the tree, including folders whose names contain `/`  
-✅ Cross-collection test suites with iterations  
-✅ Directory-based suite storage — `{suite-id}/suite.json` (legacy flat `*.suite.json` files auto-migrate on save)  
-✅ Inline or external scripts/blocks — `scripts/*.js`, `blocks/*.block.json`, resolved from `setup`, `setup.js`, or `scripts/setup.js`  
-✅ Monaco inline script editor with IntelliSense — `pm`/`hf` API plus environment/global `{{variable}}` suggestions  
-✅ Lazy external block loading — children load on expand, and external blocks can be opened in their own panel with save-back to the parent  
-✅ Visual flow editor for suites — request, script, if/else, for, while, switch, block nodes  
-✅ Fast node authoring — adding non-request nodes opens the editor immediately  
-✅ Branch lifecycle controls — add/remove `else`, `elseif`, and `default` branches from the flow UI  
-✅ Simple upfront request-count estimate with live total adjustment during flow execution  
-✅ P50/P90/P95/P99 performance statistics  
-✅ Self-contained HTML test reports  
-
-### 🌍 Environments & Secrets
-✅ Multiple environments with `{{variable}}` substitution  
-✅ OS keychain integration (Windows, macOS, Linux)  
-✅ Cloud secrets — AWS, Azure, GCP, HashiCorp Vault, 1Password, Doppler  
-✅ `pm.environment.set()` persists across requests  
-
-### 🖥️ CLI & CI/CD
-✅ Headless collection runner — no VS Code needed  
-✅ MCP server lifecycle management (`start`, `stop`, `status`)  
-✅ JSON output for pipeline integration  
-✅ JUnit XML reports  
-
----
-
-## 🔄 Migrate from Postman
-
-Export Postman collection (v2.1) → Import into HTTP Forge → Done. All `pm.*` scripts run unchanged.
-
-| Postman feature | Status |
-|---|---|
-| Collections v2.1, environments, globals | ✅ Full import |
-| `pm.test()`, `pm.expect()`, Chai assertions | ✅ Unchanged |
-| `pm.environment`, `pm.globals`, `pm.collectionVariables` | ✅ Unchanged |
-| `pm.sendRequest()`, `pm.setNextRequest()`, `pm.execution.skipRequest()` | ✅ Unchanged |
-| CryptoJS, lodash, moment, uuid | ✅ Built-in |
-| All body modes — raw, urlencoded, form-data, GraphQL, binary | ✅ Unchanged |
-| WebSocket and Socket.IO requests | ✅ Request Tester; ✅ headless raw WebSocket runs (mixed with HTTP collections) |
-
----
-
-## 🔓 Open Source
-
-`@http-forge/core` is **open source (MIT)**. Audit the execution engine, Postman compatibility layer, and sensitive-data redaction yourself:
-
-https://github.com/hsl1230/http-forge.core
-
-## 👨‍👩‍👧‍👦 HTTP Forge Family
-
-HTTP Forge is a family of components that share the same workspace model and work together across local development, AI workflows, and CI/CD.
-
-| Component | Purpose | Best for |
-|---|---|---|
-| `http-forge` (VS Code extension) | Main UI for creating requests, running collections/suites, and managing environments | Daily API development inside VS Code |
-| `@http-forge/cli` | Terminal and CI entry point (run, mcp, generate, schedule, etc.) | Pipelines, headless runs, scripting |
-| `@http-forge/codegen` | Generates typed TypeScript API clients from collections | Type-safe API testing/client workflows |
-| `@http-forge/playwright` | Runtime + shared types for generated Playwright clients | Executing generated clients in Playwright tests |
-| `@http-forge/core` | Headless runtime engine and compatibility layer | Shared execution logic and Node automation |
-| `http-forge-mcp` (HTTP Forge AI extension) | Companion extension that activates and configures MCP workflows for AI clients | Copilot/Claude/Cursor-driven API automation |
-
-Typical flow: design and validate in the extension, automate with CLI/MCP, and generate typed clients for Playwright when needed.
-
----
-
-## 📚 Documentation
-
-- **[User Guide](docs/user-guide/index.md)** — start here, split by workflow
-- **[Getting Started](docs/user-guide/getting-started.md)** — first-time setup in under 2 minutes
-- **[Architecture](resources/architecture.png)** — how the extension, CLI, and MCP server share one workspace
-- **[WebSocket Testing Guide](docs/reference/websocket-examples.md)** — raw WebSocket and Socket.IO examples
-- **[Contributing](CONTRIBUTING.md)** — development workflow and coding conventions
-- **[Postman Compatibility Reference](docs/user-guide/postman-compatibility.md)** — full `pm.*` matrix
-- [CLI & CI/CD](docs/user-guide/cli-standalone.md)
-- [MCP Server](docs/user-guide/mcp-server.md)
-- [Secret Providers](docs/user-guide/secret-providers.md) — fetch secrets from AWS, Azure, GCP, Vault, 1Password, Doppler via `{{secret:alias/path}}` (supports dot-notation JSON paths and TTL caching)
-- [TypeScript Codegen](docs/user-guide/codegen.md)
-- [Playwright Integration](docs/user-guide/playwright.md)
-- [Configuration](docs/user-guide/configuration.md) — [full example](resources/http-forge.config.example.json)
-- [Script API & Postman Compatibility](docs/user-guide/postman-compatibility.md)
-- [OpenAPI Round-Trip & API Design](docs/developer/OPENAPI-SOLUTION.md)
-- [Copilot Chat Guide](docs/developer/COPILOT-CHAT-GUIDE.md)
----
-
-## 📄 License
-
-MIT. Free forever. No cloud account required. Core is free; team features may come later.
-
-Enjoy HTTP Forge! 🔨✨
+MIT. No account or cloud required. The core is free and open source; team features may come later.

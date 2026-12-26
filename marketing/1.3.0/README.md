@@ -35,6 +35,7 @@ See [CHANGELOG.md](../../CHANGELOG.md) for the complete list. Headline items:
 | 7 article pages | `docs/articles/*.md`, published at `/articles/<slug>.html` | `npm run site:build` |
 | Docs site | `site-dist/` | `.github/workflows/pages.yml` |
 | Social drafts | `social-posts.md` | copy/paste (manual) |
+| LinkedIn/X cover | `assets/linkedin-safe-agent-cover.png` (+ `.html` source) | attach to post #1/#4 |
 | UTM + canonical map | `utm-canonical-map.md` | copy/paste (manual) |
 | Release notes | `marketing-dist/1.3.0/release-notes.md` | `npm run marketing:build` |
 | Demo workspace | `demo/` | `node demo/mock-server.mjs` |
