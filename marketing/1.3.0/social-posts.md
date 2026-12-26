@@ -33,6 +33,9 @@ Read the write-safety section: https://hsl1230.github.io/http-forge/docs/mcp-ser
 
 Guide: https://hsl1230.github.io/http-forge/guides/mcp-server-for-api-testing.html?utm_source=linkedin&utm_medium=social&utm_campaign=1.3.0&utm_content=mcp-server-for-api-testing
 
+**Image:** attach `assets/linkedin-safe-agent-cover.png` (1200×1200).
+Alt text: "HTTP Forge 1.3.0: Agent edits, with a review step. The default MCP profile is execution; replacing writes require dryRun and a previewHash."
+
 ---
 
 ## 2. Reddit — r/QualityAssurance
@@ -115,6 +118,8 @@ your files. HTTP Forge 1.3.0 makes `execution` the default MCP profile and
 requires a reviewed preview hash for replacing writes. Local-first, MIT.
 
 https://hsl1230.github.io/http-forge/guides/mcp-server-for-api-testing.html?utm_source=x&utm_medium=social&utm_campaign=1.3.0&utm_content=mcp-server-for-api-testing
+
+**Image (optional):** the same 1200×1200 cover as post #1.
 
 ---
 

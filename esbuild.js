@@ -32,6 +32,7 @@ async function main() {
       'vscode', 'moment', 'tv4', 'ajv',
       '@aws-sdk/client-secrets-manager', '@azure/keyvault-secrets',
       '@azure/identity', '@google-cloud/secret-manager',
+      'crypto-js',
     ],
     logLevel: 'info',
   });
